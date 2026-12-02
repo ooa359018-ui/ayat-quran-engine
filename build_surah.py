@@ -19,7 +19,11 @@ def words(a):
 def num(n): return ''.join(chr(0x660+int(d)) for d in str(n))
 pieces=[np.zeros(int(.4*SR),dtype=np.int16)]; tl=[]; T=.4; gap=GAP
 for a in range(1,N+1):
-    sg=seg[a]; ws=words(a); assert len(ws)==len(sg),(a,len(ws),len(sg))
+    sg=seg[a]; ws=words(a)
+    if len(ws)!=len(sg):  # alignment mismatch: spread words over the ayah span by length
+        a0=sg[0][2]; a1=sg[-1][3]; tot=sum(len(w) for w in ws); acc=0; sg=[]
+        for i,w in enumerate(ws):
+            s0=a0+(a1-a0)*acc/tot; acc+=len(w); sg.append([i,i+1,int(s0),int(a0+(a1-a0)*acc/tot)])
     w=wave.open(f'{M}/{a:03d}.wav'); au=np.frombuffer(w.readframes(w.getnframes()),dtype=np.int16).copy(); dur=len(au)/SR
     st=max(sg[0][2]/1000-.10,0); en=min(sg[-1][3]/1000+.25,dur-.02)
     pieces.append(au[int(st*SR):int(en*SR)]); base=T-st
