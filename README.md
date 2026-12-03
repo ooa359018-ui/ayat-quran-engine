@@ -20,3 +20,14 @@ Requires ffmpeg (with libraqm), Python 3, Pillow.
 
 ## Rhythm
 Hourly report + channel health, 10-minute improvement cycles, daily run at 8pm Cairo (Al-Kahf Friday morning).
+
+
+## Backgrounds: no repeats (added Dec 4)
+Every video must use a background no earlier video on the account has used.
+`backgrounds.py` picks the next unused id from `backgrounds_used.json`, records it,
+and renders it (16 palettes x endless seeds, so supply never runs out).
+- Shorts: call `build_video(name, ayahs)` with no `clips`; it picks a fresh background.
+- Full surahs: before the final render, run
+  `python3 backgrounds.py base.mp4 <duration_seconds+2> <surah-name>` in the surah folder
+  and use that `base.mp4` as the background input (no `-stream_loop` needed).
+Commit `backgrounds_used.json` with every video so the history stays true.
