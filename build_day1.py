@@ -26,7 +26,7 @@ def load_wav(path):
     a = np.frombuffer(w.readframes(n), dtype=np.int16).copy()
     return a
 
-def build_video(name, ayahs, clips, group_override=None, gap=0.35, pre=0.30, tail=0.30):
+def build_video(name, ayahs, clips=None, group_override=None, gap=0.35, pre=0.30, tail=0.30):
     sr = SR
     pieces = [np.zeros(int(pre * sr), dtype=np.int16)]
     timeline = []
@@ -105,6 +105,12 @@ def build_video(name, ayahs, clips, group_override=None, gap=0.35, pre=0.30, tai
     ImageDraw.Draw(m).rounded_rectangle([0, 0, 987, 533], radius=64, fill=255)
     m.save(f'{D}/{name}_mask.png')
 
+    if clips is None:
+        # fresh, never-used background (see backgrounds.py)
+        from backgrounds import make_background
+        bg_id = make_background(f'{D}/clip_{name}_bg.mp4', total + 1.0, name)
+        print(name, 'background', bg_id)
+        clips = [(f'{name}_bg', 0)]
     G = "eq=brightness=-0.05:contrast=1.06:saturation=0.72,colorbalance=bs=0.10:gs=0.04,colortemperature=6300"
     per = total / len(clips)
     inputs = []
