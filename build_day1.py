@@ -108,7 +108,7 @@ def build_video(name, ayahs, clips=None, group_override=None, gap=0.35, pre=0.30
     if clips is None:
         # fresh, never-used background (see backgrounds.py)
         from backgrounds import make_background
-        bg_id = make_background(f'{D}/clip_{name}_bg.mp4', total + 1.0, name)
+        bg_id = make_background(f'{D}/clip_{name}_bg.mp4', total + 1.0, name, n_clips=3, grade=False)
         print(name, 'background', bg_id)
         clips = [(f'{name}_bg', 0)]
     G = "eq=brightness=-0.05:contrast=1.06:saturation=0.72,colorbalance=bs=0.10:gs=0.04,colortemperature=6300"
