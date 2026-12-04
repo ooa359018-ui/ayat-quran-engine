@@ -1,0 +1,28 @@
+# Readability gate before posting: samples frames and flags any where the background
+# is too bright for white text, or the first frame is nearly black.
+#   python check_readability.py video.mp4 [samples=40]
+import subprocess, sys
+MAX_LUMA = 0.50   # mean luma above this makes white text hard to read
+MIN_FIRST = 0.04  # first frame should not be pure black (bad thumbnail)
+
+def dur(p):
+    return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p]))
+
+def luma(p, t):
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.2f}', '-i', p, '-frames:v', '1',
+                        '-vf', 'crop=iw*0.5:ih*0.5,scale=1:1,format=gray', '-f', 'rawvideo', '-'], capture_output=True)
+    return r.stdout[0] / 255 if r.stdout else None
+
+if __name__ == '__main__':
+    p = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 40
+    d = dur(p); bad = []
+    for i in range(n):
+        t = d * (i + 0.5) / n
+        l = luma(p, t)
+        if l is not None and l > MAX_LUMA:
+            bad.append((round(t, 1), round(l, 2)))
+    first = luma(p, 1.0)
+    print(f'{p}: {d:.0f}s, bright frames {len(bad)}/{n}', bad[:8])
+    if first is not None and first < MIN_FIRST:
+        print('WARNING: first frame nearly black')
+    sys.exit(1 if len(bad) > n * 0.1 else 0)
