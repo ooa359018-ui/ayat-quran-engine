@@ -22,12 +22,18 @@ Requires ffmpeg (with libraqm), Python 3, Pillow.
 Hourly report + channel health, 10-minute improvement cycles, daily run at 8pm Cairo (Al-Kahf Friday morning).
 
 
-## Backgrounds: no repeats (added Dec 4)
-Every video must use a background no earlier video on the account has used.
-`backgrounds.py` picks the next unused id from `backgrounds_used.json`, records it,
-and renders it (16 palettes x endless seeds, so supply never runs out).
-- Shorts: call `build_video(name, ayahs)` with no `clips`; it picks a fresh background.
-- Full surahs: before the final render, run
-  `python3 backgrounds.py base.mp4 <duration_seconds+2> <surah-name>` in the surah folder
-  and use that `base.mp4` as the background input (no `-stream_loop` needed).
+## Backgrounds: real footage, no repeats (updated Dec 4)
+Target look (taken from @abo.3aid, the account the user wants us to match): real cinematic
+stock footage (misty forests, autumn leaves, mountains and clouds, golden-hour fields,
+mosque/old-town architecture), muted moody grade, 1-3 big white Arabic words centred.
+Rule from the user: every video must use backgrounds that no earlier video used.
+- `pool.json` lists the hand-vetted Coverr clips (no people, no watermarks).
+  `python3 fetch_pool.py` downloads them to `$AYAT_DIR/pool`.
+- `backgrounds.py` picks clips never used before, records them in `backgrounds_used.json`,
+  grades them, ping-pongs each clip so loops are smooth and cuts between them.
+  It raises an error when the pool runs out, so a repeat can never happen silently: add more
+  vetted clips to `pool.json` first.
+- Shorts: `build_video(name, ayahs)` with no `clips` takes 3 fresh clips.
+- Full surahs: `./new_surah_base.sh <folder> <name> <seconds>` writes `<folder>/base.mp4`
+  from 6 fresh clips; `final.sh` uses it as the background input (no `-stream_loop` on a shared file).
 Commit `backgrounds_used.json` with every video so the history stays true.
