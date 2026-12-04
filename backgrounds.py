@@ -39,9 +39,21 @@ def pick(video_name, n):
     return chosen
 
 
+TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
+
+
+def _mean_luma(src):
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-ss', '2', '-i', src, '-frames:v', '1',
+                        '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo', '-'],
+                       capture_output=True, check=True)
+    return r.stdout[0] / 255.0 if r.stdout else 0.3
+
+
 def _segment(clip, out, grade, maxlen=10):
     src = f'{D}/pool/{clip}.mp4'
-    g = (GRADE + ',') if grade else ''
+    k = min(1.0, TARGET_LUMA / max(_mean_luma(src), 0.01))
+    parts = ([GRADE] if grade else []) + ([f"lutyuv=y=val*{k:.3f}"] if k < 0.999 else [])
+    g = (','.join(parts) + ',') if parts else ''
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,{g}"
           "format=yuv420p,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0")
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-t', str(maxlen), '-i', src, '-vf', vf,
