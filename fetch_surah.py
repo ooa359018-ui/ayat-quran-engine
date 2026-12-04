@@ -1,0 +1,14 @@
+# python fetch_surah.py SURAH NUM_AYAHS : fetch Abdul Basit audio (16k mono wav) + text for a whole surah.
+import json, urllib.request, subprocess, os, sys, concurrent.futures as cf
+S, N = int(sys.argv[1]), int(sys.argv[2]); D = os.environ.get('AYAT_DIR', '/downloads/ayat'); M = f'{D}/surah{S}'; os.makedirs(M, exist_ok=True)
+UA = {'User-Agent': 'Mozilla/5.0'}
+def g(u, p): open(p, 'wb').write(urllib.request.urlopen(urllib.request.Request(u, headers=UA), timeout=60).read())
+if not os.path.exists(f'{M}/t.json'):
+    d = json.load(urllib.request.urlopen(urllib.request.Request(f'https://api.alquran.cloud/v1/surah/{S}/quran-uthmani', headers=UA), timeout=60))['data']['ayahs']
+    json.dump({str(x['numberInSurah']): x['text'] for x in d}, open(f'{M}/t.json', 'w'), ensure_ascii=False)
+def one(a):
+    w = f'{M}/{a:03d}.wav'
+    if not os.path.exists(w):
+        m = f'{M}/{a:03d}.mp3'; g(f'https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/{S:03d}{a:03d}.mp3', m)
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', m, '-ac', '1', '-ar', '16000', '-f', 'wav', w], check=True)
+with cf.ThreadPoolExecutor(6) as ex: list(ex.map(one, range(1, N + 1)))
