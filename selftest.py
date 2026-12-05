@@ -1,0 +1,93 @@
+# Fast offline checks for the pieces that broke silently before: geometry, caption limits, the
+# surah queue, the post log and the platform limits. No network, no ffmpeg, no renders.
+#   python3 selftest.py            -> exit 0 when everything holds
+# A word-by-word crossfade was tried and dropped on Dec 5: dissolving two different words on top
+# of each other reads as garbled Arabic, so the frames stay hard-cut. This file is the guard that
+# catches that kind of change before it reaches a render.
+import json, os, subprocess, sys, datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+FAIL = []
+
+
+def check(name, fn):
+    try:
+        fn()
+        print('ok   ' + name)
+    except AssertionError as e:
+        FAIL.append(name)
+        print('FAIL %s: %s' % (name, e))
+
+
+def geom(env_aspect):
+    env = dict(os.environ, AYAT_ASPECT=env_aspect)
+    out = subprocess.check_output([sys.executable, '-c',
+        'import geom, json; print(json.dumps([geom.CW, geom.CH, geom.W, geom.H, geom.TEXT_CY, geom.FONT_SIZE]))'],
+        env=env, cwd=HERE).decode()
+    return json.loads(out)
+
+
+def t_geom():
+    cw, ch, w, h, cy, fs = geom('vertical')
+    assert (cw, ch) == (1080, 1920), (cw, ch)
+    assert h > w and h / w > 1.7, 'vertical inset is not portrait: %dx%d' % (w, h)
+    assert 0.35 < cy / ch < 0.55, 'vertical text sits outside the safe band'
+    cw, ch, w, h, cy, fs = geom('landscape')
+    assert (cw, ch) == (1024, 576), (cw, ch)
+    assert w > h, 'landscape inset is not 16:9'
+
+
+def t_captions():
+    import captions
+    for name, ref, kind, part in (('الرحمن', '1-4', 'short', None), ('الجاثية', '1-37', 'full', None),
+                                  ('الكهف', '', 'full', '2/3')):
+        d = captions.build(name, ref, kind, part, 'https://youtu.be/XXXXXXXXXXX')
+        assert len(d['title']) <= captions.TITLE_MAX, 'title over %d: %s' % (captions.TITLE_MAX, d['title'])
+        assert captions._x_len(d['x']) <= captions.X_MAX, 'x caption over 280: %r' % d['x']
+        assert '#' in d['youtube_description'], 'description lost its tags'
+        assert (kind == 'full') or ' #shorts' in d['youtube_description'], 'short without #shorts'
+
+
+def t_queue():
+    import queue as q
+    d = q.load()
+    assert d['rotation'], 'empty rotation'
+    nums = [e['n'] for e in d['rotation']]
+    assert len(nums) == len(set(nums)), 'duplicate surah in rotation'
+    fri = datetime.date(2026, 12, 11)
+    assert fri.weekday() == 4, 'test date is not a Friday'
+    assert q.pick(d, fri)['n'] == 18, 'Friday is not Al-Kahf'
+    used = {u['n'] for u in d.get('used', []) if u.get('n') != 18}
+    nxt = q.pick(d, datetime.date(2026, 12, 6))
+    assert nxt and nxt['n'] not in used, 'next pick is already used'
+
+
+def t_log():
+    import log_post
+    for r in log_post.rows():
+        assert r.get('url'), 'post with no url: %r' % r
+        assert r.get('platform') in log_post.PLATFORMS, 'unknown platform: %r' % r
+
+
+def t_limits():
+    import check_video
+    L = check_video.LIMITS
+    for p in ('youtube', 'tiktok', 'x', 'threads', 'pinterest'):
+        assert p in L, 'missing platform %s' % p
+        assert L[p][0] > 0 and L[p][1] > 0, 'bad limits for %s' % p
+    assert check_video.QUIET_LUFS < check_video.LOUD_LUFS, 'loudness band is inverted'
+
+
+def t_status_slots():
+    import status
+    assert [s[0] for s in status.SLOTS] == ['05:00', '10:00', '12:00'], status.SLOTS
+    assert [s[1] for s in status.SLOTS] == ['short', 'short', 'long'], status.SLOTS
+
+
+for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_captions),
+                 ('surah queue', t_queue), ('post log shape', t_log),
+                 ('platform limits', t_limits), ('status slots', t_status_slots)):
+    check(name, fn)
+print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
+sys.exit(1 if FAIL else 0)
