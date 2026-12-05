@@ -17,7 +17,11 @@ SLUG_PATTERNS = (
 
 
 def check_caption(text, where='caption'):
-    """Refuse a caption that carries a file name or slug, or a repeated hashtag."""
+    """Refuse a caption that carries a file name or slug, a repeated hashtag, or a newline."""
+    if where == 'tiktok' and '\n' in text.strip():
+        raise SystemExit(
+            'caption check failed (tiktok): the caption carries a line break; the Studio field '
+            'keeps only the last line, so the title would be dropped')
     for pat, why in SLUG_PATTERNS:
         m = re.search(pat, text)
         if m:
@@ -115,7 +119,9 @@ def build(name, ref, kind='short', part=None, url=None):
         title = _cut_words(title, TITLE_MAX - 3) + '...'
     yt_tags = TAGS + (' #shorts' if kind != 'full' else '')
     yt_desc = f'{title}\n\nتلاوة بصوت الشيخ {reciter} رحمه الله.\n{yt_tags}'
-    tiktok = f'{title}\n{TAGS}'
+    # One line, always. The Studio caption field keeps only the last line of a value that
+    # contains a line break, which is how the noon long lost its title on Dec 5.
+    tiktok = f'{title} {TAGS}'
     body = f'سورة {name} {ref}\n{hook}\n{TAGS}'
     x = body + (f'\n{url}' if url else '')
     if _x_len(x) > X_MAX:
