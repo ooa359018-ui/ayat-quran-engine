@@ -208,6 +208,20 @@ segment is detected by its duration and re-rendered, so an interrupted call neve
 that is short. Dec 5: the long took six calls of about a minute each, and the file it produced
 passes the same preflight as a single-pass render.
 
+## The background and the browser copy are resumable too
+
+The background and the small browser copy hit the same wall as the master: on one core neither
+fits a single call. `backgrounds.make_background` keeps each clip's prepared segment and each
+clip's loop-encoded piece in `.bgcache`, written through a `.part` name so a half-written file is
+never reused, and the clip only counts as used once `base.mp4` exists. A nine-minute background
+therefore finishes across several calls instead of starting over from the first clip each time.
+
+`pack_chunked.py` builds the 8 MB browser copy in slices, encodes the audio once and muxes it at
+the end, so slicing can never shift the recitation, and it joins only when every slice is there.
+It applies the same guards as `pack_upload.py`: shape, cap and duration against the master.
+Dec 8: the Al-Waqiah long made no progress at all until both caches existed, then finished
+without re-rendering a single piece.
+
 ## TikTok uploads: the longs go through TikTok Studio
     https://www.tiktok.com/tiktokstudio/upload
 
