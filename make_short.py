@@ -33,5 +33,9 @@ out = f'{P}/short_{TAG}.mp4'
 R.render(P, out, T, fps=30, crf=22, audio_bitrate='128k', channels=2)
 R.verify(out, T)
 R.gate(out)
+# Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the
+# Shorts feed, so this fails the build instead of leaving it to whoever uploads.
+subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'youtube',
+                '--max-min', '3', '--aspect', 'vertical'], check=True)
 print(R.summary(out, T, ids, 30))
 print(out, round(T, 1), 's', os.path.getsize(out), 'bytes', ids)

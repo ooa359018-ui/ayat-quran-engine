@@ -106,7 +106,8 @@ lst = []; cur = 0.0
 for k, (txt, a0, a1) in enumerate(tl):
     a0 = max(a0, cur); a1 = max(a1, a0 + .05)
     if a0 > cur + .001:
-        lst.append(('blank.png', a0 - cur))
+        # hold the previous word through the gap: a blank frame mid-short reads as a stall
+        lst.append((f's{k - 1:04d}.png' if k > 0 else 'blank.png', a0 - cur))
     img = Image.new('RGB', (W, H), (0, 0, 0)); d = ImageDraw.Draw(img)
     f = font
     bb = d.textbbox((0, 0), txt, font=f)
@@ -124,7 +125,7 @@ for k, (txt, a0, a1) in enumerate(tl):
     img.save(f'{PM}/s{k:04d}.png')
     lst.append((f's{k:04d}.png', a1 - a0)); cur = a1
 if total > cur:
-    lst.append(('blank.png', total - cur))
+    lst.append((f's{len(tl) - 1:04d}.png' if tl else 'blank.png', total - cur))
 with open(f'{PM}/list.txt', 'w') as fh:
     for n, d in lst:
         fh.write(f"file '{PM}/{n}'\nduration {d:.3f}\n")
