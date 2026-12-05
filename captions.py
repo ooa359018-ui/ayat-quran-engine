@@ -33,6 +33,30 @@ def check_caption(text, where='caption'):
             '(the field stored the tag block more than once)')
     return text
 
+def check_name(name):
+    """The name slot takes the surah name and nothing else.
+
+    On Dec 5 a full title was passed where the name goes, and the caption came out
+    'سورة سورة الجاثية 1-37 short': the doubled سورة came from the template, and the
+    English word 'short' landed inside the Arabic because the kind argument slid into
+    the name slot. A surah name is Arabic letters and spaces - no digits, no ASCII, no
+    pipe, and never the word سورة, which the template already writes.
+    """
+    n = (name or '').strip()
+    if not n:
+        raise SystemExit('caption build failed: empty surah name')
+    if 'سورة' in n:
+        raise SystemExit(
+            "caption build failed: name %r already contains 'سورة' (pass the surah name only, "
+            'the template adds سورة)' % n)
+    m = re.search(r'[A-Za-z0-9|/]', n)
+    if m:
+        raise SystemExit(
+            'caption build failed: name %r contains %r (pass the surah name only; '
+            'kind, verses and part are separate arguments)' % (n, m.group(0)))
+    return n
+
+
 TAGS = '#قرآن #تلاوة #آيات #عبدالباسط #quran'
 HOOKS = ['تلاوة تريح القلب', 'تلاوة خاشعة', 'اسمع وارتح', 'من أجمل ما سمعت', 'لحظات سكينة',
          'تلاوة هادئة قبل النوم', 'صوت يطمئن القلب', 'تلاوة في السحر', 'خير ما تسمع اليوم',
@@ -64,6 +88,7 @@ def _cut_words(text, limit):
 
 
 def build(name, ref, kind='short', part=None, url=None):
+    name = check_name(name)
     reciter = 'عبدالباسط عبدالصمد'
     hook = hook_for(f'{name}{ref}{part}')
     if kind == 'full':
