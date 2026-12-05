@@ -109,16 +109,22 @@ else:
     ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/short_{TAG}.mp4'
-# Segmented and resumable: a render that outlives the call that started it continues on the next
-# run instead of leaving a file that plays and is short. AYAT_RENDER_BUDGET caps one run's wall
-# clock; AYAT_SEG sets the segment length.
-res = R.render_split(P, out, T, seg=float(os.environ.get('AYAT_SEG', '18')), fps=30, crf=22,
-                     audio_bitrate='192k', channels=2,
-                     budget=float(os.environ['AYAT_RENDER_BUDGET'])
-                     if os.environ.get('AYAT_RENDER_BUDGET') else None)
-if res is None:
-    print('render not finished: run the same command again to continue', flush=True)
-    sys.exit(3)
+# A finished build is finished. Without this, re-running the command on a short that already has
+# its file starts the render over at segment 0 and can overwrite a verified slot.
+if os.path.exists(out) and not os.environ.get('AYAT_FORCE') and abs(R.duration(out) - T) <= 0.5:
+    print('already rendered: %s (%.1f s) - set AYAT_FORCE=1 to rebuild' % (out, R.duration(out)),
+          flush=True)
+else:
+    # Segmented and resumable: a render that outlives the call that started it continues on the
+    # next run instead of leaving a file that plays and is short. AYAT_RENDER_BUDGET caps one
+    # run's wall clock; AYAT_SEG sets the segment length.
+    res = R.render_split(P, out, T, seg=float(os.environ.get('AYAT_SEG', '18')), fps=30, crf=22,
+                         audio_bitrate='192k', channels=2,
+                         budget=float(os.environ['AYAT_RENDER_BUDGET'])
+                         if os.environ.get('AYAT_RENDER_BUDGET') else None)
+    if res is None:
+        print('render not finished: run the same command again to continue', flush=True)
+        sys.exit(3)
 R.verify(out, T)
 R.gate(out)
 # Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the
