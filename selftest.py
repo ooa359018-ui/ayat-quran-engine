@@ -38,6 +38,17 @@ def t_geom():
     assert w > h, 'landscape inset is not 16:9'
 
 
+def t_status_dates():
+    # Asking for tomorrow's board must read "upcoming". It read MISSED on Dec 5 because the slot
+    # times were built on today's date, which is the line a prep run would have reported.
+    import status, datetime
+    now = datetime.datetime.now().astimezone()
+    for delta, want in ((1, 'upcoming'), (-30, 'MISSED')):
+        d = (now + datetime.timedelta(days=delta)).date()
+        b = status.board(d)
+        assert all(x['state'] == want for x in b), [(x['slot'], x['state']) for x in b]
+
+
 def t_slice_list():
     # A segmented render must start and end on the same frames the single pass would have.
     import tempfile, render
@@ -219,6 +230,7 @@ def t_render_vs_audio():
 
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
+                 ('board reads the asked date', t_status_dates),
                  ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
