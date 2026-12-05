@@ -18,7 +18,12 @@ import json, re, urllib.parse, urllib.request, concurrent.futures as cf
 
 QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain leaves',
            'clouds timelapse', 'night sky stars', 'river stream', 'snow forest', 'waterfall',
-           'green valley', 'foggy mountains', 'sunrise sea', 'pine forest']
+           'green valley', 'foggy mountains', 'sunrise sea', 'pine forest',
+           # added Dec 5: the first fourteen queries were mined out (54 of the 56 candidates they
+           # returned were already rejected), so the pool needs searches that surface other clips
+           'lake reflection', 'autumn forest', 'moss rocks', 'sea cliffs', 'meadow grass',
+           'forest sun rays', 'desert rocks', 'snow mountains', 'island coast', 'rain forest',
+           'cloudy mountains', 'turquoise water', 'golden grass', 'tree canopy', 'stormy sea']
 GOOD = ('lake', 'mountain', 'forest', 'desert', 'wave', 'river', 'stream', 'cloud', 'star', 'snow',
         'leaf', 'leaves', 'moss', 'waterfall', 'valley', 'sky', 'sunrise', 'sunset', 'fog', 'mist',
         'sea', 'beach', 'cliff', 'field', 'meadow', 'glacier', 'canyon', 'rock', 'tree', 'rain',
@@ -46,8 +51,13 @@ def discover():
         got = re.findall(r'https://cdn\.coverr\.co/videos/([A-Za-z0-9._-]+)/1080p\.mp4', html)
         print('%-16s %d urls' % (q, len(got)))
         found.update(got)
+    # A clip rejected on a contact sheet is in MANUAL_DENY for good: discovery must not offer it
+    # again, or every new candidate list is mostly clips already looked at and turned down.
+    from backgrounds import _banned, MANUAL_DENY
     cand = sorted(s for s in found
                   if s not in have
+                  and s not in MANUAL_DENY
+                  and not _banned(s)
                   and not any(b in s.lower() for b in BAD)
                   and any(g in s.lower() for g in GOOD))
     out = os.path.join(here, 'pool_candidates.json')
