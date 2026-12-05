@@ -5,7 +5,11 @@
 # Friday is always Al-Kahf (18), the sunnah of reading it that day, whatever the rotation says.
 # Otherwise it is the first surah in the rotation that has not gone out yet, so the long videos
 # never repeat and the prep step never has to choose.
-import datetime, json, os, sys
+#
+# "Has not gone out yet" is read from posts.jsonl, not only from a manual `mark`. On Dec 5 the
+# queue believed only Al-Kahf had ever shipped while the noon long had gone out as Al-Jathiyah,
+# because `mark` is a step a busy evening skips; a queue that trusts it can propose a repeat.
+import datetime, json, os, re, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 Q = os.path.join(HERE, 'surah_queue.json')
@@ -25,12 +29,40 @@ def day(s=None):
     return datetime.date.fromisoformat(s) if s else datetime.date.today()
 
 
+def long_posts():
+    """Every long post in the log as (date, surah name as written in the title)."""
+    import log_post
+    out = []
+    for r in log_post.rows():
+        if r.get('kind') != 'long':
+            continue
+        m = re.search(r'سورة\s+(\S+)', r.get('title') or '')
+        if m:
+            out.append(((r.get('at') or '')[:10], m.group(1)))
+    return out
+
+
+def shipped_on(date):
+    """Surah names the log shows going out as a long on that date, in log order."""
+    seen = []
+    for at, name in long_posts():
+        if at == date.isoformat() and name not in seen:
+            seen.append(name)
+    return seen
+
+
+def shipped_before(date):
+    """Surah names that already went out as a long before that date."""
+    return {name for at, name in long_posts() if at and at < date.isoformat()}
+
+
 def pick(d, date):
     if date.weekday() == 4:                      # Friday
         return dict(KAHF, reason='Friday')
     used = {u['n'] for u in d.get('used', []) if u.get('n') != 18}
+    before = shipped_before(date)
     for e in d['rotation']:
-        if e['n'] not in used:
+        if e['n'] not in used and e['name'] not in before:
             return dict(e, reason='next in rotation')
     return None                                   # rotation exhausted: add surahs, do not repeat
 
@@ -51,6 +83,17 @@ def main(argv):
     d = load()
     if cmd == 'next':
         date = day(args.get('date'))
+        # A date whose long already went out is answered with what actually went out, not with
+        # the next unused surah: the prep step asks about tomorrow, but a look back at today
+        # must not read as if today still had a surah to choose.
+        went = shipped_on(date)
+        if went and not args.get('ignore_log'):
+            if args.get('json'):
+                print(json.dumps({'date': date.isoformat(), 'shipped': went,
+                                  'reason': 'already shipped that day'}, ensure_ascii=False))
+            else:
+                print('%s  %s  already shipped that day' % (date.isoformat(), '، '.join(went)))
+            return 0
         e = pick(d, date)
         if not e:
             print('rotation exhausted: add surahs to surah_queue.json'); return 1
@@ -72,8 +115,13 @@ def main(argv):
         return 0
     if cmd == 'list':
         used = {u['n']: u['date'] for u in d.get('used', [])}
+        logged = {}
+        for at, name in long_posts():
+            logged.setdefault(name, at)
         for e in d['rotation']:
-            print('%-3d %-10s %s' % (e['n'], e['name'], used.get(e['n'], '-')))
+            print('%-3d %-10s marked %-10s log %s' % (e['n'], e['name'],
+                                                       used.get(e['n'], '-'),
+                                                       logged.get(e['name'], '-')))
         return 0
     print(__doc__); return 2
 
