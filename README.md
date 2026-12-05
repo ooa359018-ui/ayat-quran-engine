@@ -152,3 +152,16 @@ caption. A file name carrying a slug now gets a clean-named copy in `/tmp/ayat-u
 copy is what the next-steps line tells you to upload. After typing any caption, read the field
 back and run `python3 captions.py --check "<field text>"`: it refuses `_v1`, file extensions and
 hyphenated slugs, so a leaked file name fails loudly instead of shipping.
+
+## TikTok uploads: the longs go through TikTok Studio
+    https://www.tiktok.com/tiktokstudio/upload
+
+The old `/upload` page drops or chokes on the 23 MB full-surah file. TikTok Studio takes the same
+file through a plain `upload-file` on its file input, so the noon long goes up in one step instead
+of being re-cut into parts. Shorts still go through the normal uploader.
+
+Caption rule for Studio: set the caption with a bulk value (or a paste), never with per-character
+keystrokes. Typing Arabic into that RTL caption field one character at a time stores the title in
+reversed character order and can repeat the hashtag line, and the caption then looks right in the
+editor and wrong on the post. After setting it, read the field's text back and run
+`python3 captions.py --check "<field text>"` before publishing.
