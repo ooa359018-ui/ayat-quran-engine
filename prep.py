@@ -135,6 +135,18 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     return blockers, line
 
 
+def surah_dir(day):
+    """The folder the queue says holds that date's renders, and why, or (None, reason)."""
+    import queue as q
+    try:
+        e = q.pick(q.load(), datetime.date.fromisoformat(day))
+    except Exception as exc:                      # a broken queue must not stop a prep run
+        return None, 'could not read the queue: %s' % exc
+    if not e:
+        return None, 'the surah rotation is exhausted, so there is nothing planned for that date'
+    return '/downloads/ayat/surah%d' % e['n'], 'surah %d %s (%s)' % (e['n'], e['name'], e['reason'])
+
+
 def main(argv):
     args, i = {}, 1
     while i < len(argv):
@@ -144,9 +156,18 @@ def main(argv):
         else:
             i += 1
     day = args.get('day') or (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
-    media_dir = args.get('media-dir') or '/downloads/ayat/surah36'
+    media_dir = args.get('media-dir')
+    if not media_dir:
+        # The surah changes daily, so a hard-coded folder checks yesterday's renders and reads as
+        # ready. Ask the queue which surah owns the date and use that folder.
+        media_dir, why = surah_dir(day)
+        if not media_dir:
+            print('%s: %s (pass --media-dir to check a specific folder)' % (day, why))
+            return 2
     captions_prefix = args.get('captions') or '/downloads/ayat/captions/%s' % day
     print('%s  media %s  captions %s_*' % (day, media_dir, captions_prefix))
+    if not args.get('media-dir'):
+        print('  media folder from the queue: %s' % surah_dir(day)[1])
     bad = {}
     titles = {}
     for slot, kind, rel, prefix in SLOTS:
