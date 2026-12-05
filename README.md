@@ -189,7 +189,8 @@ hyphenated slugs, so a leaked file name fails loudly instead of shipping.
 
 ## Renders that outlast one call: render_split
     from render import render_split
-    render_split(parts, out, T, seg=30, fps=30, crf=22, audio_bitrate='192k', channels=2)
+    render_split(parts, out, T, seg=30, fps=30, crf=22, audio_bitrate='192k', channels=2, budget=None)
+    python3 render.py PARTS OUT SECONDS FPS --split SEG [--budget SECONDS] [--crf N]
 
 A single ffmpeg pass is fine for a 20 s short and hopeless for a 13-minute surah: the box has one
 core, 1080x1920 at 30 fps runs about three times real time, and a render that outlives the call is
@@ -197,8 +198,15 @@ killed with a half-written file that still plays. `render_split` renders the tim
 normalises the recitation once so every seam shares one gain, slices the word list so a segment
 starts and ends on the exact frame the single pass would have, and joins the segments with `-c
 copy`. A seam therefore costs nothing in sync, and each call stays inside its budget. Dec 5: s1
-17.8 s rendered in 27 s this way against 64 s in one pass, and the 798 s long became nine calls
-instead of one impossible one.
+17.8 s rendered in 27 s this way against 64 s in one pass, and the 798 s long became nine segments
+instead of one impossible pass.
+
+`budget` makes it resumable, which is what a 13-minute surah actually needs: the call stops at a
+segment boundary once the budget is spent, finished segments stay on disk, and running the same
+command again picks up where it stopped and joins only when every piece is there. A partial
+segment is detected by its duration and re-rendered, so an interrupted call never leaves a seam
+that is short. Dec 5: the long took six calls of about a minute each, and the file it produced
+passes the same preflight as a single-pass render.
 
 ## TikTok uploads: the longs go through TikTok Studio
     https://www.tiktok.com/tiktokstudio/upload
