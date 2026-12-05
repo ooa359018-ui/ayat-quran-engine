@@ -590,6 +590,29 @@ def t_status_measures_the_file():
     assert '52.6s' in line and '1080x1920' in line, 'board line lost the measurement: %r' % line
 
 
+def t_long_needs_a_thumbnail():
+    """A long without a thumbnail is not READY.
+
+    The instruction to set one existed and was still skipped: the Dec 5 long's thumb.jpg was
+    built, never uploaded, and Studio kept offering "Set a thumbnail" on a live video.
+    """
+    import shutil, tempfile, prep
+    src = '/downloads/ayat/surah36/full/upload.mp4'
+    if not os.path.exists(src):
+        return
+    tmp = tempfile.mkdtemp()
+    os.makedirs(os.path.join(tmp, 'full'))
+    os.symlink(src, os.path.join(tmp, 'full', 'upload.mp4'))
+    # media_dir is the surah directory, exactly as slot.py passes it, and rel is full/upload.mp4
+    b, line = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', tmp,
+                              os.path.join(tmp, 'captions'))
+    assert any('thumbnail' in x for x in b), 'a long with no thumbnail passed: %r' % (b,)
+    shutil.copy('/downloads/ayat/surah36/thumb.jpg', os.path.join(tmp, 'thumb.jpg'))
+    b2, _ = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', tmp,
+                            os.path.join(tmp, 'captions'))
+    assert not any('thumbnail' in x for x in b2), 'a 1280x720 thumbnail was refused: %r' % (b2,)
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -676,6 +699,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('published duration', t_published_duration),
                  ('log verify durations', t_log_verify_durations),
                  ('status measures the file', t_status_measures_the_file),
+                 ('long needs a thumbnail', t_long_needs_a_thumbnail),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
