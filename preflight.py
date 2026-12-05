@@ -1,11 +1,51 @@
 # One command a slot run can trust before it uploads anything.
 #   python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4']
+#                                     [--audio PATH]
 # Runs, in order: the platform/aspect check, the audio measurement, the readability gate, and the
 # duplicate-post check against posts.jsonl. Then prints the exact steps that follow the upload.
 # Exit 0 = safe to upload. Anything else = do not upload, fix the file first.
 import os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+
+# A slot folder keeps the recitation next to the render (audio.wav). A render that is
+# shorter than its own audio was cut off mid-write and is not a video, whatever its
+# stream headers say; nothing catches it later because the file plays and ends early.
+AUDIO_NAMES = ('audio.wav', 'audio.m4a', 'audio.mp3', 'audio.opus')
+SHORTFALL_S = 0.5
+
+# The TikTok upload page takes a file through the browser, and the browser route caps
+# the upload well below TikTok's own limit. The noon long is uploaded as a second,
+# smaller encode for exactly this reason; a 186 MB master fails at the upload dialog.
+BROWSER_MB_CAP = {'tiktok': 25.0}
+
+
+def shortfall(render_s, audio_s):
+    """Seconds by which a render falls short of its audio, or 0 when it covers it."""
+    try:
+        return max(0.0, float(audio_s) - float(render_s))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def probe_duration(f):
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                        '-of', 'default=nw=1:nk=1', f], capture_output=True, text=True)
+    try:
+        return float((r.stdout or '').strip())
+    except ValueError:
+        return None
+
+
+def find_audio(f, given=None):
+    if given:
+        return given if os.path.exists(given) else None
+    d = os.path.dirname(os.path.abspath(f))
+    for n in AUDIO_NAMES:
+        p = os.path.join(d, n)
+        if os.path.exists(p):
+            return p
+    return None
 
 
 def run(name, cmd):
@@ -41,9 +81,27 @@ def main(argv):
     aspect = 'vertical' if kind == 'short' else 'landscape'
     max_min = '3' if kind == 'short' else '720'
     bad = []
-    if run('video', [sys.executable, os.path.join(HERE, 'check_video.py'), f,
-                     '--platform', args['platform'], '--max-min', max_min, '--aspect', aspect]):
+    vid = [sys.executable, os.path.join(HERE, 'check_video.py'), f,
+           '--platform', args['platform'], '--max-min', max_min, '--aspect', aspect]
+    cap = BROWSER_MB_CAP.get(args['platform'])
+    if cap:
+        vid += ['--max-mb', str(cap)]
+    if run('video', vid):
         bad.append('video check')
+    audio = find_audio(f, args.get('audio'))
+    if not audio:
+        print('--- audio match\nno source audio next to the render (pass --audio PATH to check it)')
+    else:
+        rd, ad = probe_duration(f), probe_duration(audio)
+        print('--- audio match\nrender %.2f s vs audio %s: %.2f s'
+              % (rd or 0, os.path.basename(audio), ad or 0))
+        if rd is None or ad is None:
+            print('could not read one of the durations; check the file by hand')
+            bad.append('audio match (unreadable duration)')
+        elif shortfall(rd, ad) > SHORTFALL_S:
+            print('render is %.2f s shorter than its audio: truncated, rebuild it'
+                  % shortfall(rd, ad))
+            bad.append('render shorter than its audio (truncated)')
     if run('readability', [sys.executable, os.path.join(HERE, 'check_readability.py'), f,
                            '20' if kind == 'short' else '30']):
         bad.append('readability gate')
