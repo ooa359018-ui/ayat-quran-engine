@@ -324,6 +324,25 @@ def t_prep_stale_upload():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_prep_uses_stale_upload():
+    """check_slot must actually call the stale-copy guard, not just define it."""
+    import tempfile, time, prep
+    d = tempfile.mkdtemp()
+    try:
+        full = os.path.join(d, 'full'); os.makedirs(full)
+        up, sm = os.path.join(full, 'upload.mp4'), os.path.join(full, 'small.mp4')
+        open(up, 'wb').write(b'x' * 100); open(sm, 'wb').write(b'x' * 100)
+        now = time.time()
+        os.utime(up, (now, now)); os.utime(sm, (now + 100, now + 100))
+        blockers, line = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', d, d)
+        assert any('older than the master' in b for b in blockers), blockers
+        os.utime(up, (now + 200, now + 200))
+        blockers, line = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', d, d)
+        assert not any('older than the master' in b for b in blockers), blockers
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_pool():
     # A dry background pool used to surface at 5am as a failed render. The board now says it in
     # days, so the warning path is what has to keep working.
@@ -356,7 +375,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('live caption carries the title', t_verify_caption),
                  ('render vs audio', t_render_vs_audio),
                  ('prep pool warning', t_prep_pool),
-                 ('prep catches a stale browser copy', t_prep_stale_upload)):
+                 ('prep catches a stale browser copy', t_prep_stale_upload),
+                 ('prep slot uses the stale guard', t_prep_uses_stale_upload)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
