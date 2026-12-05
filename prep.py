@@ -132,6 +132,13 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
             blockers.append('%sx%s is not landscape 16:9' % (w, h))
         if size_mb > BROWSER_MB_CAP:
             blockers.append('%.1f MB is over the %.0f MB browser upload cap' % (size_mb, BROWSER_MB_CAP))
+        if stale_upload(video):
+            blockers.append('the browser copy is older than the master it is packed from: '
+                            'rebuild it with pack_chunked.py')
+        if dur and dur < 540:
+            # A complete surah can still be short: Ar-Rahman runs 571 s and Al-Waqiah 566 s. The
+            # slot wants roughly nine minutes or more, so the board says the length out loud.
+            notes.append('%.1f min, short for the noon slot' % (dur / 60.0))
     if dur and not info['audio']:
         blockers.append('no audio stream: the file would go out silent')
     audio = find_audio(video)
