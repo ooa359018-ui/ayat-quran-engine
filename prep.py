@@ -270,29 +270,28 @@ def surah_dir(day):
     return '/downloads/ayat/surah%d' % e['n'], 'surah %d %s (%s)' % (e['n'], e['name'], e['reason'])
 
 
-def main(argv):
-    args, i = {}, 1
-    while i < len(argv):
-        a = argv[i]
-        if a.startswith('--') and i + 1 < len(argv):
-            args[a[2:]] = argv[i + 1]; i += 2
-        else:
-            i += 1
-    day = args.get('day') or (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
-    media_dir = args.get('media-dir')
+def board(day, media_dir=None, captions_prefix=None):
+    """One day's board. Prints its lines, returns ({slot: blockers}, [warnings]).
+
+    Split out of main so the prep can walk several days in one run. A board that only ever looks
+    at the day it is handed let Dec 9 fall between two preps: the 18:00 run checked Dec 7, found it
+    unbuilt, rebuilt it, and no board ever mentioned the day after next. Shape is asserted per slot
+    and the measured dimensions are printed on the line, so a 1024x576 file sitting in a vertical
+    short slot is a named blocker rather than something discovered at render time.
+    """
     if not media_dir:
-        # The surah changes daily, so a hard-coded folder checks yesterday's renders and reads as
-        # ready. Ask the queue which surah owns the date and use that folder.
         media_dir, why = surah_dir(day)
         if not media_dir:
-            print('%s: %s (pass --media-dir to check a specific folder)' % (day, why))
-            return 2
-    captions_prefix = args.get('captions') or '/downloads/ayat/captions/%s' % day
+            print('%s  %s (pass --media-dir to check a specific folder)' % (day, why))
+            return {'all': ['no media folder: %s' % why]}, []
+        from_queue = why
+    else:
+        from_queue = None
+    captions_prefix = captions_prefix or '/downloads/ayat/captions/%s' % day
     print('%s  media %s  captions %s_*' % (day, media_dir, captions_prefix))
-    if not args.get('media-dir'):
-        print('  media folder from the queue: %s' % surah_dir(day)[1])
-    bad = {}
-    titles = {}
+    if from_queue:
+        print('  media folder from the queue: %s' % from_queue)
+    bad, titles = {}, {}
     for slot, kind, rel, prefix in SLOTS:
         blockers, line = check_slot(slot, kind, rel, prefix, media_dir, captions_prefix)
         print(line)
@@ -305,13 +304,39 @@ def main(argv):
     print(pool_text)
     rot_text, rot_warn = rotation_line(day)
     print(rot_text)
-    pool_warn = pool_warn + rot_warn
     # Two slots shipping the same title is how a copy-paste between caption files reaches the
     # feed: the 5am and 10am shorts are different ayat and must not share a title.
     for title, slots in titles.items():
         if title and len(slots) > 1:
             bad.setdefault(slots[-1], []).append(
                 'same title as %s (%r): the slots are different ayat' % (slots[0], title[:60]))
+    return bad, pool_warn + rot_warn
+
+
+def main(argv):
+    args, i = {}, 1
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith('--') and i + 1 < len(argv):
+            args[a[2:]] = argv[i + 1]; i += 2
+        else:
+            i += 1
+    start = args.get('day') or (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    walk = int(args.get('walk') or 1)
+    # A single day keeps the old behaviour, including --media-dir. Walking several days asks the
+    # queue for each day's folder, because a folder is per surah and a shared one would check
+    # tomorrow's renders against the wrong surah.
+    media_dir = args.get('media-dir') if walk == 1 else None
+    captions = args.get('captions') if walk == 1 else None
+    base = datetime.date.fromisoformat(start)
+    bad, warns = {}, []
+    for k in range(walk):
+        day = (base + datetime.timedelta(days=k)).isoformat()
+        if k:
+            print('')
+        d_bad, d_warn = board(day, media_dir, captions)
+        bad.update(d_bad)
+        warns.extend(d_warn)
     if bad:
         print('NOT READY')
         for slot, blockers in bad.items():
@@ -319,7 +344,7 @@ def main(argv):
                 print('  %s: %s' % (slot, b))
         return 1
     print('READY')
-    for w in pool_warn:
+    for w in warns:
         print('  warning: %s' % w)
     return 0
 
