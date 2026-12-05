@@ -1,5 +1,10 @@
 # Prove a post is really live, and that it is ours, before it goes in the log or the digest.
 #   python3 verify_post.py URL [URL ...] [--json] [--caption-file FILE] [--no-account]
+#   python3 verify_post.py URL --file UPLOADED_FILE [--live SECONDS]
+#       checks the published length against the file we sent, so a truncated upload fails.
+#       --live is the uploaded length as YouTube Studio shows it, for when the player
+#       endpoint answers a bot check to this address; without either, the length is
+#       unproven and that is a failure, not a pass.
 # YouTube, X and Pinterest answer a plain request with oEmbed: 200 plus the post's own title or
 # text, which a private, removed or region-blocked post does not. Those three are proven public
 # here. TikTok's oEmbed is not evidence of anything: it answers 200 with the same body for a video
@@ -139,8 +144,12 @@ def check(url, expect_account=True):
 
 
 
-def live_duration(url_vid):
+def live_duration(url_vid, attempts=3):
     """The published video's own length in seconds, or None.
+
+    Retried, because one silent None is not evidence of anything and the noon slot treats None as
+    a failed verification: a flake would repack a good file down to 70% for no reason. Two routes
+    (player endpoint, then the watch page) and up to `attempts` rounds.
 
     oEmbed carries no duration, so a truncated upload used to pass every check here: the link was
     live, the title was right, and the video stopped at four minutes. Main's fallback condition is
@@ -152,6 +161,20 @@ def live_duration(url_vid):
     this needs; if the details are missing the answer is None and the caller must not treat that
     as a pass.
     """
+    for attempt in range(attempts):
+        n, blocked = _duration_once(url_vid)
+        if n:
+            return n
+        if blocked:
+            # A bot check is not a flake: retrying only spends more requests on the same answer.
+            return None
+        if attempt + 1 < attempts:
+            time.sleep(1.0 + attempt * 1.5)
+    return None
+
+
+def _duration_once(url_vid):
+    """One round of the two routes; None when neither answers with a length."""
     body = json.dumps({'context': {'client': {'clientName': 'WEB',
                                               'clientVersion': '2.20241101.00.00',
                                               'hl': 'en', 'gl': 'US'}},
@@ -162,9 +185,12 @@ def live_duration(url_vid):
                                                          'Content-Type': 'application/json'})
         with urllib.request.urlopen(req, timeout=20) as r:
             d = json.loads(r.read().decode('utf-8', 'replace'))
+        ps = d.get('playabilityStatus') or {}
+        if ps.get('status') == 'LOGIN_REQUIRED' or 'not a bot' in (ps.get('reason') or '').lower():
+            return None, True
         n = (d.get('videoDetails') or {}).get('lengthSeconds')
         if n:
-            return int(n)
+            return int(n), False
     except Exception:
         pass
     code, page, _ = _get('https://www.youtube.com/watch?v=' + url_vid)
@@ -172,7 +198,21 @@ def live_duration(url_vid):
         m = re.search(r'"lengthSeconds":"(\d+)"', page.decode('utf-8', 'replace'))
         if m:
             return int(m.group(1))
-    return None
+    return None, False
+
+
+def file_duration(path):
+    """Seconds in a local file, or None when it cannot be read.
+
+    Shared with log_post.verify so the whole log gets the truncation check, not only the noon
+    slot: every row records the file it went out as.
+    """
+    try:
+        r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                            '-of', 'csv=p=0', path], capture_output=True, text=True)
+        return float((r.stdout or '').strip())
+    except Exception:
+        return None
 
 
 def duration_problem(rec, expected_s, tol=1.5):
@@ -205,7 +245,7 @@ def caption_problem(rec, intended):
 def main(argv):
     urls, cap_file, as_json = [], None, '--json' in argv
     expect = '--no-account' not in argv
-    local_file = None
+    local_file, live_given = None, None
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -213,6 +253,12 @@ def main(argv):
             cap_file = argv[i + 1]; i += 2; continue
         if a == '--file' and i + 1 < len(argv):
             local_file = argv[i + 1]; i += 2; continue
+        if a == '--live' and i + 1 < len(argv):
+            try:
+                live_given = float(argv[i + 1])
+            except ValueError:
+                live_given = None
+            i += 2; continue
         if not a.startswith('--'):
             urls.append(a)
         i += 1
@@ -224,15 +270,16 @@ def main(argv):
         with open(cap_file, encoding='utf-8') as f:
             intended = f.read()
     recs = [check(u, expect) for u in urls]
-    if local_file:
-        # The published file must be the length of the file we meant to send.
-        expected = None
-        try:
-            r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
-                                '-of', 'csv=p=0', local_file], capture_output=True, text=True)
-            expected = float((r.stdout or '').strip())
-        except Exception:
-            expected = None
+    # The published video must be the length of the file we meant to send. The live length is
+    # read from the player endpoint, or given with --live when that endpoint is answering a bot
+    # check to this address: Studio shows the uploaded length, so the comparison still happens.
+    if live_given is not None:
+        for r in recs:
+            if r.get('platform') == 'youtube' and r.get('duration_s') is None:
+                r['duration_s'] = live_given
+                r['duration_source'] = 'given (Studio)'
+    expected = file_duration(local_file) if local_file else None
+    if expected is not None:
         for r in recs:
             if r.get('platform') != 'youtube':
                 continue
@@ -244,8 +291,13 @@ def main(argv):
             p = duration_problem(r, expected)
             if p:
                 r['ok'] = False
-                r['state'] = 'duration mismatch'
-                r['detail'] = p
+                if 'unproven' in p:
+                    r['state'] = 'duration unproven'
+                    r['detail'] = p + ('; read the uploaded length in YouTube Studio and pass '
+                                       '--live SECONDS to compare it')
+                else:
+                    r['state'] = 'duration mismatch'
+                    r['detail'] = p
             else:
                 r['expected_s'] = round(expected, 1)
     if intended:
