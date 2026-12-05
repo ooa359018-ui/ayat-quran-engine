@@ -37,3 +37,16 @@ Rule from the user: every video must use backgrounds that no earlier video used.
 - Full surahs: `./new_surah_base.sh <folder> <name> <seconds>` writes `<folder>/base.mp4`
   from 6 fresh clips; `final.sh` uses it as the background input (no `-stream_loop` on a shared file).
 Commit `backgrounds_used.json` with every video so the history stays true.
+
+## Why `chunk_upload.py` exists
+
+YouTube Studio rejects files handed to it by the automation bridge with "File unreadable", even
+though the same file uploads fine to TikTok, X, Threads and Pinterest. The workaround is to carry
+the bytes into the page itself: base64 the video, push it in ~190 KB chunks with `execute-js`,
+rebuild a `File` object in the browser and fire `change` on the file input.
+
+    python3 chunk_upload.py VIDEO OUTDIR [NAME]     # writes cNNN.js + fin.js
+    # then run them in order with: execute-js --script-file c000.js, c001.js, ... fin.js
+
+It lives here so the method survives a dead session. Without it every new run rediscovers
+"File unreadable" from scratch and burns the slot.
