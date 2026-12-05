@@ -228,23 +228,69 @@ def _segment(clip, out, grade, maxlen=10):
     shutil.copyfile(cache, out)
 
 
-def _piece(clip, seg, out, share, grade):
-    """Loop one prepared segment to its share of the timeline. Cached like _segment.
+def _dur(path):
+    """Duration in seconds, or None. Used by the piece cache to catch a stale or short file."""
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                        '-of', 'csv=p=0', path], capture_output=True, text=True)
+    try:
+        return float((r.stdout or '').strip())
+    except ValueError:
+        return None
 
-    The loop-encode is about forty seconds on a nine-minute background, so six of them do not
-    fit in one tool call either. Without this cache a killed build redid every piece and never
-    reached base.mp4; with it each call keeps what it finished.
+
+def _piece(clip, seg, out, share, grade):
+    """Loop one prepared segment to its share of the timeline. Cached in resumable chunks.
+
+    The loop-encode of a 304 s piece is about 150 s of wall clock, which does not fit in one tool
+    call's ~110 s. Before chunks, every pass restarted the piece from zero and got to roughly
+    three quarters before being killed, so a 30-minute build could never finish its background:
+    on Dec 6 the Ta-Ha pass reached 43 of ~57 MB six times in a row with no piece to show. The
+    piece is now encoded as 60 s chunks that each finish inside one call and are kept; a killed
+    pass loses at most one chunk. 60 s is a whole number of loops of the segment (10 s landscape,
+    4 s portrait), so chunk boundaries land on loop boundaries and the concatenation is seamless.
     """
     cache = os.path.join(CACHE, 'piece_%s_%dx%d_%.1f_%d.mp4'
                          % (clip, W, H, round(share, 1), 1 if grade else 0))
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
-        shutil.copyfile(cache, out)
-        return
+        got = _dur(cache)
+        if got is None or abs(got - share) > 1.0:
+            # The approved cache self-check: say it out loud instead of trusting a stale piece.
+            print('piece cache stale: %s is %s s, expected %.1f s - rebuilding it'
+                  % (os.path.basename(cache), 'unreadable' if got is None else '%.1f' % got, share),
+                  flush=True)
+            os.remove(cache)
+        else:
+            shutil.copyfile(cache, out)
+            return
     os.makedirs(CACHE, exist_ok=True)
+    chunk = 60.0
+    chunks, t, i = [], 0.0, 0
+    while t < share - 0.01:
+        n = min(chunk, share - t)
+        ch = '%s.c%02d.mp4' % (cache, i)
+        if os.path.exists(ch) and os.path.getsize(ch) > 10000 and (
+                _dur(ch) is None or abs(_dur(ch) - n) > 1.0):
+            print('piece chunk stale: %s - re-encoding it' % os.path.basename(ch), flush=True)
+            os.remove(ch)
+        if not (os.path.exists(ch) and os.path.getsize(ch) > 10000):
+            tmp = ch + '.part.mp4'
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
+                            '-t', f'{n:.3f}', '-c:v', 'libx264', '-preset', 'veryfast',
+                            '-crf', '20', '-pix_fmt', 'yuv420p', tmp], check=True)
+            os.replace(tmp, ch)
+        chunks.append(ch)
+        t += n
+        i += 1
+    lst = cache + '.list.txt'
+    with open(lst, 'w') as fh:
+        fh.write(''.join("file '%s'\n" % c for c in chunks))
     tmp = cache + '.part.mp4'
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
-                    '-t', f'{share:.3f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-                    '-pix_fmt', 'yuv420p', tmp], check=True)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
+                    '-c', 'copy', tmp], check=True)
+    got = _dur(tmp)
+    if got is None or abs(got - share) > 1.0:
+        raise RuntimeError('piece came out %s s, expected %.1f s: %s'
+                           % ('unreadable' if got is None else '%.1f' % got, share, cache))
     os.replace(tmp, cache)
     shutil.copyfile(cache, out)
 
