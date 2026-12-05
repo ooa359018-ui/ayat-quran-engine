@@ -109,7 +109,16 @@ else:
     ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/short_{TAG}.mp4'
-R.render(P, out, T, fps=30, crf=22, audio_bitrate='192k', channels=2)
+# Segmented and resumable: a render that outlives the call that started it continues on the next
+# run instead of leaving a file that plays and is short. AYAT_RENDER_BUDGET caps one run's wall
+# clock; AYAT_SEG sets the segment length.
+res = R.render_split(P, out, T, seg=float(os.environ.get('AYAT_SEG', '18')), fps=30, crf=22,
+                     audio_bitrate='192k', channels=2,
+                     budget=float(os.environ['AYAT_RENDER_BUDGET'])
+                     if os.environ.get('AYAT_RENDER_BUDGET') else None)
+if res is None:
+    print('render not finished: run the same command again to continue', flush=True)
+    sys.exit(3)
 R.verify(out, T)
 R.gate(out)
 # Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the
