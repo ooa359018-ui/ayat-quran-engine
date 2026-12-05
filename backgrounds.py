@@ -18,7 +18,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(HERE, 'backgrounds_used.json')
 POOL = os.path.join(HERE, 'pool.json')
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
-W, H = 988, 534
+from geom import W, H, RADIUS  # canvas size follows AYAT_ASPECT
 GRADE = ("eq=brightness=-0.05:contrast=1.06:saturation=0.72,"
          "colorbalance=bs=0.10:gs=0.04,colortemperature=6300")
 

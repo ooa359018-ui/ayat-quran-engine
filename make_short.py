@@ -5,6 +5,7 @@
 # make a fresh never-used background (backgrounds.py), render through render.py, then gate the
 # result (duration matches the audio, white text readable) before printing the path.
 import os, sys, json, subprocess, urllib.request
+os.environ.setdefault('AYAT_ASPECT', 'vertical')  # shorts are 1080x1920
 S, N, A0, A1, TAG = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; os.makedirs(M, exist_ok=True)

@@ -9,19 +9,21 @@
 # make_short.py and make_part.py both call this, so the two chains cannot drift.
 import json, os, subprocess, sys
 
+from geom import CW, CH, MX, MY  # canvas size follows AYAT_ASPECT
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
 def filter_chain(T, fps=30, fade_out=1.0):
     F = max(T - fade_out, 0.5)
     return ("[1:v]format=gray[m];[0:v]format=yuv420p[f];[f][m]alphamerge[fm];"
-            "color=black:s=1024x576:r=%d[bg];"
-            "[bg][fm]overlay=18:21:format=auto,format=yuv420p[a];"
+            "color=black:s=%dx%d:r=%d[bg];"
+            "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
             "[2:v]fps=%d,format=yuv420p[tx];"
             "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=0.4,"
             "fade=t=out:st=%.3f:d=1,format=yuv420p[v];"
             "[3:a]afade=t=in:d=0.2,afade=t=out:st=%.3f:d=0.9,"
-            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (fps, fps, F, F))
+            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps, F, F))
 
 
 def build_cmd(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k', channels=2):

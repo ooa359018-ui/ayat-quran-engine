@@ -14,7 +14,9 @@ TAG = sys.argv[6] if len(sys.argv) > 6 else ''
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 M = f'{D}/surah{S}'; PM = f'{M}/{TAG}'
 os.makedirs(PM, exist_ok=True)
-W, H, SR = 1024, 576, 16000
+from geom import CW as W, CH as H, RADIUS, FONT_SIZE, TEXT_CY  # 16:9 or 9:16 via AYAT_ASPECT
+from geom import W as MW, H as MH  # the footage inset: mask must match the background video
+SR = 16000
 FONT = f'{D}/AmiriQuran.ttf'
 ORN = '۝'
 
@@ -98,7 +100,7 @@ if total <= 1.0:
     die(f'built only {total:.2f}s of audio, refusing to continue')
 with wave.open(f'{PM}/audio.wav', 'wb') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(full.tobytes())
-font = ImageFont.truetype(FONT, 78, layout_engine=ImageFont.Layout.RAQM)
+font = ImageFont.truetype(FONT, FONT_SIZE, layout_engine=ImageFont.Layout.RAQM)
 Image.new('RGB', (W, H), (0, 0, 0)).save(f'{PM}/blank.png')
 lst = []; cur = 0.0
 for k, (txt, a0, a1) in enumerate(tl):
@@ -109,11 +111,11 @@ for k, (txt, a0, a1) in enumerate(tl):
     f = font
     bb = d.textbbox((0, 0), txt, font=f)
     if bb[2] - bb[0] > W - 60:
-        f = ImageFont.truetype(FONT, int(78 * (W - 60) / (bb[2] - bb[0])),
+        f = ImageFont.truetype(FONT, int(FONT_SIZE * (W - 60) / (bb[2] - bb[0])),
                                layout_engine=ImageFont.Layout.RAQM)
         bb = d.textbbox((0, 0), txt, font=f)
     x = (W - (bb[2] - bb[0])) // 2 - bb[0]
-    y = (H - (bb[3] - bb[1])) // 2 - bb[1]
+    y = TEXT_CY - (bb[3] - bb[1]) // 2 - bb[1]
     gl = Image.new('RGB', (W, H), (0, 0, 0))
     ImageDraw.Draw(gl).text((x, y), txt, font=f, fill=(140, 140, 140))
     gl = gl.filter(ImageFilter.GaussianBlur(6))
@@ -127,8 +129,8 @@ with open(f'{PM}/list.txt', 'w') as fh:
     for n, d in lst:
         fh.write(f"file '{PM}/{n}'\nduration {d:.3f}\n")
     fh.write(f"file '{PM}/blank.png'\n")
-m = Image.new('L', (988, 534), 0)
-ImageDraw.Draw(m).rounded_rectangle([0, 0, 987, 533], radius=64, fill=255)
+m = Image.new('L', (MW, MH), 0)  # exactly the background inset, or alphamerge fails
+ImageDraw.Draw(m).rounded_rectangle([0, 0, MW - 1, MH - 1], radius=RADIUS, fill=255)
 m.save(f'{PM}/mask.png')
 json.dump({'total': total, 'tl': tl}, open(f'{PM}/tl.json', 'w'), ensure_ascii=False)
 print(json.dumps({'surah': S, 'ayahs': [A0, A1], 'total_s': round(total, 2),
