@@ -429,6 +429,30 @@ def t_loudness_log_skips_test_fixtures():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_build_lead_rule():
+    """Two days of lead for a long over twenty minutes, said on the day the build must start.
+
+    Main, Dec 5: "becomes the rule, not the exception". Ta-Ha at 1822 s needs two days; Al-Hadid
+    at 13 minutes needs one. The warning is driven through prep.lead_warning, the function the
+    walk calls.
+    """
+    import queue as q, prep
+    assert q.lead_days(20) == 2, 'a 30-minute surah must need two days of lead'
+    assert q.lead_days(57) == 1, 'a 13-minute surah must need one day'
+    est20 = q.est_long_seconds(20)
+    assert est20 and abs(est20 - 1822.0) < 60, 'the timing estimate drifted from the real build'
+    assert prep.lead_warning('2026-12-10') is None, 'a built long still warned'
+    real_est, real_lead = q.est_long_seconds, q.lead_days
+    q.est_long_seconds = lambda n: 2000.0
+    # ten days of lead puts an unbuilt day six days out inside the window; two would not
+    q.lead_days = lambda n: 10
+    try:
+        w = prep.lead_warning('2026-12-12')
+        assert w and 'start it now' in w and 'lead' in w, 'no build-lead warning: %r' % (w,)
+    finally:
+        q.est_long_seconds, q.lead_days = real_est, real_lead
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -509,6 +533,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('background piece cache', t_piece_cache),
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
+                 ('build lead rule', t_build_lead_rule),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
