@@ -164,3 +164,41 @@ def main(argv):
 
 if __name__ == '__main__':
     sys.exit(main(sys.argv))
+
+# Two days ahead for any long over twenty minutes (Main, Dec 5: "becomes the rule, not the
+# exception"). A 30-minute surah costs about 1.6 minutes of wall clock per finished minute and
+# cannot fit one evening's passes, so the day it must START is a different day from the day it
+# ships, and nothing used to say so until the board was already short.
+LONG_LEAD_MIN = 20.0
+QURAN_TIMINGS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'ayat',
+                             'Abdul_Basit_Murattal_64kbps.json')
+
+
+def est_long_seconds(n):
+    """Estimated full-surah length, from the recitation's own word timings.
+
+    Each ayah entry carries word segments in milliseconds, so the last segment's end is that
+    ayah's length. Summed over a surah this is the same audio the build renders, not a guess from
+    ayah count: Al-Mulk comes out near its real 453 s.
+    """
+    try:
+        with open(QURAN_TIMINGS, encoding='utf-8') as fh:
+            data = json.load(fh)
+    except Exception:
+        return None
+    total = 0.0
+    for a in data:
+        if a.get('surah') != n:
+            continue
+        segs = a.get('segments') or []
+        if segs:
+            total += max(seg[-1] for seg in segs) / 1000.0
+    return total or None
+
+
+def lead_days(n):
+    """Days of build lead a surah needs: two over twenty minutes, one otherwise."""
+    est = est_long_seconds(n)
+    if not est:
+        return 1
+    return 2 if est / 60.0 > LONG_LEAD_MIN else 1
