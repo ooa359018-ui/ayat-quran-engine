@@ -95,6 +95,22 @@ def sheet(limit):
     return 0
 
 
+def _deny(slug):
+    """Append a rejected clip to backgrounds.MANUAL_DENY so discovery cannot surface it again."""
+    import datetime
+    path = os.path.join(HERE, 'backgrounds.py')
+    lines = open(path).read().split('\n')
+    start = next(i for i, l in enumerate(lines) if l.startswith('MANUAL_DENY = {'))
+    end = next(i for i, l in enumerate(lines[start:], start) if l.rstrip() == '}')
+    if any(("'" + slug + "'") in l for l in lines[start:end]):
+        return False
+    last = max(i for i, l in enumerate(lines[start:end], start) if l.strip().startswith("'"))
+    line = "    '%s',  # rejected on a contact sheet %s" % (slug, datetime.date.today().isoformat())
+    lines.insert(last + 1, line)
+    open(path, 'w').write('\n'.join(lines))
+    return True
+
+
 def apply(keep, reject):
     if not os.path.exists(INDEX):
         print('no sheet index: run --sheet first'); return 1
@@ -112,6 +128,7 @@ def apply(keep, reject):
         if s in have:
             print('already in pool', s); continue
         pool['clips'].append(s); have.add(s); added += 1
+    denied = 0
     for k in reject:
         s = index.get(str(k))
         if not s:
@@ -119,11 +136,16 @@ def apply(keep, reject):
         p = f'{D}/pool/{s}.mp4'
         if os.path.exists(p):
             os.remove(p)
+        # A rejected clip must never come back as a candidate on the next sheet, so the reject
+        # also lands in backgrounds.MANUAL_DENY. Decided by eye on a contact sheet, so the line
+        # says so and carries the date; the reason is added by hand if it is not obvious.
+        if _deny(s):
+            denied += 1
         print('rejected', s)
     if added:
         json.dump(pool, open(POOL, 'w'), indent=1)
         open(POOL, 'a').write('\n')
-    print('%d added, pool now %d clips' % (added, len(pool['clips'])))
+    print('%d added, pool now %d clips, %d newly denied' % (added, len(pool['clips']), denied))
     return 0
 
 
