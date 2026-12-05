@@ -8,6 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_post
 
 SLOTS = [('05:00', 'short'), ('10:00', 'short'), ('12:00', 'long')]
+# Every slot is meant to reach all five pages. The digest reads this line, so a slot that went out
+# on YouTube only cannot read as complete just because the video exists somewhere.
+EXPECTED = ('youtube', 'tiktok', 'x', 'threads', 'pinterest')
 # A slot goes out a little early when the render and upload finish ahead of time, so a slot
 # owns posts from LEAD minutes before its start until LEAD before the next slot.
 LEAD = datetime.timedelta(minutes=30)
@@ -33,7 +36,9 @@ def board(date):
         on_yt = any(r.get('platform') == 'youtube' for r in posts)
         state = 'posted' if on_yt else ('partial' if posts else
                                         ('MISSED' if now >= start else 'upcoming'))
-        out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state})
+        have = [p for p in EXPECTED if any(r.get('platform') == p for r in posts)]
+        out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state,
+                    'coverage': have, 'missing': [p for p in EXPECTED if p not in have]})
     return out
 
 
@@ -55,7 +60,10 @@ def main(argv):
         print(date.isoformat())
         for s in b:
             detail = '  '.join('%s %s' % (p.get('platform'), p.get('url')) for p in s['posts'][:3])
-            print('%-6s %-6s %-9s %s' % (s['slot'], s['kind'], s['state'], detail))
+            cov = '%d/%d' % (len(s['coverage']), len(EXPECTED))
+            if s['missing'] and s['state'] != 'upcoming':
+                cov += ' (missing ' + ', '.join(s['missing']) + ')'
+            print('%-6s %-6s %-9s %-22s %s' % (s['slot'], s['kind'], s['state'], cov, detail))
     return 1 if any(s['state'] == 'MISSED' for s in b) else 0
 
 
