@@ -8,7 +8,7 @@
 # Every check also confirms the post is on OUR account, because a link to someone else's video
 # looks exactly as healthy as ours.
 # Exit 0 when every URL answered and belonged to the channel, 1 otherwise.
-import json, re, sys, time, urllib.request, urllib.error, html as htmllib
+import json, re, subprocess, sys, time, urllib.request, urllib.error, html as htmllib
 
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
                     '(KHTML, like Gecko) Chrome/120.0 Safari/537.36'}
@@ -88,6 +88,7 @@ def check(url, expect_account=True):
             except Exception:
                 d = {}
             rec.update(ok=True, state='public', title=d.get('title'), author=d.get('author_name'))
+            rec['duration_s'] = live_duration(vid)
             _account_problem('youtube', d.get('author_url') or '', rec, expect_account)
         else:
             rec.update(ok=False, state='not public' if code else 'unreachable',
@@ -137,6 +138,54 @@ def check(url, expect_account=True):
     return rec
 
 
+
+def live_duration(url_vid):
+    """The published video's own length in seconds, or None.
+
+    oEmbed carries no duration, so a truncated upload used to pass every check here: the link was
+    live, the title was right, and the video stopped at four minutes. Main's fallback condition is
+    "verified public with the right title and duration", which needs the number.
+
+    The watch page no longer carries the player response in its first 400 KB, so this asks the
+    player endpoint directly with the WEB client, which answers without a key. Its playability may
+    read UNPLAYABLE for a bot check while the video details still carry the length, which is all
+    this needs; if the details are missing the answer is None and the caller must not treat that
+    as a pass.
+    """
+    body = json.dumps({'context': {'client': {'clientName': 'WEB',
+                                              'clientVersion': '2.20241101.00.00',
+                                              'hl': 'en', 'gl': 'US'}},
+                       'videoId': url_vid}).encode()
+    try:
+        req = urllib.request.Request('https://www.youtube.com/youtubei/v1/player?prettyPrint=false',
+                                     data=body, headers={'User-Agent': 'Mozilla/5.0',
+                                                         'Content-Type': 'application/json'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            d = json.loads(r.read().decode('utf-8', 'replace'))
+        n = (d.get('videoDetails') or {}).get('lengthSeconds')
+        if n:
+            return int(n)
+    except Exception:
+        pass
+    code, page, _ = _get('https://www.youtube.com/watch?v=' + url_vid)
+    if code and page:
+        m = re.search(r'"lengthSeconds":"(\d+)"', page.decode('utf-8', 'replace'))
+        if m:
+            return int(m.group(1))
+    return None
+
+
+def duration_problem(rec, expected_s, tol=1.5):
+    """None when the live length matches the local file, else the reason it does not."""
+    got = rec.get('duration_s')
+    if got is None:
+        return 'live duration could not be read, so the published length is unproven'
+    allow = max(tol, expected_s * 0.005)
+    if abs(got - expected_s) > allow:
+        return ('live video runs %.1f s against %.1f s locally (tolerance %.1f s): a truncated '
+                'upload' % (got, expected_s, allow))
+    return None
+
 def caption_problem(rec, intended):
     """The live post must still carry the caption's first line (the title).
 
@@ -156,11 +205,14 @@ def caption_problem(rec, intended):
 def main(argv):
     urls, cap_file, as_json = [], None, '--json' in argv
     expect = '--no-account' not in argv
+    local_file = None
     i = 1
     while i < len(argv):
         a = argv[i]
         if a == '--caption-file' and i + 1 < len(argv):
             cap_file = argv[i + 1]; i += 2; continue
+        if a == '--file' and i + 1 < len(argv):
+            local_file = argv[i + 1]; i += 2; continue
         if not a.startswith('--'):
             urls.append(a)
         i += 1
@@ -172,6 +224,30 @@ def main(argv):
         with open(cap_file, encoding='utf-8') as f:
             intended = f.read()
     recs = [check(u, expect) for u in urls]
+    if local_file:
+        # The published file must be the length of the file we meant to send.
+        expected = None
+        try:
+            r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                                '-of', 'csv=p=0', local_file], capture_output=True, text=True)
+            expected = float((r.stdout or '').strip())
+        except Exception:
+            expected = None
+        for r in recs:
+            if r.get('platform') != 'youtube':
+                continue
+            if expected is None:
+                r['ok'] = False
+                r['state'] = 'duration unproven'
+                r['detail'] = 'could not read %s' % local_file
+                continue
+            p = duration_problem(r, expected)
+            if p:
+                r['ok'] = False
+                r['state'] = 'duration mismatch'
+                r['detail'] = p
+            else:
+                r['expected_s'] = round(expected, 1)
     if intended:
         for r in recs:
             p = caption_problem(r, intended)
