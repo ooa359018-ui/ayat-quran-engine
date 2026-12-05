@@ -562,6 +562,34 @@ def t_log_verify_durations():
     assert '--live' in inspect.getsource(V), 'verify_post lost the --live route'
 
 
+def t_status_measures_the_file():
+    """A ready row must print a measured duration even when the row itself has none.
+
+    The 10:00 row for Dec 6 was logged before durations were recorded, so the board printed a
+    bare filename for the 52.6 s short - the one closest to the 60 s line.
+    """
+    import contextlib, io, json, tempfile, slot
+    tmp = tempfile.mkdtemp()
+    fake_log = os.path.join(tmp, 'slots.jsonl')
+    f = '/downloads/ayat/surah36/s2/short_s2.mp4'
+    if not os.path.exists(f):
+        return
+    slot_name, kind, rel, prefix = slot.prep.SLOTS[1]
+    with open(fake_log, 'w') as fh:
+        fh.write(json.dumps({'day': '2026-12-06', 'slot': slot_name, 'kind': kind, 'file': f,
+                             'status': 'ready', 'ts': '2026-12-06T01:04:00+02:00'}) + '\n')
+    old = slot.LOG
+    slot.LOG = fake_log
+    try:
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            slot.status('2026-12-06')
+    finally:
+        slot.LOG = old
+    line = [l for l in buf.getvalue().splitlines() if l.startswith(slot_name)][0]
+    assert '52.6s' in line and '1080x1920' in line, 'board line lost the measurement: %r' % line
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -647,6 +675,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('guards are wired', t_guards_are_wired),
                  ('published duration', t_published_duration),
                  ('log verify durations', t_log_verify_durations),
+                 ('status measures the file', t_status_measures_the_file),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
