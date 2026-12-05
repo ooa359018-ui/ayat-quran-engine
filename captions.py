@@ -33,6 +33,19 @@ def check_caption(text, where='caption'):
             '(the field stored the tag block more than once)')
     return text
 
+# Every name.txt in a surah folder holds the display form, 'سُورَةُ الرَّحۡمَٰن', so the
+# leading surah word arrives with diacritics between its letters and the plain-substring
+# guard below never saw it: on Dec 5 the Ar-Rahman captions came out 'سورة سُورَةُ الرَّحۡمَٰن'.
+# Matched letter by letter with the marks allowed in between, then stripped.
+_SURAH_WORD = re.compile(r'^س[\u064B-\u065F\u0670]*و[\u064B-\u065F\u0670]*ر[\u064B-\u065F\u0670]*ة[\u064B-\u065F\u0670]*\s+')
+_MARKS = re.compile(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED]')
+
+
+def bare_name(name):
+    """The surah name with any leading سورة stripped, diacritics or not."""
+    return _SURAH_WORD.sub('', (name or '').strip(), count=1).strip()
+
+
 def check_name(name):
     """The name slot takes the surah name and nothing else.
 
@@ -42,10 +55,10 @@ def check_name(name):
     the name slot. A surah name is Arabic letters and spaces - no digits, no ASCII, no
     pipe, and never the word سورة, which the template already writes.
     """
-    n = (name or '').strip()
+    n = bare_name(name)
     if not n:
         raise SystemExit('caption build failed: empty surah name')
-    if 'سورة' in n:
+    if 'سورة' in _MARKS.sub('', n):
         raise SystemExit(
             "caption build failed: name %r already contains 'سورة' (pass the surah name only, "
             'the template adds سورة)' % n)
@@ -112,6 +125,9 @@ def build(name, ref, kind='short', part=None, url=None):
     out = {'title': title, 'youtube_description': yt_desc, 'tiktok': tiktok, 'x': x}
     for k, v in out.items():
         check_caption(v, k)
+        if _MARKS.sub('', v).count('سورة') > 1:
+            raise SystemExit(
+                'caption build failed: %s carries the surah word more than once (%r)' % (k, v.splitlines()[0]))
     return out
 
 
