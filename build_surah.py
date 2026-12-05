@@ -18,6 +18,9 @@ from geom import CW as W, CH as H, RADIUS, FONT_SIZE, TEXT_CY  # 16:9 or 9:16 vi
 from geom import W as MW, H as MH  # the footage inset: mask must match the background video
 SR = 16000
 FONT = f'{D}/AmiriQuran.ttf'
+# Optional standing surah label at the top of every frame (AYAT_LABEL='سورة الفجر').
+# Off by default: the look is the approved v2 style, so this stays opt-in until the owner says yes.
+LABEL = os.environ.get('AYAT_LABEL', '').strip()
 ORN = '۝'
 
 
@@ -122,6 +125,15 @@ for k, (txt, a0, a1) in enumerate(tl):
     gl = gl.filter(ImageFilter.GaussianBlur(6))
     img = ImageChops.lighter(img, gl)
     ImageDraw.Draw(img).text((x, y), txt, font=f, fill=(255, 255, 255))
+    if LABEL:
+        lf = ImageFont.truetype(FONT, max(22, int(FONT_SIZE * 0.34)), layout_engine=ImageFont.Layout.RAQM)
+        lb = d.textbbox((0, 0), LABEL, font=lf)
+        lx = (W - (lb[2] - lb[0])) // 2 - lb[0]
+        ly = int(H * 0.14) - (lb[3] - lb[1]) // 2 - lb[1]
+        lgl = Image.new('RGB', (W, H), (0, 0, 0))
+        ImageDraw.Draw(lgl).text((lx, ly), LABEL, font=lf, fill=(120, 120, 120))
+        img = ImageChops.lighter(img, lgl.filter(ImageFilter.GaussianBlur(5)))
+        ImageDraw.Draw(img).text((lx, ly), LABEL, font=lf, fill=(235, 235, 235))
     img.save(f'{PM}/s{k:04d}.png')
     lst.append((f's{k:04d}.png', a1 - a0)); cur = a1
 if total > cur:
