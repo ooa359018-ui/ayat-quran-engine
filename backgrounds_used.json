@@ -181,21 +181,6 @@
    "date": "2026-12-04"
   },
   {
-   "clip": "coverr-blurry-footage-of-autumn-trees-6205",
-   "video": "short-55-1-4",
-   "date": "2026-12-04"
-  },
-  {
-   "clip": "coverr-remnants-of-snow-on-mountains-6750",
-   "video": "short-55-1-4",
-   "date": "2026-12-04"
-  },
-  {
-   "clip": "coverr-sunrise-on-sayulita-beach-in-mexico-7133",
-   "video": "short-55-1-4",
-   "date": "2026-12-04"
-  },
-  {
    "clip": "coverr-curvy-mountain-road-9336",
    "video": "a-45-1-12",
    "date": "2026-12-04"
@@ -239,6 +224,41 @@
    "clip": "coverr-tree-reflection-in-the-water-8825",
    "video": "full-45-1-37",
    "date": "2026-12-04"
+  },
+  {
+   "clip": "coverr-blurry-footage-of-autumn-trees-6205",
+   "video": "short-55-1-4-v1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-view-of-a-valley-from-a-hill-7333",
+   "video": "short-55-1-4-v1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-a-sand-island-in-the-ocean-5884",
+   "video": "short-55-1-4-v1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-remnants-of-snow-on-mountains-6750",
+   "video": "short-89-27-30-v1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-rain-in-a-palm-tree-garden-1143",
+   "video": "short-89-27-30-v1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-sunrise-on-sayulita-beach-in-mexico-7133",
+   "video": "short-112-1-4-t1",
+   "date": "2026-12-05"
+  },
+  {
+   "clip": "coverr-rocky-mountains-partially-covered-by-snow-9754",
+   "video": "short-112-1-4-t1",
+   "date": "2026-12-05"
   }
  ]
 }
