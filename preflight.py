@@ -75,7 +75,9 @@ def main(argv):
     print('  python3 verify_post.py URL')
     print('  python3 log_post.py add --platform %s --url URL --file %s --kind %s --title "%s"'
           % (args['platform'], f, kind, args['title'] or ''))
-    print('  after typing the caption, read the field back and run: python3 captions.py --check "<field text>"')
+    print('  caption, every platform with an RTL field (TikTok, X, Threads, Pinterest, YouTube):')
+    print('    set it as ONE bulk value, never per keystroke, then read the field back and run:')
+    print('    python3 captions.py --check "<field text>"')
     print('  python3 status.py')
     if bad:
         print('NOT READY: ' + ', '.join(bad))
