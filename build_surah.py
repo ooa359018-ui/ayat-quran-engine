@@ -144,6 +144,11 @@ for k, (txt, a0, a1) in enumerate(tl):
     lst.append((f's{k:04d}.png', a1 - a0)); cur = a1
 if total > cur:
     lst.append((f's{len(tl) - 1:04d}.png' if tl else 'blank.png', total - cur))
+# A Short's first frame is the first word, not a black screen: the lead-in silence is short
+# enough that the intro blank only delayed the hook. Fold it into the first word's hold instead.
+if lst and lst[0][0] == 'blank.png' and len(lst) > 1:
+    lead = lst[0][1]
+    lst = [(lst[1][0], lst[1][1] + lead)] + lst[2:]
 blanks = sum(1 for n, _ in lst if n == 'blank.png')
 if blanks > 1:
     die(f'{blanks} blank screens in the timeline; only the intro may be blank '
