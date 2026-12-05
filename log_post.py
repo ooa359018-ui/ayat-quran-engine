@@ -2,7 +2,7 @@
 # digest can read what actually went out instead of trusting memory.
 #
 #   python3 log_post.py add --platform youtube --url https://youtu.be/XXXX --file /downloads/ayat/surah55/v1/short_v1.mp4 \
-#                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--note 'backfilled'] \
+#                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--slot 05:00] [--note 'backfilled'] \
 #                           [--caption-file /tmp/cap.txt | --caption 'TEXT'] \
 #                           [--at 09:36 | --at 2026-12-05T09:36:00+02:00]   # when it actually went out
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
@@ -13,7 +13,7 @@
 # posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
 # `check` matches on the file path when one is given, otherwise on the title, because the same
 # surah and ayah range is what a duplicate post actually looks like.
-import json, os, sys, datetime
+import json, os, subprocess, sys, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, 'posts.jsonl')
@@ -41,6 +41,36 @@ def _at(value):
         h, m = (int(x) for x in value.split(':'))
         return now.replace(hour=h, minute=m, second=0, microsecond=0).isoformat(timespec='seconds')
     return datetime.datetime.fromisoformat(value).astimezone().isoformat(timespec='seconds')
+
+
+def dims(path):
+    """(width, height) of a render, or None when it cannot be read."""
+    try:
+        out = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                       '-show_entries', 'stream=width,height',
+                                       '-of', 'csv=p=0', path], text=True)
+        w, h = [int(x) for x in out.strip().split(',')[:2]]
+        return (w, h)
+    except Exception:
+        return None
+
+
+def shape_refusal(platform, kind, path, size, slot=None):
+    """Why a YouTube post may not be logged from this file, or None when it is fine.
+
+    Main, Dec 5: a landscape copy of a short is not Shorts-eligible, earned 3 views against the
+    vertical upload's 1.2K, and cost an extra browser upload on the most fragile step we have. A
+    prompt saying "upload once" is a habit; this is the refusal. It names the file, the measured
+    size and the slot so the log says what happened without anyone reconstructing it.
+    """
+    if platform != 'youtube' or kind != 'short' or not size:
+        return None
+    w, h = size
+    if h > w:
+        return None
+    return ('refusing to log a YouTube short from a landscape file: %s measures %dx%d and a short '
+            'must be vertical. Slot %s. Upload the vertical file instead.'
+            % (path or 'the file', w, h, slot or 'unknown'))
 
 
 def add(args):
@@ -76,6 +106,12 @@ def add(args):
         return 2
     if not rec.get('url'):
         print('refusing to log a post with no url: an unverified post is not a post')
+        return 2
+    size = dims(rec['file']) if rec.get('file') and rec.get('kind') == 'short' else None
+    why = shape_refusal(rec.get('platform'), rec.get('kind'), rec.get('file'), size,
+                        args.get('slot'))
+    if why:
+        print(why)
         return 2
     with open(LOG, 'a', encoding='utf-8') as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
