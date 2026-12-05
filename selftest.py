@@ -453,6 +453,49 @@ def t_build_lead_rule():
         q.est_long_seconds, q.lead_days = real_est, real_lead
 
 
+def t_ship_long_fallback():
+    """The long's fallback must step down, refuse at the floor, and certify before shipping.
+
+    Drives ship_long.main with a fake media folder and stubbed pack/slot runs, because the real
+    one repacks for minutes and would overwrite a certified file.
+    """
+    import tempfile, types, ship_long, prep
+    d = tempfile.mkdtemp()
+    try:
+        full = os.path.join(d, 'full')
+        os.makedirs(full)
+        open(os.path.join(full, 'small.mp4'), 'wb').write(b'x' * 1000)
+        out = os.path.join(full, 'upload.mp4')
+        assert ship_long.lower_target(30.0) == 21.0
+        assert ship_long.lower_target(9.0) == 8.0
+        assert ship_long.lower_target(8.0) is None, 'the floor must refuse, not repack'
+
+        real_dir, real_run = prep.surah_dir, ship_long.subprocess.run
+        calls = []
+        def fake_run(cmd, **kw):
+            calls.append(cmd)
+            if 'pack_chunked.py' in ' '.join(cmd):
+                open(out, 'wb').write(b'y' * 700)     # a smaller pack
+                return types.SimpleNamespace(returncode=0, stdout='chunk 3 ready\n', stderr='')
+            return types.SimpleNamespace(returncode=0, stdout='CERTIFIED READY for 12:00\n', stderr='')
+        prep.surah_dir = lambda day: (d, 'fixture')
+        ship_long.subprocess.run = fake_run
+        try:
+            open(out, 'wb').write(b'z' * 30000000)    # 30 MB that failed
+            rc = ship_long.main(['--day', '2026-12-12', '--why', 'upload stalled'])
+            assert rc == 0, 'a successful fallback returned %r' % rc
+            pack = [c for c in calls if 'pack_chunked.py' in ' '.join(c)]
+            assert pack and '21.0' in pack[0], 'the pack did not step down to 21 MB: %r' % (pack,)
+            assert any('slot.py' in ' '.join(c) for c in calls), 'the smaller pack was never certified'
+            # at the floor there is nothing left to give
+            open(out, 'wb').write(b'z' * 8000000)
+            assert ship_long.main(['--day', '2026-12-12']) == 1, 'the floor case did not refuse'
+        finally:
+            prep.surah_dir, ship_long.subprocess.run = real_dir, real_run
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -534,6 +577,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
+                 ('long slot fallback', t_ship_long_fallback),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
