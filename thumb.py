@@ -19,7 +19,8 @@ BAND_TOP, BAND_BOTTOM = int(H * 0.28), int(H * 0.78)
 LUMA_MAX = 0.34
 P95_MAX = 0.62   # one bright patch behind a glyph spoils the words even when the mean is dark
 
-opt = {'clip': None, 'title': None, 'sub': None, 'out': None, 'brand': 'آيات', 'at': 6.0}
+opt = {'clip': None, 'title': None, 'sub': None, 'out': None, 'brand': 'آيات', 'at': 6.0,
+       'still': None}
 a = sys.argv[1:]
 i = 0
 while i < len(a):
@@ -36,22 +37,33 @@ def die(msg):
     raise SystemExit(2)
 
 
-if not opt['clip'] or not opt['title'] or not opt['out']:
-    die('need --clip, --title and --out')
+if not opt['title'] or not opt['out']:
+    die('need --title and --out')
 if not os.path.exists(FONT):
     die(f'missing font: {FONT}')
-src = next((p for p in (opt['clip'], f"{D}/pool/{opt['clip']}.mp4") if os.path.exists(p)), None)
-if not src:
-    die(f"no such clip: {opt['clip']}")
-
-still = f'{D}/thumb_still.png'
-subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', str(opt['at']), '-i', src,
-                '-frames:v', '1', '-vf',
-                f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},'
-                'eq=brightness=-0.14:contrast=1.06:saturation=0.68,'
-                'colorbalance=bs=0.10:gs=0.04,colortemperature=6300', still], check=True)
+src = None
+if opt['still']:
+    # A still taken from the video itself, already graded and already 1280x720. The older uploads
+    # have no local source clip, so the only footage that is truly theirs is a frame of the video.
+    if not os.path.exists(opt['still']):
+        die(f"no such still: {opt['still']}")
+    still = opt['still']
+else:
+    if not opt['clip']:
+        die('need --clip or --still')
+    src = next((p for p in (opt['clip'], f"{D}/pool/{opt['clip']}.mp4") if os.path.exists(p)), None)
+    if not src:
+        die(f"no such clip: {opt['clip']}")
+    still = f'{D}/thumb_still.png'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', str(opt['at']), '-i', src,
+                    '-frames:v', '1', '-vf',
+                    f'scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},'
+                    'eq=brightness=-0.14:contrast=1.06:saturation=0.68,'
+                    'colorbalance=bs=0.10:gs=0.04,colortemperature=6300', still], check=True)
 
 img = Image.open(still).convert('RGB')
+if img.size != (W, H):
+    img = img.resize((W, H), Image.LANCZOS)
 
 # scrim: soft dark band behind the words, same trick as the square post image
 scrim = Image.new('L', (W, H), 0)
@@ -111,7 +123,7 @@ if p95 > P95_MAX:
     die(f'bright patch behind the words (p95 {p95:.2f} > {P95_MAX}): pick a darker moment or clip')
 
 img.convert('RGB').save(opt['out'], quality=90, optimize=True)
-print(json.dumps({'out': opt['out'], 'clip': os.path.basename(src), 'size': [W, H],
+print(json.dumps({'out': opt['out'], 'clip': os.path.basename(src or opt['still']), 'size': [W, H],
                   'band_luma': round(mean, 3), 'band_p95': round(p95, 3),
                   'bytes': os.path.getsize(opt['out'])},
                  ensure_ascii=False))
