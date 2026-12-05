@@ -50,3 +50,25 @@ rebuild a `File` object in the browser and fire `change` on the file input.
 
 It lives here so the method survives a dead session. Without it every new run rediscovers
 "File unreadable" from scratch and burns the slot.
+
+
+## Platform limits (verified)
+
+| Platform | Longest we have posted | Notes |
+|---|---|---|
+| YouTube | 36:45 full surah | Studio uploads go through `chunk_upload.py`; the upload-file bridge fails there |
+| TikTok | 12:00 parts | a new post can sit at "Only me / under review" for a few minutes |
+| X | 12:00 part | 75 s highlights post fine too |
+| Threads | 5:00 | can load empty: re-read once, then reacquire the lease |
+| Pinterest | 5:00 | 300 s hard cap for video pins |
+
+`python3 check_video.py FILE --platform tiktok` checks duration, size and that the file really has an audio track before a slot is spent on it.
+
+## Recovering a stuck upload
+
+`chunk_upload.py` writes `manifest.json` and `run.sh` beside the chunks, so a fresh session can resume without anyone remembering the steps:
+
+    python3 chunk_upload.py VIDEO OUTDIR NAME.mp4
+    sh OUTDIR/run.sh LEASE_ID
+
+`python3 backgrounds.py --check` prints how many clips are still free, and `release(video_name)` frees the clips of a build that failed.
