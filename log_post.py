@@ -6,6 +6,7 @@
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
 #   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
+#   python3 log_post.py verify [--day 2026-12-05]     # re-check every URL in the log is still live
 #
 # posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
 # `check` matches on the file path when one is given, otherwise on the title, because the same
@@ -67,6 +68,21 @@ def main(argv):
                                         r.get('title', '')[:44], r.get('url', '')))
         print('%d post(s)' % len(sel))
         return 0
+    if cmd == 'verify':
+        import verify_post
+        sel = [r for r in rows() if 'day' not in args or r['at'].startswith(args['day'])]
+        seen, dead = set(), []
+        for r in sel:
+            u = r.get('url')
+            if not u or u in seen:
+                continue
+            seen.add(u)
+            res = verify_post.check(u)
+            print('%-9s %-11s %s' % (res['platform'], res['state'], u))
+            if not res['ok']:
+                dead.append(u)
+        print('%d url(s), %d not live' % (len(seen), len(dead)))
+        return 1 if dead else 0
     if cmd == 'check':
         plat = args.get('platform')
         hit = []
