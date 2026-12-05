@@ -13,6 +13,13 @@ def git(*a):
     return subprocess.run(['git', *a], capture_output=True, text=True)
 
 
+JUNK = ('__pycache__/', '.pyc', '.DS_Store', '.pytest_cache/')
+
+
+def is_junk(path):
+    return any(j in path for j in JUNK)
+
+
 def main(argv):
     force = '--force' in argv
     f = git('fetch', 'origin', 'main')
@@ -20,10 +27,19 @@ def main(argv):
         print('fetch failed:', (f.stderr or f.stdout).strip())
         return 1
     dirty = [l[3:].strip() for l in git('status', '--porcelain').stdout.splitlines() if l.strip()]
+    dirty = [p for p in dirty if not is_junk(p)]
     differing = []
     for path in dirty:
-        d = git('diff', '--quiet', 'origin/main', '--', path)
-        if d.returncode:                      # 1 = differs from origin
+        # Compare the working copy with origin's copy directly. `git diff` cannot do this for an
+        # untracked file (it reads as deleted), and it flags a whitespace-only difference, both of
+        # which happen routinely after a web-editor commit.
+        up = git('show', 'origin/main:' + path)
+        try:
+            local = open(path, encoding='utf-8').read()
+        except OSError:
+            differing.append(path)
+            continue
+        if up.returncode or up.stdout.rstrip('\n') != local.rstrip('\n'):
             differing.append(path)
     if differing and not force:
         print('not resetting, these files differ from origin/main:')
