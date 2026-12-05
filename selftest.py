@@ -102,10 +102,26 @@ def t_status_slots():
     assert [s[1] for s in status.SLOTS] == ['short', 'short', 'long'], status.SLOTS
 
 
+def t_background_guard():
+    import backgrounds as B
+    pool = json.load(open(os.path.join(HERE, 'pool.json')))['clips']
+    bad = [c for c in pool if B._banned(c) or c in B.MANUAL_DENY]
+    assert not bad, 'pool still holds non-nature clips: %r' % bad[:3]
+    free = B.free_clips()
+    assert free, 'no free clips left'
+    assert not [c for c in free if c in B.MANUAL_DENY], 'a manual-deny clip came back as free'
+    for probe in ('coverr-rain-in-the-city-430', 'coverr-a-guy-on-the-shore-1',
+                  'coverr-street-market-at-night-2', 'coverr-cableway-in-the-hills-3'):
+        assert B._banned(probe), 'guard let %s through' % probe
+    assert not B._banned('coverr-sunlight-through-trees-1'), 'guard mistook sunlight for lights'
+    assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
-                 ('platform limits', t_limits), ('status slots', t_status_slots)):
+                 ('platform limits', t_limits), ('status slots', t_status_slots),
+                 ('background guard', t_background_guard)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
