@@ -125,12 +125,16 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     if kind == 'short':
         if (w, h) != (1080, 1920):
             blockers.append('%sx%s is not 1080x1920, so it will not reach the Shorts feed' % (w, h))
-        # YouTube blocks a Short longer than a minute that carries claimed audio, and every Abdul
-        # Basit recitation we have published that was claimed carried an audio claim (the Ar-Rahman
-        # short of Dec 5 was the exception, so claims are not automatic). Until that is settled the
-        # line is hard and it is a duration line, not a size line: 80.6 s of Al-Mulk was READY on
-        # this board an hour before its slot. The measured seconds already print beside the
-        # dimensions in the line below; this makes them a verdict.
+        # The rule is about CLAIMED AUDIO, not about long Shorts: YouTube's creator page says an
+        # over-one-minute Short with an active copyright claim of any type is blocked globally,
+        # unplayable, not recommended and not monetizable, with no channel penalty for the block
+        # itself (support.google.com/youtube/answer/15424877, and answer/13053317 from the rights
+        # side). Every claimed Abdul Basit upload we checked carried an audio claim; the Ar-Rahman
+        # short of Dec 5 carried none, so claims are not automatic. If the audio question is ever
+        # settled, this line is what to revisit, and the longer cuts can come back.
+        # Until then it is a duration line, not a size line: 80.6 s of Al-Mulk was READY on this
+        # board an hour before its slot. The measured seconds already print beside the dimensions
+        # in the line below; this makes them a verdict.
         if dur and dur >= 60.0:
             blockers.append('%.1f s is over 60.0 s: a Short with claimed audio must be under a '
                             'minute, so re-cut to complete ayahs that fit' % dur)
