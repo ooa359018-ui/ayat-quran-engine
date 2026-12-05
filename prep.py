@@ -1,0 +1,157 @@
+# The night-before board: will tomorrow's three slots actually be able to go out?
+#   python3 prep.py --day 2026-12-06 --media-dir /downloads/ayat/surah36 \
+#                   --captions /downloads/ayat/captions/2026-12-06
+#
+# A slot fails in the morning in one of four ways, and all four are visible the evening before:
+# the file is missing or truncated, it has the wrong shape for the platform (a Short that is not
+# 1080x1920 never reaches the Shorts feed), it is over the browser upload cap for the long, or the
+# caption it uploads with is missing, empty, or too long for its platform. This checks all four per
+# slot and prints one board, so the 6pm prep ends in READY or a named blocker instead of a morning
+# surprise. Exit 0 = every slot ready. Exit 1 = at least one blocker, listed by slot.
+import datetime, json, os, subprocess, sys
+
+# The owner's schedule in Cairo time. Each slot names the render that carries it and the prefix its
+# caption files use; both are conventions the build already follows.
+SLOTS = [
+    ('05:00', 'short', 's1/short_s1.mp4', 's1'),
+    ('10:00', 'short', 's2/short_s2.mp4', 's2'),
+    ('12:00', 'long', 'full/upload.mp4', 'long'),
+]
+CAPTION_FIELDS = ('title', 'youtube_description', 'tiktok', 'x')
+
+# Platform limits that a wrong caption hits silently: the platform cuts the text, so the post goes
+# out looking truncated rather than failing. YouTube title 100, description 5000, TikTok 2200,
+# X 280 characters.
+CAPTION_LIMITS = {'title': 100, 'youtube_description': 5000, 'tiktok': 2200, 'x': 280}
+
+# The browser route caps the upload well below TikTok's own limit; the noon long ships as a second,
+# smaller encode for that reason (see preflight.BROWSER_MB_CAP).
+BROWSER_MB_CAP = 25.0
+# A render shorter than the audio sitting next to it was cut off mid-write.
+SHORTFALL_S = 0.5
+AUDIO_NAMES = ('audio.wav', 'audio.m4a', 'audio.mp3', 'audio.opus')
+
+
+def probe(f):
+    """Duration, size and shape of a render, or Nones when ffprobe cannot read it."""
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
+                        'format=duration:stream=codec_type,width,height,r_frame_rate',
+                        '-of', 'json', f], capture_output=True, text=True)
+    info = {'duration': None, 'width': None, 'height': None, 'fps': None}
+    try:
+        data = json.loads(r.stdout or '{}')
+    except ValueError:
+        return info
+    try:
+        info['duration'] = float(data.get('format', {}).get('duration'))
+    except (TypeError, ValueError):
+        pass
+    for s in data.get('streams', []):
+        if s.get('codec_type') == 'video':
+            info['width'], info['height'] = s.get('width'), s.get('height')
+            num, _, den = (s.get('r_frame_rate') or '').partition('/')
+            try:
+                info['fps'] = round(float(num) / float(den or 1), 2)
+            except (TypeError, ValueError, ZeroDivisionError):
+                pass
+            break
+    return info
+
+
+def find_audio(video):
+    d = os.path.dirname(os.path.abspath(video))
+    for n in AUDIO_NAMES:
+        p = os.path.join(d, n)
+        if os.path.exists(p):
+            return p
+    return None
+
+
+def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
+    """One slot's blockers and the line that reports it."""
+    video = os.path.join(media_dir, rel)
+    blockers, notes = [], []
+    if not os.path.exists(video):
+        blockers.append('no file at %s' % video)
+        return blockers, '%-5s %-5s BLOCKED  missing %s' % (slot, kind, rel)
+    size_mb = os.path.getsize(video) / 1e6
+    if size_mb <= 0:
+        blockers.append('file is empty')
+    info = probe(video)
+    dur = info['duration']
+    if not dur:
+        blockers.append('ffprobe cannot read a duration (unreadable or still being written)')
+    w, h = info['width'], info['height']
+    if kind == 'short':
+        if (w, h) != (1080, 1920):
+            blockers.append('%sx%s is not 1080x1920, so it will not reach the Shorts feed' % (w, h))
+    else:
+        if not w or not h:
+            blockers.append('no readable video stream, so the 16:9 shape is unproven')
+        elif w <= h:
+            blockers.append('%sx%s is not landscape 16:9' % (w, h))
+        if size_mb > BROWSER_MB_CAP:
+            blockers.append('%.1f MB is over the %.0f MB browser upload cap' % (size_mb, BROWSER_MB_CAP))
+    audio = find_audio(video)
+    if audio:
+        ad = probe(audio)['duration']
+        if dur and ad and ad - dur > SHORTFALL_S:
+            blockers.append('render is %.1f s shorter than its audio: truncated, rebuild it'
+                            % (ad - dur))
+    else:
+        notes.append('no source audio beside the render, length unproven')
+    # Captions: every field the slot uploads with has to exist and fit its platform.
+    have = 0
+    for field in CAPTION_FIELDS:
+        path = '%s_%s_%s.txt' % (captions_prefix, prefix, field)
+        if not os.path.exists(path):
+            blockers.append('no caption file %s' % os.path.basename(path))
+            continue
+        text = open(path, encoding='utf-8').read().strip()
+        if not text:
+            blockers.append('caption file %s is empty' % os.path.basename(path))
+            continue
+        limit = CAPTION_LIMITS.get(field)
+        if limit and len(text) > limit:
+            blockers.append('%s caption is %d characters, over the %d the platform shows'
+                            % (field, len(text), limit))
+            continue
+        have += 1
+    line = '%-5s %-5s %-8s %-18s %6.1fs %sx%s %5.1f MB  captions %d/%d' % (
+        slot, kind, 'READY' if not blockers else 'BLOCKED', rel,
+        dur or 0, w or '?', h or '?', size_mb, have, len(CAPTION_FIELDS))
+    if notes:
+        line += '  (' + '; '.join(notes) + ')'
+    return blockers, line
+
+
+def main(argv):
+    args, i = {}, 1
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith('--') and i + 1 < len(argv):
+            args[a[2:]] = argv[i + 1]; i += 2
+        else:
+            i += 1
+    day = args.get('day') or (datetime.date.today() + datetime.timedelta(days=1)).isoformat()
+    media_dir = args.get('media-dir') or '/downloads/ayat/surah36'
+    captions_prefix = args.get('captions') or '/downloads/ayat/captions/%s' % day
+    print('%s  media %s  captions %s_*' % (day, media_dir, captions_prefix))
+    bad = {}
+    for slot, kind, rel, prefix in SLOTS:
+        blockers, line = check_slot(slot, kind, rel, prefix, media_dir, captions_prefix)
+        print(line)
+        if blockers:
+            bad[slot] = blockers
+    if bad:
+        print('NOT READY')
+        for slot, blockers in bad.items():
+            for b in blockers:
+                print('  %s: %s' % (slot, b))
+        return 1
+    print('READY')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
