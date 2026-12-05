@@ -70,8 +70,24 @@ if not os.path.exists(nf):
         print('label fetch failed, using number:', e)
         open(nf, 'w', encoding='utf-8').write(f'سورة {S}')
 os.environ['AYAT_LABEL'] = open(nf, encoding='utf-8').read().strip()
-subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
 P = f'{M}/{TAG}'
+# build_surah.py spends most of a short's build time on frames and audio that do not change between
+# runs. On Dec 5 that meant every retry burned the whole window on prep and the render never ran, so
+# an interrupted short could never be finished. Reuse the prep when it is newer than the source
+# audio; delete the tag directory to force a rebuild.
+def _prep_ready():
+    need = [f'{P}/tl.json', f'{P}/audio.wav', f'{P}/list.txt']
+    if not all(os.path.exists(p) for p in need):
+        return False
+    srcs = [f'{M}/{i:03d}.wav' for i in range(A0, A1 + 1)]
+    newest_src = max([os.path.getmtime(s) for s in srcs if os.path.exists(s)] or [0])
+    return all(os.path.getmtime(p) > newest_src for p in need)
+
+
+if _prep_ready():
+    print('prep cached, rendering only:', P)
+else:
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
