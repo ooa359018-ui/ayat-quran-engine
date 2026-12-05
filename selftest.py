@@ -306,6 +306,24 @@ def t_piece_cache():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_prep_stale_upload():
+    """A browser copy older than its master must be a blocker, not a READY."""
+    import tempfile, time, prep
+    d = tempfile.mkdtemp()
+    try:
+        up, sm = os.path.join(d, 'upload.mp4'), os.path.join(d, 'small.mp4')
+        open(up, 'wb').write(b'x'); open(sm, 'wb').write(b'x')
+        now = time.time()
+        os.utime(up, (now, now))
+        os.utime(sm, (now - 100, now - 100))
+        assert prep.stale_upload(up) is False, 'a fresh copy was called stale'
+        os.utime(sm, (now + 100, now + 100))
+        assert prep.stale_upload(up) is True, 'a copy older than its master was not flagged'
+        assert prep.stale_upload(os.path.join(d, 'short_s1.mp4')) is False
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_pool():
     # A dry background pool used to surface at 5am as a failed render. The board now says it in
     # days, so the warning path is what has to keep working.
@@ -337,7 +355,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('post is ours', t_verify_account),
                  ('live caption carries the title', t_verify_caption),
                  ('render vs audio', t_render_vs_audio),
-                 ('prep pool warning', t_prep_pool)):
+                 ('prep pool warning', t_prep_pool),
+                 ('prep catches a stale browser copy', t_prep_stale_upload)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
