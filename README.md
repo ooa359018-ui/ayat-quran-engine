@@ -187,6 +187,19 @@ pipe. After typing any caption, read the field
 back and run `python3 captions.py --check "<field text>"`: it refuses `_v1`, file extensions and
 hyphenated slugs, so a leaked file name fails loudly instead of shipping.
 
+## Renders that outlast one call: render_split
+    from render import render_split
+    render_split(parts, out, T, seg=30, fps=30, crf=22, audio_bitrate='192k', channels=2)
+
+A single ffmpeg pass is fine for a 20 s short and hopeless for a 13-minute surah: the box has one
+core, 1080x1920 at 30 fps runs about three times real time, and a render that outlives the call is
+killed with a half-written file that still plays. `render_split` renders the timeline in segments,
+normalises the recitation once so every seam shares one gain, slices the word list so a segment
+starts and ends on the exact frame the single pass would have, and joins the segments with `-c
+copy`. A seam therefore costs nothing in sync, and each call stays inside its budget. Dec 5: s1
+17.8 s rendered in 27 s this way against 64 s in one pass, and the 798 s long became nine calls
+instead of one impossible one.
+
 ## TikTok uploads: the longs go through TikTok Studio
     https://www.tiktok.com/tiktokstudio/upload
 
