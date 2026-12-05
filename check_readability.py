@@ -10,17 +10,36 @@ MIN_FIRST = 0.04  # first frame should not be pure black (bad thumbnail)
 def dur(p):
     return float(subprocess.check_output(['ffprobe', '-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', p]))
 
-def luma(p, t):
+def dims(p):
+    o = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                 '-show_entries', 'stream=width,height', '-of', 'csv=p=0', p]).decode().strip()
+    w, h = o.split(',')[:2]
+    return int(w), int(h)
+
+
+def band(p):
+    """The crop the ayah words actually sit in. geom.py puts vertical text at 44% of the height
+    and landscape text in the middle, so a fixed centre crop was grading the wrong pixels."""
+    w, h = dims(p)
+    if h > w:
+        ch = int(h * 0.30)
+        return 'crop=iw*0.9:%d:iw*0.05:%d' % (ch, int(h * 0.44) - ch // 2)
+    ch = int(h * 0.55)
+    return 'crop=iw*0.7:%d:iw*0.15:%d' % (ch, (h - ch) // 2)
+
+
+def luma(p, t, crop=None):
+    crop = crop or band(p)
     r = subprocess.run(['ffmpeg', '-v', 'error', '-ss', f'{t:.2f}', '-i', p, '-frames:v', '1',
                         '-vf', 'crop=iw*0.5:ih*0.5,scale=1:1,format=gray', '-f', 'rawvideo', '-'], capture_output=True)
     return r.stdout[0] / 255 if r.stdout else None
 
 if __name__ == '__main__':
     p = sys.argv[1]; n = int(sys.argv[2]) if len(sys.argv) > 2 else 40
-    d = dur(p); bad = []
+    d = dur(p); bad = []; crop = band(p)
     for i in range(n):
         t = d * (i + 0.5) / n
-        l = luma(p, t)
+        l = luma(p, t, crop)
         if l is not None and l > MAX_LUMA:
             bad.append((round(t, 1), round(l, 2)))
 
