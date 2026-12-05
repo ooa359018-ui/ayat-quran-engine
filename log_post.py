@@ -2,7 +2,8 @@
 # digest can read what actually went out instead of trusting memory.
 #
 #   python3 log_post.py add --platform youtube --url https://youtu.be/XXXX --file /downloads/ayat/surah55/v1/short_v1.mp4 \
-#                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--note 'backfilled']
+#                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--note 'backfilled'] \
+#                           [--at 09:36 | --at 2026-12-05T09:36:00+02:00]   # when it actually went out
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
 #   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
@@ -29,8 +30,24 @@ def rows():
     return out
 
 
+def _at(value):
+    """Record when a post actually went out, not when it was logged: accepts a full ISO stamp or
+    a local HH:MM for today, because an upload that finished at 9:36 must not read as 9:56."""
+    now = datetime.datetime.now().astimezone()
+    if not value:
+        return now.isoformat(timespec='seconds')
+    if len(value) == 5 and value[2] == ':':
+        h, m = (int(x) for x in value.split(':'))
+        return now.replace(hour=h, minute=m, second=0, microsecond=0).isoformat(timespec='seconds')
+    return datetime.datetime.fromisoformat(value).astimezone().isoformat(timespec='seconds')
+
+
 def add(args):
-    rec = {'at': datetime.datetime.now().astimezone().isoformat(timespec='seconds')}
+    rec = {'at': _at(args.get('at'))}
+    url = args.get('url')
+    if url and any(r.get('url') == url for r in rows()):
+        print('already logged:', url)
+        return 1
     for k in ('platform', 'url', 'file', 'title', 'kind', 'note'):
         if k in args and args[k]:
             rec[k] = args[k]
