@@ -77,7 +77,8 @@ def main(argv):
           % (args['platform'], f, kind, args['title'] or ''))
     print('  caption, every platform with an RTL field (TikTok, X, Threads, Pinterest, YouTube):')
     print('    set it as ONE bulk value, never per keystroke, then read the field back and run:')
-    print('    python3 captions.py --check "<field text>"')
+    print('    python3 captions.py --compare CAPTION_FILE "<field text>"')
+    print('    it refuses a dropped line, reversed text and a repeated hashtag; then read the post itself back')
     print('  python3 status.py')
     if bad:
         print('NOT READY: ' + ', '.join(bad))
