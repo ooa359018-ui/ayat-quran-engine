@@ -201,6 +201,24 @@ network, no ffmpeg, a second to run. A word-by-word crossfade was tried and drop
 because dissolving two different words on top of each other reads as garbled Arabic; the frames
 stay hard-cut, and this file is what keeps that decision from being undone by accident.
 
+## slot.py, the call a slot makes itself
+
+`python3 slot.py --slot 05:00 [--day YYYY-MM-DD]` certifies one slot: it runs the board check for
+that slot and then the real `preflight.py`, and it prints CERTIFIED READY only when preflight itself
+says READY. Anything else is BLOCKED or REFUSED and the slot must not upload. `slot.py status --day`
+prints what each of the three slots did, and a slot with no row says NO RUN, so a slot that never
+happened is visible instead of assumed.
+
+This exists because the guards only protect a slot if something on the slot's path calls them, and
+until now that something was a sentence in a prompt telling whoever woke at 4:30 to run preflight. A
+sentence is a habit. The runner is the code version, and it logs a row per attempt to
+`slots_log.jsonl`, which is what the digest reads.
+
+The prep walks days for the same reason. `python3 prep.py --day 2026-12-09 --walk 3` prints a board
+for that day and the two after it, asserting shape per slot and printing the measured dimensions.
+On Dec 5 the single-day prep checked Dec 7, found it unbuilt, and rebuilt it, while Dec 9 sat
+unbuilt and was never on any board; a three-day walk makes that impossible to miss.
+
 ## preflight.py, before any upload
     python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4'] [--audio PATH]
 
