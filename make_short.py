@@ -92,7 +92,22 @@ T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
 import render as R
-ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
+# Cutting the background is 40-70 s of ffmpeg, and a retry used to spend its whole window on it
+# before the render even started. Reuse a background that is newer than the audio; its clips are
+# already recorded as used, so uniqueness still holds. Delete base.mp4 to force a fresh set.
+def _base_ready():
+    b = f'{P}/base.mp4'
+    return (os.path.exists(b) and os.path.getsize(b) > 0
+            and os.path.getmtime(b) > os.path.getmtime(f'{P}/audio.wav')
+            and os.path.exists(f'{P}/base_ids.json'))
+
+
+if _base_ready():
+    ids = json.load(open(f'{P}/base_ids.json'))['ids']
+    print('background cached:', f'{P}/base.mp4', ids)
+else:
+    ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
+    json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/short_{TAG}.mp4'
 R.render(P, out, T, fps=30, crf=22, audio_bitrate='192k', channels=2)
 R.verify(out, T)
