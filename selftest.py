@@ -393,6 +393,42 @@ def t_short_duration_gate():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_pack_bitrate_rule():
+    """140 kbps where the duration allows it, never above, and the size cap wins if it must.
+
+    Main's rule, Dec 5. Measured on Ta-Ha: 640x346 at 300 kbps scores 0.9926 SSIM against 0.9890
+    at 67 kbps, so past the ceiling the bits buy almost nothing.
+    """
+    import pack_upload
+    assert pack_upload.video_kbps(566, 12) == 140, 'a 9-minute file at 12 MB must take the ceiling'
+    assert pack_upload.video_kbps(47, 22) == 140, 'a short file must take the ceiling'
+    assert pack_upload.video_kbps(1822, 22) == 67, 'a 30-minute file must take what the cap pays'
+    assert pack_upload.video_kbps(1020, 22) == 140, 'a 17-minute file at 22 MB fits the ceiling'
+
+
+def t_loudness_log_skips_test_fixtures():
+    """The digest quotes this file: a temp path or a -inf measurement must never land in it."""
+    import tempfile, check_video
+    d = tempfile.mkdtemp()
+    old = check_video.LOUDNESS_LOG
+    log = os.path.join(d, 'loudness_log.jsonl')
+    check_video.LOUDNESS_LOG = log
+    try:
+        check_video.log_audio(os.path.join(tempfile.gettempdir(), 'tmpabc', 's1', 'short.mp4'),
+                              12.0, {'lufs': -15.0, 'true_peak': -2.0})
+        # a real render path: anything under the system temp dir is treated as a fixture
+        real = os.path.join(os.path.dirname(os.path.abspath(__file__)), '_selftest_real.mp4')
+        check_video.log_audio(real, 12.0,
+                              {'lufs': float('-inf'), 'true_peak': float('-inf')})
+        assert not os.path.exists(log), 'a temp path or a -inf measurement was logged'
+        check_video.log_audio(real, 12.0, {'lufs': -15.2, 'true_peak': 0.4})
+        rows = [json.loads(l) for l in open(log) if l.strip()]
+        assert len(rows) == 1 and rows[0]['lufs'] == -15.2, 'a real measurement was not logged'
+    finally:
+        check_video.LOUDNESS_LOG = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -472,6 +508,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
                  ('short duration gate', t_short_duration_gate),
+                 ('pack bitrate rule', t_pack_bitrate_rule),
+                 ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
                  ('post log keeps the caption', t_log_caption),
