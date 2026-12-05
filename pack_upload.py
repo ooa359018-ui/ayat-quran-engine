@@ -11,8 +11,13 @@
 import json, os, subprocess, sys
 
 AUDIO_KBPS = 34          # mono AAC; the recitation is speech and does not need more
-VIDEO_FLOOR_KBPS = 40    # below this the Arabic lettering starts to smear
-VIDEO_CEIL_KBPS = 400
+# Main's rule, Dec 5: express the target as a bitrate floor rather than a size. 140 kbps wherever
+# the duration allows it, never below about 90. Measured on Ta-Ha, 640x346 at 300 kbps scores
+# 0.9926 SSIM against 0.9890 at 67 kbps, so past about 140 the bits buy almost nothing and the
+# canvas decides sharpness. If the size cap cannot pay for the floor the cap wins, because losing
+# a slot to a failed upload is worse than soft glyphs, and the packer says so out loud.
+VIDEO_FLOOR_KBPS = 90
+VIDEO_CEIL_KBPS = 140
 
 
 def probe(path):
@@ -43,7 +48,9 @@ def video_kbps(duration_s, target_mb, audio_kbps=AUDIO_KBPS):
         raise SystemExit('pack_upload: master has no duration')
     total_kbps = (target_mb * 1024 * 1024 * 8) / duration_s / 1000
     kbps = int(total_kbps - audio_kbps)
-    return max(VIDEO_FLOOR_KBPS, min(VIDEO_CEIL_KBPS, kbps))
+    if kbps < VIDEO_FLOOR_KBPS:
+        return max(1, kbps)          # the cap wins; the caller warns
+    return min(VIDEO_CEIL_KBPS, kbps)
 
 
 def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='medium'):
