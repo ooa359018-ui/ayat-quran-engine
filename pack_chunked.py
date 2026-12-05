@@ -61,6 +61,9 @@ def main(src, out, target_mb=8.0, nchunks=3, budget=None):
     kbps = video_kbps(T, target_mb, AUDIO_KBPS)
     d = workdir(src)
     print('pack_chunked: %.1f MB target -> %d kbps video for %.0f s' % (target_mb, kbps, T), flush=True)
+    if kbps < 90:
+        print('pack_chunked: WARNING %d kbps is under the 90 kbps floor - the %.0f MB cap cannot '
+              'pay for it at this length, and the cap wins' % (kbps, target_mb), flush=True)
     a = audio(src, d)
     share = T / nchunks
     import time
