@@ -118,6 +118,27 @@ def t_queue():
     assert nxt and nxt['n'] not in used, 'next pick is already used'
 
 
+def t_queue_log():
+    # The queue reads what shipped from the post log, not only from a manual mark: on Dec 5 it
+    # believed nothing but Al-Kahf had ever gone out while the noon long had been Al-Jathiyah.
+    # A surah the log shows before the asked date must not be proposed again.
+    import queue as q, log_post
+    real = log_post.rows
+    try:
+        log_post.rows = lambda: [
+            {'at': '2026-12-06T11:45:00+02:00', 'platform': 'youtube', 'kind': 'long',
+             'url': 'https://youtu.be/x', 'title': 'سورة يس كاملة | دقائق من السكينة'}]
+        d = q.load()
+        assert q.shipped_on(datetime.date(2026, 12, 6)) == ['يس'], q.shipped_on(datetime.date(2026, 12, 6))
+        nxt = q.pick(d, datetime.date(2026, 12, 7))
+        assert nxt and nxt['n'] != 36, 'queue proposed a surah the log shows going out'
+        # Same day: pick still names the surah, because a retry after a failed upload must not
+        # be swapped for a different one. shipped_on is what tells the caller it already went out.
+        assert q.pick(d, datetime.date(2026, 12, 6))['n'] == 36
+    finally:
+        log_post.rows = real
+
+
 def t_log():
     import log_post
     for r in log_post.rows():
@@ -233,7 +254,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('board reads the asked date', t_status_dates),
                  ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
-                 ('surah queue', t_queue), ('post log shape', t_log),
+                 ('surah queue', t_queue), ('queue reads the post log', t_queue_log),
+                 ('post log shape', t_log),
                  ('platform limits', t_limits), ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('caption name slot', t_caption_name),
