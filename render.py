@@ -14,16 +14,21 @@ from geom import CW, CH, MX, MY  # canvas size follows AYAT_ASPECT
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
-def filter_chain(T, fps=30, fade_out=1.0):
+def filter_chain(T, fps=30, fade_out=1.0, fade_in=None):
     F = max(T - fade_out, 0.5)
+    # A Short has about a second to hook, and a quarter second of fade from black spends a fifth
+    # of that on nothing. Vertical gets a 0.12 s fade; the long videos keep the slower 0.25 s.
+    if fade_in is None:
+        fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
+            'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
     return ("[1:v]format=gray[m];[0:v]format=yuv420p[f];[f][m]alphamerge[fm];"
             "color=black:s=%dx%d:r=%d[bg];"
             "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
             "[2:v]fps=%d,format=yuv420p[tx];"
-            "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=0.25,"
+            "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=%.2f,"
             "fade=t=out:st=%.3f:d=1,format=yuv420p[v];"
             "[3:a]afade=t=in:d=0.2,afade=t=out:st=%.3f:d=0.9,"
-            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps, F, F))
+            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps, fade_in, F, F))
 
 
 def build_cmd(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k', channels=2):
