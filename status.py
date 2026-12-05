@@ -8,6 +8,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_post
 
 SLOTS = [('05:00', 'short'), ('10:00', 'short'), ('12:00', 'long')]
+# A slot goes out a little early when the render and upload finish ahead of time, so a slot
+# owns posts from LEAD minutes before its start until LEAD before the next slot.
+LEAD = datetime.timedelta(minutes=30)
 
 
 def board(date):
@@ -24,8 +27,9 @@ def board(date):
             end = now.replace(hour=nh, minute=nm, second=0, microsecond=0)
         else:
             end = start + datetime.timedelta(hours=12)
+        lead_start, lead_end = start - LEAD, end - LEAD
         posts = [r for r in rows if r.get('kind') == kind
-                 and start <= datetime.datetime.fromisoformat(r['at']) < end]
+                 and lead_start <= datetime.datetime.fromisoformat(r['at']) < lead_end]
         on_yt = any(r.get('platform') == 'youtube' for r in posts)
         state = 'posted' if on_yt else ('partial' if posts else
                                         ('MISSED' if now >= start else 'upcoming'))
