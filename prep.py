@@ -326,6 +326,34 @@ def board(day, media_dir=None, captions_prefix=None):
     return bad, pool_warn + rot_warn
 
 
+def lead_warning(day):
+    """Say it on the day the build has to start, not the day it has to ship.
+
+    A long over twenty minutes needs two days of lead. Without this line the first anyone hears
+    about it is a board that reads BLOCKED on the evening before, which is one evening too late.
+    """
+    try:
+        import queue as q
+        media_dir, _ = surah_dir(day)
+        if not media_dir:
+            return None
+        n = int(os.path.basename(media_dir).replace('surah', ''))
+        est = q.est_long_seconds(n)
+        lead = q.lead_days(n)
+        if not est or lead < 2:
+            return None
+        if os.path.exists(os.path.join(media_dir, 'full', 'upload.mp4')):
+            return None
+        days_left = (datetime.date.fromisoformat(day) - datetime.date.today()).days
+        if days_left > lead:
+            return None
+        return ('surah %d is about %.0f min and needs %d days of build lead, %d day(s) left: '
+                'start it now with make_part.py %d <ayahs> 1 <ayahs> full'
+                % (n, est / 60.0, lead, max(days_left, 0), n))
+    except Exception as exc:                      # a broken timing table must not stop a prep run
+        return 'build-lead check could not run: %s' % exc
+
+
 def main(argv):
     args, i = {}, 1
     while i < len(argv):
@@ -350,11 +378,18 @@ def main(argv):
         d_bad, d_warn = board(day, media_dir, captions)
         bad.update(d_bad)
         warns.extend(d_warn)
+        lead = lead_warning(day)
+        if lead:
+            warns.append(lead)
     if bad:
         print('NOT READY')
         for slot, blockers in bad.items():
             for b in blockers:
                 print('  %s: %s' % (slot, b))
+        # Warnings print on a blocked board too: the build-lead warning is most useful exactly
+        # when something else is already blocking, and hiding it there is how a day gets missed.
+        for w in warns:
+            print('  warning: %s' % w)
         return 1
     print('READY')
     for w in warns:
