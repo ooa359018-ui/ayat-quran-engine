@@ -117,6 +117,27 @@ def t_background_guard():
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
 
 
+def t_log_caption():
+    import tempfile, log_post, captions
+    saved = log_post.LOG
+    log_post.LOG = os.path.join(tempfile.mkdtemp(), 'posts.jsonl')
+    open(log_post.LOG, 'w').close()
+    cap = os.path.join(os.path.dirname(log_post.LOG), 'cap.txt')
+    open(cap, 'w', encoding='utf-8').write('سورة يس 1-5\n' + captions.TAGS)
+    try:
+        assert log_post.main(['x', 'add', '--platform', 'youtube', '--url', 'https://youtu.be/AAAAAAAAAAA',
+                              '--title', 'سورة يس 1-5', '--kind', 'short', '--caption-file', cap]) == 0
+        rec = log_post.rows()[0]
+        assert rec.get('caption', '').startswith('سورة يس 1-5'), rec
+        # a caption carrying a file slug is refused at log time, like everywhere else
+        bad = os.path.join(os.path.dirname(log_post.LOG), 'bad.txt')
+        open(bad, 'w', encoding='utf-8').write('5-short_v1\n' + captions.TAGS)
+        assert log_post.main(['x', 'add', '--platform', 'tiktok', '--url', 'https://x.example/1',
+                              '--title', 't', '--kind', 'short', '--caption-file', bad]) == 2
+    finally:
+        log_post.LOG = saved
+
+
 def t_verify_account():
     import verify_post as V
     rec = {'ok': True, 'state': 'public'}
@@ -175,6 +196,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_capti
                  ('platform limits', t_limits), ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('caption name slot', t_caption_name),
+                 ('post log keeps the caption', t_log_caption),
                  ('post is ours', t_verify_account),
                  ('live caption carries the title', t_verify_caption),
                  ('render vs audio', t_render_vs_audio)):
