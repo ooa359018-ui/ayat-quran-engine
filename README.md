@@ -95,8 +95,16 @@ thumbnail; leave them to the auto frame.
     python3 log_post.py add --platform youtube --url URL --file FILE --title 'سورة X' --kind short
     python3 log_post.py list --day 2026-12-05
 
-`add` refuses a record with no URL, because an unverified post is not a post. Check before every
-upload and log after the URL is confirmed; the hourly digest reads this file instead of memory.
+`add` refuses a record with no URL, because an unverified post is not a post, and refuses a URL
+that is already logged. Pass `--at 09:36` (or a full ISO stamp) when the post went out earlier than
+the moment you logged it, so the record carries the real time. Check before every upload and log
+after the URL is confirmed; the hourly digest reads this file instead of memory.
+
+Commits go through the GitHub web editor, so the local copy has to be brought back into line
+afterwards. Use `python3 sync.py`, never a bare `git reset --hard`: sync refuses to reset while any
+file differs from origin/main and says which, because that reset twice dropped posts.jsonl lines
+that had been logged but not yet committed (a Pinterest pin went missing from the day's board that
+way). `--force` is the deliberate override.
 
 ## The day's board, the surah queue, and the post check
 Three small tools close the gaps that used to live in whoever was awake at 6am.
