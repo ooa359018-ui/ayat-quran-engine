@@ -3,24 +3,49 @@
 Daily Quran short-video and ayah-image generator for the آيات pages (TikTok, YouTube, Instagram, Facebook, X).
 
 ## Style (v2)
-- 1024x576 black canvas, rounded-corner inset (radius 64) with graded nature footage
+- Shorts: 1080x1920 vertical (TikTok, YouTube Shorts, X, Threads, Pinterest), 0.3 s gap between
+  ayahs, the last word held through the gap so no frame goes empty, and a small surah label at the
+  top of every frame (owner's call, Dec 5: shorts only)
+- Long videos: 1024x576 16:9, same word-by-word text, no label; identity comes from the thumbnail
 - Word-by-word Amiri Quran calligraphy synced to Abdul Basit (Murattal) recitation
-- Audio loudnorm I=-15 LUFS, h264 crf20, aac 128k, faststart
+- Audio: 192 kbps Murattal source at 44.1 kHz mono, loudnorm I=-15 LUFS, aac 44.1 kHz out
+- Video: h264 crf 22 for shorts, crf 20 for long, faststart
 
 ## Data
-- Word timings: quran-align (CC-BY 4.0), Abdul_Basit_Murattal_64kbps
-- Text: alquran.cloud quran-uthmani
-- Audio: everyayah per-ayah files
+- Word timings: quran-align (CC-BY 4.0), indexed in ms against the per-ayah files
+- Text and surah names: alquran.cloud quran-uthmani
+- Audio: everyayah.com, Abdul_Basit_Murattal_192kbps
 - Footage: Coverr (free license). Font: Amiri Quran (OFL)
 
+## One short, start to finish
+    cd /downloads/ayat-repo
+    python3 backgrounds.py --check --min-free 12          # enough unused footage?
+    python3 make_short.py SURAH NUM_AYAHS FIRST LAST TAG  # vertical, label on, gates run inside
+    python3 check_video.py OUT --platform youtube --max-min 3 --aspect vertical
+    python3 log_post.py check --platform youtube --file OUT   # exits 1 if already posted
+Then upload, and once the URL is live: `python3 log_post.py add ...`
+
+`make_short.py` fails the build on a 16:9 render, a short audio tail, unreadable text, or more
+than one blank screen, so nothing reaches an upload without passing those checks.
+
+## One long video, start to finish
+    python3 fetch_surah.py SURAH NUM_AYAHS      # 192 kbps audio + text
+    python3 make_part.py SURAH NUM_AYAHS FIRST LAST TAG     # renders <surah>/<TAG>/small.mp4
+    python3 thumb.py --clip CLIP --title 'سورة X' --sub 'S:A-B' --out thumb.jpg
+    python3 check_video.py OUT --platform youtube --aspect landscape
+Long renders take minutes: run them in the evening prep, not in the five minutes before a slot.
+
 ## Use
-    python build_day1.py     # builds the shorts
-    python build_image.py    # builds the 1080x1080 ayah image
+    python3 make_short.py ...      # one vertical short
+    python3 make_part.py ...       # one long video (ayah range)
+    python3 build_image.py ...     # 1080x1080 ayah image for Instagram-style posts
+    python3 thumb.py ...           # 1280x720 thumbnail for a long video
+    python3 log_post.py ...        # the post log
 Requires ffmpeg (with libraqm), Python 3, Pillow.
 
 ## Rhythm
-Hourly report + channel health, 10-minute improvement cycles, daily run at 8pm Cairo (Al-Kahf Friday morning).
-
+Shorts at 5:00 and 10:00 Cairo, the long surah at 12:00, Al-Kahf on Fridays. Prep the next day at
+6 PM. Hourly comment pass and digest at :40. Ten-minute improvement cycles in between.
 
 ## Backgrounds: real footage, no repeats (updated Dec 4)
 Target look (taken from @abo.3aid, the account the user wants us to match): real cinematic
