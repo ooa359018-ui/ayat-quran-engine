@@ -27,5 +27,8 @@ else:
     MX, MY = 18, 21
     W, H = 988, 534
     RADIUS = 64
-    FONT_SIZE = 78
+    # 78 was set for a desktop window. A 16:9 long is watched on a phone held upright, where the
+    # picture is a third of the screen and a single word at 78px is a speck; 118 keeps one word
+    # reading at a glance. The builder still shrinks a word wider than the inset.
+    FONT_SIZE = 118
     TEXT_CY = CH // 2
