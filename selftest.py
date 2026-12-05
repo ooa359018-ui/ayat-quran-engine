@@ -319,10 +319,12 @@ def t_render_vs_audio():
 
 
 def t_piece_cache():
-    """A prepared piece must be reused, not re-encoded, or a long background never finishes.
+    """A prepared piece must be reused; a stale one must be rebuilt and said out loud.
 
-    No ffmpeg here: the cache entry is pre-written, and the segment it would have been built from
-    does not exist. Only a cache hit can produce the output file.
+    Case A: the cache entry is pre-written at the right duration and the segment it would have
+    been built from does not exist, so only a cache hit can produce the output. Case B: the cache
+    entry is too short, and the rebuild has to notice, say so, and re-encode from the segment in
+    chunks. Both use a tiny real video, so the durations the self-check reads are real.
     """
     import tempfile, backgrounds
     d = tempfile.mkdtemp()
@@ -332,11 +334,23 @@ def t_piece_cache():
         clip, share = 'selftest-clip', 12.0
         key = os.path.join(d, 'piece_%s_%dx%d_%.1f_%d.mp4'
                            % (clip, backgrounds.W, backgrounds.H, share, 0))
-        open(key, 'wb').write(b'0' * 20000)
+        seg = os.path.join(d, 'seg.mp4')
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                        'testsrc=duration=12:size=256x256:rate=10', '-c:v', 'libx264',
+                        '-preset', 'veryfast', '-pix_fmt', 'yuv420p', seg], check=True)
         out = os.path.join(d, 'out.mp4')
+        shutil.copyfile(seg, key)
         backgrounds._piece(clip, os.path.join(d, 'no-such-segment.mp4'), out, share, False)
-        assert os.path.getsize(out) == 20000, 'cache hit did not copy the prepared piece'
+        assert abs(backgrounds._dur(out) - share) < 0.5, 'cache hit did not copy the piece'
         assert not os.path.exists(key + '.part.mp4'), 'a .part file was left behind'
+        # stale: a four second piece where twelve are expected must be rebuilt, not trusted
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                        'testsrc=duration=4:size=256x256:rate=10', '-c:v', 'libx264',
+                        '-preset', 'veryfast', '-pix_fmt', 'yuv420p', key], check=True)
+        out2 = os.path.join(d, 'out2.mp4')
+        backgrounds._piece(clip, seg, out2, share, False)
+        assert abs(backgrounds._dur(out2) - share) < 0.5, 'stale piece was not rebuilt to length'
+        assert abs(backgrounds._dur(key) - share) < 0.5, 'rebuilt piece did not replace the cache'
     finally:
         backgrounds.CACHE = old
         shutil.rmtree(d, ignore_errors=True)
