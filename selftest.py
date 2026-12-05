@@ -545,6 +545,23 @@ def t_published_duration():
     assert 'live_duration(' in inspect.getsource(V.check), 'check() no longer reads the live length'
 
 
+def t_log_verify_durations():
+    """The whole post log gets the truncation check, not only the slot that uploaded.
+
+    Every row in posts.jsonl records the file that went out, so log_post verify can compare the
+    live length to it. Before this it only checked liveness and the caption.
+    """
+    import inspect, verify_post as V, log_post as L
+    assert V.file_duration('/nonexistent/x.mp4') is None
+    d = V.file_duration('/downloads/ayat/surah36/full/upload.mp4')
+    assert d and abs(d - 798.0) < 2, 'ffprobe read %r for the Dec 6 long' % (d,)
+    src = inspect.getsource(L)
+    assert 'duration_problem' in src and 'file_duration' in src, \
+        'log_post verify no longer compares the published length to the logged file'
+    # The endpoint bot-checks a busy address, so the live number can be supplied from Studio.
+    assert '--live' in inspect.getsource(V), 'verify_post lost the --live route'
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -629,6 +646,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('long slot fallback', t_ship_long_fallback),
                  ('guards are wired', t_guards_are_wired),
                  ('published duration', t_published_duration),
+                 ('log verify durations', t_log_verify_durations),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
