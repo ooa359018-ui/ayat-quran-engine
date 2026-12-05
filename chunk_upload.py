@@ -37,7 +37,7 @@ FIN = (
     "if(!x)return 'ERROR: no input[type=file] on this page';"
     "const bin=atob(window.__b);const u=new Uint8Array(bin.length);"
     "for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);"
-    "const f=new File([u],{name!r},{{type:'video/mp4'}});window.__b=null;"
+    "const f=new File([u],{name!r},{{type:{mime!r}}});window.__b=null;"
     "const dt=new DataTransfer();dt.items.add(f);"
     "x.files=dt.files;x.dispatchEvent(new Event('change',{{bubbles:true}}));"
     "return {{files:x.files.length,name:x.files[0]&&x.files[0].name,"
@@ -63,10 +63,12 @@ echo "now check the Studio dialog: the file should appear with a progress bar"
 
 
 def main(argv):
-    chunk, args = CHUNK, []
+    chunk, args, mime = CHUNK, [], 'video/mp4'
     i = 1
     while i < len(argv):
         a = argv[i]
+        if a == '--mime' and i + 1 < len(argv):
+            mime = argv[i + 1]; i += 2; continue
         if a == '--chunk' and i + 1 < len(argv):
             chunk = int(argv[i + 1]); i += 2; continue
         if a.startswith('--chunk='):
@@ -88,11 +90,11 @@ def main(argv):
         with open(os.path.join(out, 'c%03d.js' % i), 'w') as fh:
             fh.write("window.__b=(window.__b||'')+'" + p + "';return window.__b.length")
     with open(os.path.join(out, 'fin.js'), 'w') as fh:
-        fh.write(FIN.format(name=name, size=len(raw), b64len=len(b)))
+        fh.write(FIN.format(name=name, size=len(raw), b64len=len(b), mime=mime))
     manifest = {
         'file': os.path.abspath(src), 'name': name, 'bytes': len(raw),
         'sha256': hashlib.sha256(raw).hexdigest(), 'chunk_chars': chunk,
-        'chunks': len(parts), 'base64_bytes': len(b),
+        'chunks': len(parts), 'base64_bytes': len(b), 'mime': mime,
     }
     with open(os.path.join(out, 'manifest.json'), 'w') as fh:
         json.dump(manifest, fh, indent=1)
