@@ -253,6 +253,21 @@ def t_render_vs_audio():
     assert preflight.BROWSER_MB_CAP['tiktok'] == 25.0
 
 
+def t_prep_pool():
+    # A dry background pool used to surface at 5am as a failed render. The board now says it in
+    # days, so the warning path is what has to keep working.
+    import prep
+    os.environ['AYAT_CLIPS_PER_VIDEO'] = '1000'
+    try:
+        text, warn = prep.pool_line()
+    finally:
+        os.environ.pop('AYAT_CLIPS_PER_VIDEO', None)
+    assert 'clips free' in text, text
+    assert warn and 'runs dry' in warn[0], warn
+    text2, warn2 = prep.pool_line()
+    assert 'clips free' in text2 and isinstance(warn2, list), (text2, warn2)
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -266,7 +281,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('post log keeps the caption', t_log_caption),
                  ('post is ours', t_verify_account),
                  ('live caption carries the title', t_verify_caption),
-                 ('render vs audio', t_render_vs_audio)):
+                 ('render vs audio', t_render_vs_audio),
+                 ('prep pool warning', t_prep_pool)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
