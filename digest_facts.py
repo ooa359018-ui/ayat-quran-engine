@@ -1,0 +1,145 @@
+# The facts the hourly digest quotes, printed from files instead of remembered.
+#
+#   python3 digest_facts.py [--day 2026-12-06] [--hours 24]
+#
+# Three things went wrong in digests that a script cannot get wrong: a view number attached to
+# the wrong upload of the same clip, a loudness line quoted twice because the log records the
+# same measurement twice, and a slot reported as fine that `slot.py status` calls NO RUN. This
+# prints the post list with each row's orientation, names a clip's two uploads together, keeps
+# one loudness measurement per file, and ends with the slot board verbatim.
+#
+# It prints only what is on disk. Views and comments come from the browser and are the reader's
+# to attach to the URL printed here, never to a title they recognise.
+import json, os, subprocess, sys, datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+POSTS = os.path.join(HERE, 'posts.jsonl')
+LOUD = os.path.join(HERE, 'loudness_log.jsonl')
+LAND = ' (landscape)'
+
+
+def rows(path):
+    if not os.path.exists(path):
+        return []
+    out = []
+    for line in open(path, encoding='utf-8'):
+        line = line.strip()
+        if line:
+            try:
+                out.append(json.loads(line))
+            except ValueError:
+                pass
+    return out
+
+
+def dims(path):
+    try:
+        out = subprocess.check_output(['ffprobe', '-v', 'error', '-select_streams', 'v:0',
+                                       '-show_entries', 'stream=width,height', '-of', 'csv=p=0', path],
+                                      text=True, stderr=subprocess.DEVNULL)
+        w, h = [int(x) for x in out.strip().split(',')[:2]]
+        return w, h
+    except Exception:
+        return None
+
+
+def orientation(row):
+    """vertical or landscape, from the file when it is still here, else from the title.
+
+    The title is the weaker source: a landscape copy logged without the marker reads as
+    vertical, which is how a digest once put a copy's number on the real Short.
+    """
+    d = dims(row.get('file') or '')
+    if d:
+        return 'vertical' if d[1] > d[0] else 'landscape'
+    return 'landscape' if LAND.strip() in (row.get('title') or '') else 'vertical'
+
+
+def clip_key(row):
+    """The same clip uploaded twice shares this key: same platform, kind and title, minus the
+    landscape marker that only exists to tell the copies apart."""
+    return (row.get('platform'), row.get('kind'),
+            (row.get('title') or '').replace(LAND, '').strip())
+
+
+def latest_loudness(path=None):
+    """One row per file: the last measurement wins, because the log records a re-measure."""
+    best = {}
+    for r in rows(path or LOUD):
+        f = r.get('file')
+        if f:
+            best[f] = r
+    return best
+
+
+def since(stamp, hours):
+    try:
+        t = datetime.datetime.fromisoformat(stamp)
+    except Exception:
+        return False
+    if t.tzinfo is None:
+        t = t.astimezone()
+    return t >= datetime.datetime.now().astimezone() - datetime.timedelta(hours=hours)
+
+
+def main(argv):
+    day, hours = None, 24.0
+    i = 1
+    while i < len(argv):
+        if argv[i] == '--day' and i + 1 < len(argv):
+            day = argv[i + 1]; i += 2; continue
+        if argv[i] == '--hours' and i + 1 < len(argv):
+            try:
+                hours = float(argv[i + 1])
+            except ValueError:
+                pass
+            i += 2; continue
+        i += 1
+    sel = [r for r in rows(POSTS)
+           if (r.get('at', '').startswith(day) if day else since(r.get('at', ''), hours))]
+    sel.sort(key=lambda r: r.get('at', ''))
+    print('POSTS %s (%d)' % (('on ' + day) if day else ('in the last %g h' % hours), len(sel)))
+    groups = {}
+    for r in sel:
+        groups.setdefault(clip_key(r), []).append(r)
+    for r in sel:
+        print('  %s  %-9s %-5s %-9s %s' % (r.get('at', '')[11:16], r.get('platform', '?'),
+                                           r.get('kind', ''), orientation(r), r.get('url', '')))
+        if r.get('title'):
+            print('        %s' % r['title'])
+    for key, rs in groups.items():
+        urls = [r.get('url') for r in rs]
+        if len(set(urls)) > 1:
+            print('  TWO UPLOADS of %s %s - report BOTH numbers, never the higher one:' %
+                  (key[0], key[1]))
+            for r in rs:
+                print('        %-9s %s' % (orientation(r), r.get('url')))
+    loud = latest_loudness()
+    if sel:
+        print('LOUDNESS (one measurement per file)')
+        seen = set()
+        for r in sel:
+            f = r.get('file')
+            if not f or f in seen or f not in loud:
+                continue
+            seen.add(f)
+            m = loud[f]
+            print('  %-9s %6.1f s  %6.1f LUFS  peak %5.1f  %s' %
+                  (orientation(r), m.get('dur') or 0, m.get('lufs') or 0, m.get('true_peak') or 0,
+                   os.path.basename(f)))
+    d = day or datetime.date.today().isoformat()
+    print('SLOTS %s' % d)
+    try:
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'slot.py'), 'status', '--day', d],
+                             capture_output=True, text=True, timeout=60, cwd=HERE)
+        for line in (out.stdout or '').strip().splitlines():
+            print('  ' + line)
+        if out.returncode:
+            print('  slot.py status exited %d: %s' % (out.returncode, (out.stderr or '')[:200]))
+    except Exception as e:
+        print('  slot.py status could not run: %s' % e)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
