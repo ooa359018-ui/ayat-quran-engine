@@ -39,7 +39,7 @@ def probe(f):
     r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries',
                         'format=duration:stream=codec_type,width,height,r_frame_rate',
                         '-of', 'json', f], capture_output=True, text=True)
-    info = {'duration': None, 'width': None, 'height': None, 'fps': None}
+    info = {'duration': None, 'width': None, 'height': None, 'fps': None, 'audio': False}
     try:
         data = json.loads(r.stdout or '{}')
     except ValueError:
@@ -49,14 +49,15 @@ def probe(f):
     except (TypeError, ValueError):
         pass
     for s in data.get('streams', []):
-        if s.get('codec_type') == 'video':
+        if s.get('codec_type') == 'audio':
+            info['audio'] = True
+        if s.get('codec_type') == 'video' and not info['width']:
             info['width'], info['height'] = s.get('width'), s.get('height')
             num, _, den = (s.get('r_frame_rate') or '').partition('/')
             try:
                 info['fps'] = round(float(num) / float(den or 1), 2)
             except (TypeError, ValueError, ZeroDivisionError):
                 pass
-            break
     return info
 
 
@@ -69,12 +70,33 @@ def find_audio(video):
     return None
 
 
+def pack_hint(video):
+    """The exact command when only the browser copy is missing and the master is already there.
+
+    The noon long ships as a second, smaller encode (upload.mp4) built from small.mp4. On Dec 8
+    that build was the last blocker on the board and the board only said "no file at ...", so the
+    fix had to be worked out under time pressure. pack_chunked.py is resumable, and it needs the
+    master's path, which the board already knows.
+    """
+    if os.path.basename(video) != 'upload.mp4':
+        return None
+    master = os.path.join(os.path.dirname(video), 'small.mp4')
+    if not os.path.exists(master):
+        return None
+    return ('the master is already rendered: build the browser copy with '
+            'AYAT_RENDER_BUDGET=90 python3 pack_chunked.py %s %s and run it again until it prints '
+            'its summary' % (master, video))
+
+
 def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     """One slot's blockers and the line that reports it."""
     video = os.path.join(media_dir, rel)
     blockers, notes = [], []
     if not os.path.exists(video):
         blockers.append('no file at %s' % video)
+        hint = pack_hint(video)
+        if hint:
+            blockers.append(hint)
         return blockers, '%-5s %-5s BLOCKED  missing %s' % (slot, kind, rel)
     size_mb = os.path.getsize(video) / 1e6
     if size_mb <= 0:
@@ -94,6 +116,8 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
             blockers.append('%sx%s is not landscape 16:9' % (w, h))
         if size_mb > BROWSER_MB_CAP:
             blockers.append('%.1f MB is over the %.0f MB browser upload cap' % (size_mb, BROWSER_MB_CAP))
+    if dur and not info['audio']:
+        blockers.append('no audio stream: the file would go out silent')
     audio = find_audio(video)
     if audio:
         ad = probe(audio)['duration']
@@ -158,6 +182,37 @@ def pool_line():
     return line, warn
 
 
+def rotation_line(day):
+    """How far ahead the surah rotation still has something to plan.
+
+    The rotation is the one thing that runs out silently: the board can say READY for a day whose
+    surah does not exist yet. Walk the queue forward from the asked date and name the last day it
+    can fill, so the evening prep can say "add surahs" days before a morning has nothing to post.
+    """
+    import queue as q
+    try:
+        d = q.load()
+        d0 = datetime.date.fromisoformat(day)
+        last = None
+        for i in range(0, 200):
+            dt = d0 + datetime.timedelta(days=i)
+            if not q.pick(d, dt):
+                break
+            last = dt
+    except Exception as exc:                      # a broken queue must not stop a prep run
+        return 'rotation  ? (could not read the queue: %s)' % exc, []
+    if last is None:
+        return ('rotation  nothing planned from %s' % day,
+                ['the surah rotation has nothing left: add surahs to surah_queue.json'])
+    line = 'rotation  planned through %s (%d day(s) from %s)' % (
+        last.isoformat(), (last - d0).days + 1, day)
+    warn = []
+    if (last - d0).days < 5:
+        warn.append('the surah rotation runs out after %s: add surahs to surah_queue.json'
+                    % last.isoformat())
+    return line, warn
+
+
 def surah_dir(day):
     """The folder the queue says holds that date's renders, and why, or (None, reason)."""
     import queue as q
@@ -203,6 +258,9 @@ def main(argv):
             bad[slot] = blockers
     pool_text, pool_warn = pool_line()
     print(pool_text)
+    rot_text, rot_warn = rotation_line(day)
+    print(rot_text)
+    pool_warn = pool_warn + rot_warn
     # Two slots shipping the same title is how a copy-paste between caption files reaches the
     # feed: the 5am and 10am shorts are different ayat and must not share a title.
     for title, slots in titles.items():
