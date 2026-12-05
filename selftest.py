@@ -38,6 +38,15 @@ def t_geom():
     assert w > h, 'landscape inset is not 16:9'
 
 
+def t_font_scale():
+    # The word has to read at a glance on a phone. Sizes are relative to the canvas width, so a
+    # regression like the 78 px 16:9 size (7.6% of width, half the shorts' ratio) fails here.
+    vcw, vch, vw, vh, vcy, vfs = geom('vertical')
+    lcw, lch, lw, lh, lcy, lfs = geom('landscape')
+    assert vfs / vcw >= 0.12, 'vertical word is %.1f%% of the width' % (100.0 * vfs / vcw)
+    assert lfs / lcw >= 0.10, 'landscape word is %.1f%% of the width' % (100.0 * lfs / lcw)
+
+
 def t_captions():
     import captions
     for name, ref, kind, part in (('الرحمن', '1-4', 'short', None), ('الجاثية', '1-37', 'full', None),
@@ -190,7 +199,8 @@ def t_render_vs_audio():
     assert preflight.BROWSER_MB_CAP['tiktok'] == 25.0
 
 
-for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_captions),
+for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
+                 ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
                  ('platform limits', t_limits), ('status slots', t_status_slots),
