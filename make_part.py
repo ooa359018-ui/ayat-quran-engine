@@ -47,8 +47,25 @@ import render as R
 # has its master starts the render over at segment 0: on Dec 5 that happened to a 571 s
 # Ar-Rahman master that was already correct and shipped. AYAT_FORCE=1 rebuilds anyway.
 out = f'{P}/small.mp4'
+
+
+def _landscape(f):
+    """The long's master is 16:9; a portrait file in that slot is a leftover from another build.
+
+    Same reason as the short's shape check: a duration match alone would keep a file of the wrong
+    shape, and the browser copy built from it would carry the wrong shape to the platform.
+    """
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                        'stream=width,height', '-of', 'csv=p=0', f], capture_output=True, text=True)
+    try:
+        w, h = [int(x) for x in (r.stdout or '').strip().split(',')]
+    except ValueError:
+        return False
+    return w > h
+
+
 if (os.path.exists(out) and not os.environ.get('AYAT_FORCE')
-        and abs(R.duration(out) - T) <= 0.5):
+        and abs(R.duration(out) - T) <= 0.5 and _landscape(out)):
     ids0 = []
     if os.path.exists(f'{P}/base_ids.json'):
         ids0 = json.load(open(f'{P}/base_ids.json'))['ids']
