@@ -185,3 +185,27 @@ only the hashtag line; a second attempt on the same page threw "Something went w
 field is not a correct post: after saving, reopen the content list and check the caption on the
 row, and only then report the post as fixed. Editing a published caption is allowed once a day and
 only within 7 days, so a wasted save can cost the whole day.
+
+## Committing through the GitHub editor
+
+Every change lands through github.com in the cloud browser: open
+`https://github.com/ooa359018-ui/ayat-quran-engine/edit/main/<file>` (or `/new/main?filename=<file>`
+for a new one), fill the editor, then Commit changes. The repo's own `/upload/main` page rejects
+files staged this way ("Something went really wrong, and we can't process that file"), so the
+editor is the route.
+
+The editor loads the file asynchronously, and a fill that lands before it finishes is dropped
+without an error: the fill reports success, the commit succeeds, and the commit records the
+*previous* version. That happened on Dec 5 to pool.json, which committed its old 84-clip list
+after a fill that reported `filled: true`.
+
+So every editor commit gets three checks:
+
+1. Wait for the editor to load before filling (about six seconds after the page opens), then set
+   the whole file in one bulk value (`form-input --value-file <local path>`), never line by line.
+2. Read the field back before committing. The editor virtualises long files, so its visible text
+   is only a window: scroll to the top and check the first lines, or look for a string the new
+   version adds and the old one lacks. If it is missing, fill again.
+3. After the commit, compare the repo against the local file. `raw.githubusercontent.com` caches
+   for a few minutes, so when a diff looks stale check `git show HEAD:<file>` after `sync.py`
+   instead of trusting the CDN.
