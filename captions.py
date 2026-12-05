@@ -1,18 +1,37 @@
 # Caption/title builder, per platform.
-#   python captions.py "اسم السورة" "الآيات" [full|short] [part N/M] [youtube-url]
+#   python3 captions.py "اسم السورة" "الآيات" [full|short] [part N/M] [youtube-url]
 # - YouTube title: 100 chars max, rotating hook so titles do not all read the same.
 # - Shorts get #shorts; full surahs get a longer description.
-# - X caption stays under 280 characters (a link counts as 23).
-import sys, json, os, hashlib
+# - X caption stays under 280 characters, counting a link as 23 (t.co) and never
+#   cutting a word in half.
+import sys, hashlib
 
 TAGS = '#قرآن #تلاوة #آيات #عبدالباسط #quran'
 HOOKS = ['تلاوة تريح القلب', 'تلاوة خاشعة', 'اسمع وارتح', 'من أجمل ما سمعت', 'لحظات سكينة', 'تلاوة هادئة قبل النوم']
 TITLE_MAX = 100
 X_MAX = 280
+URL_WEIGHT = 23
 
 
 def hook_for(key):
     return HOOKS[int(hashlib.md5(key.encode()).hexdigest(), 16) % len(HOOKS)]
+
+
+def _x_len(text):
+    """X counts every link as 23 characters, whatever its real length."""
+    n = 0
+    for tok in text.split():
+        n += 1 + (URL_WEIGHT if tok.startswith('http') else len(tok))
+    return n
+
+
+def _cut_words(text, limit):
+    """Trim to the last whole word inside `limit` characters."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit]
+    sp = cut.rfind(' ')
+    return (cut[:sp] if sp > limit // 2 else cut).rstrip()
 
 
 def build(name, ref, kind='short', part=None, url=None):
@@ -26,15 +45,16 @@ def build(name, ref, kind='short', part=None, url=None):
     else:
         title = f'سورة {name} {ref} | {hook} | {reciter}'
     if len(title) > TITLE_MAX:
-        title = title[:TITLE_MAX - 3] + '...'
+        title = _cut_words(title, TITLE_MAX - 3) + '...'
     yt_tags = TAGS + (' #shorts' if kind != 'full' else '')
     yt_desc = f'{title}\n\nتلاوة بصوت الشيخ {reciter} رحمه الله.\n{yt_tags}'
     tiktok = f'{title}\n{TAGS}'
-    x = f'سورة {name} {ref}\n{hook}\n{TAGS}'
-    if url:
-        x += f'\n{url}'
-    if len(x) > X_MAX:
-        x = x[:X_MAX]
+    body = f'سورة {name} {ref}\n{hook}\n{TAGS}'
+    x = body + (f'\n{url}' if url else '')
+    if _x_len(x) > X_MAX:
+        room = X_MAX - (_x_len(url) + 1 if url else 0)
+        body = _cut_words(body, max(room, 40))
+        x = body + (f'\n{url}' if url else '')
     return {'title': title, 'youtube_description': yt_desc, 'tiktok': tiktok, 'x': x}
 
 

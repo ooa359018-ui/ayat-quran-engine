@@ -8,6 +8,10 @@
 # Clips come from pool.json (fetch them with fetch_pool.py). Every clip is used by at most
 # one video; used clips are recorded in backgrounds_used.json. A video built from several
 # clips cuts between them and ping-pongs (forward then reverse) each clip so loops are smooth.
+#
+# Clips are only marked used after the background file exists and is non-empty, so a failed
+# render no longer burns three clips. release(video_name) frees a build's clips on failure,
+# and `python3 backgrounds.py --check` prints how many clips are still free.
 import json, os, subprocess, datetime, tempfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -23,20 +27,44 @@ def _load():
     return json.load(open(REG)) if os.path.exists(REG) else {'used': []}
 
 
+def _save(reg):
+    json.dump(reg, open(REG, 'w'), indent=1)
+
+
+def free_clips():
+    used = {u['clip'] for u in _load()['used']}
+    return [c for c in json.load(open(POOL))['clips'] if c not in used]
+
+
 def pick(video_name, n):
-    reg = _load()
-    used = {u['clip'] for u in reg['used']}
-    free = [c for c in json.load(open(POOL))['clips'] if c not in used]
+    """Choose n unused clips. Does NOT record them: call commit() after a good render."""
+    free = free_clips()
     if len(free) < n:
         raise RuntimeError(f'background pool exhausted: {len(free)} unused clips left, need {n}. '
                            'Add vetted clips to pool.json (see README).')
     # deterministic but spread out: take every k-th unused clip so neighbours differ in scene
     step = max(1, len(free) // n)
-    chosen = [free[i * step] for i in range(n)]
-    for c in chosen:
-        reg['used'].append({'clip': c, 'video': video_name, 'date': datetime.date.today().isoformat()})
-    json.dump(reg, open(REG, 'w'), indent=1)
-    return chosen
+    return [free[i * step] for i in range(n)]
+
+
+def commit(clips, video_name):
+    reg = _load()
+    have = {u['clip'] for u in reg['used']}
+    for c in clips:
+        if c not in have:
+            reg['used'].append({'clip': c, 'video': video_name,
+                                'date': datetime.date.today().isoformat()})
+    _save(reg)
+
+
+def release(video_name):
+    """Free every clip recorded for a video whose render failed or was scrapped."""
+    reg = _load()
+    keep = [u for u in reg['used'] if u.get('video') != video_name]
+    dropped = len(reg['used']) - len(keep)
+    reg['used'] = keep
+    _save(reg)
+    return dropped
 
 
 TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
@@ -78,11 +106,19 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in pieces))
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                     '-c', 'copy', out], check=True)
+    if not (os.path.exists(out) and os.path.getsize(out) > 0):
+        raise RuntimeError(f'background render produced no file: {out} (clips not marked used)')
+    commit(clips, video_name)
     return clips
 
 
 if __name__ == '__main__':
     import sys
+    if len(sys.argv) > 1 and sys.argv[1] == '--check':
+        used = len(_load()['used'])
+        free = free_clips()
+        print(json.dumps({'used': used, 'free': len(free), 'free_clips': free}, indent=1))
+        sys.exit(0)
     # usage: backgrounds.py OUT SECONDS NAME [N_CLIPS]
     n = int(sys.argv[4]) if len(sys.argv) > 4 else 3
     print(make_background(sys.argv[1], float(sys.argv[2]), sys.argv[3], n))
