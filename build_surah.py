@@ -16,7 +16,7 @@ M = f'{D}/surah{S}'; PM = f'{M}/{TAG}'
 os.makedirs(PM, exist_ok=True)
 from geom import CW as W, CH as H, RADIUS, FONT_SIZE, TEXT_CY  # 16:9 or 9:16 via AYAT_ASPECT
 from geom import W as MW, H as MH  # the footage inset: mask must match the background video
-SR = int(os.environ.get('AYAT_SR', '16000'))  # must match the wav files
+SR = int(os.environ.get('AYAT_SR', '44100'))  # must match the wav files (fetch_surah writes 44.1k)
 FONT = f'{D}/AmiriQuran.ttf'
 # Optional standing surah label at the top of every frame (AYAT_LABEL='سورة الفجر').
 # Off by default: the look is the approved v2 style, so this stays opt-in until the owner says yes.

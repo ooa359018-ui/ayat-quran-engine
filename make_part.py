@@ -1,6 +1,6 @@
 # Long-surah part: python make_part.py SURAH NUM_AYAHS FIRST LAST TAG [N_CLIPS] [--small]
 # Builds the v2-style video for an ayah range with fresh backgrounds.
-# Default encode is the quality one (crf 20, 24 fps, 96k stereo) because YouTube takes any size
+# Default encode is the quality one (crf 20, 24 fps, 160k stereo) because YouTube takes any size
 # through the chunked in-page upload. --small keeps the old ~190 kbps mono encode for a target
 # that really has a size cap.
 import os, sys, json, subprocess
@@ -20,7 +20,7 @@ out = f'{P}/small.mp4'
 if SMALL:
     R.render(P, out, T, fps=24, bitrate='190k', audio_bitrate='64k', channels=1)
 else:
-    R.render(P, out, T, fps=24, crf=20, audio_bitrate='96k', channels=2)
+    R.render(P, out, T, fps=24, crf=20, audio_bitrate='160k', channels=2)
 R.verify(out, T)
 R.gate(out, samples=30)
 print(R.summary(out, T, ids, 24))
