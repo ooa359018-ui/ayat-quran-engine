@@ -117,11 +117,36 @@ def t_background_guard():
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
 
 
+def t_caption_name():
+    import captions
+    # The Dec 5 shape: a full title in the name slot produced 'سورة سورة ... short'.
+    for bad in ('سورة يس', 'يس short', 'يس 1-5', 'الجاثية full', ''):
+        try:
+            captions.build(bad, '1-5', 'short')
+        except SystemExit:
+            continue
+        raise AssertionError('name %r was accepted into a caption' % bad)
+    d = captions.build('يس', '1-5', 'short')
+    assert 'سورة سورة' not in d['title'], d['title']
+    assert 'short' not in d['title'], 'the kind leaked into the Arabic title: %s' % d['title']
+    assert 'سورة الكهف كاملة' in captions.build('الكهف', '', 'full')['title']
+
+
+def t_render_vs_audio():
+    import preflight
+    assert preflight.shortfall(17.80, 17.80) == 0.0
+    assert abs(preflight.shortfall(10.07, 52.55) - 42.48) < 0.01
+    assert preflight.shortfall(None, 52.55) == 0.0
+    assert preflight.BROWSER_MB_CAP['tiktok'] == 25.0
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
                  ('platform limits', t_limits), ('status slots', t_status_slots),
-                 ('background guard', t_background_guard)):
+                 ('background guard', t_background_guard),
+                 ('caption name slot', t_caption_name),
+                 ('render vs audio', t_render_vs_audio)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
