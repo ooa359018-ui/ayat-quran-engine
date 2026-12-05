@@ -83,7 +83,14 @@ def log_audio(f, dur, audio):
     if audio.get('lufs') is None:
         return
     try:
-        import datetime
+        import datetime, math, tempfile
+        # A selftest's synthetic silent audio measures -inf and lives in a temp dir. Logging it put
+        # rows of "-inf LUFS" in the file the digest quotes loudness from, which reads as a broken
+        # render rather than as a test fixture.
+        if not math.isfinite(float(audio.get('lufs'))):
+            return
+        if os.path.realpath(f).startswith(os.path.realpath(tempfile.gettempdir()) + os.sep):
+            return
         row = {'file': os.path.abspath(f), 'dur': round(float(dur or 0), 1),
                'lufs': audio.get('lufs'), 'true_peak': audio.get('true_peak'),
                'ts': datetime.datetime.now().astimezone().isoformat(timespec='seconds')}
