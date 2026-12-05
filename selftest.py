@@ -135,6 +135,10 @@ def t_queue_log():
         # Same day: pick still names the surah, because a retry after a failed upload must not
         # be swapped for a different one. shipped_on is what tells the caller it already went out.
         assert q.pick(d, datetime.date(2026, 12, 6))['n'] == 36
+        # The day after must not be answered with the same surah: on Dec 5 the queue returned
+        # Yasin for every future date, and a prep run for a later day then checked Yasin renders.
+        assert q.pick(d, datetime.date(2026, 12, 7))['n'] == 55, q.pick(d, datetime.date(2026, 12, 7))
+        assert q.pick(d, datetime.date(2026, 12, 8))['n'] == 56
     finally:
         log_post.rows = real
 
