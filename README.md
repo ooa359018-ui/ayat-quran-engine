@@ -221,6 +221,12 @@ reversed character order and can repeat the hashtag line, and the caption then l
 editor and wrong on the post. After setting it, read the field's text back and run
 `python3 captions.py --check "<field text>"` before publishing.
 
+One line only. That field keeps only the last line of a value that contains a line break: on Dec 5
+the noon long lost its title that way, and the Fajr post lost it again on the same evening when a
+correct two-line caption was saved and only the hashtag line was kept. captions.py now builds the
+TikTok caption as a single line (title, then the hashtag block) and its check refuses a TikTok
+caption that carries a newline, so the two-line form cannot reach the field again.
+
 ## Editing a caption on a post that is already live
 
 In `/tiktokstudio/content`, the pencil in a row's Actions column opens
