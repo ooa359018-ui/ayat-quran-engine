@@ -41,6 +41,9 @@ MANUAL_DENY = {
     'coverr-storm-in-vilnius-lithuania-5273',     # city skyline silhouette under the storm
     'coverr-cableway-and-forest-in-the-mountains-817',  # cable car, pylons and wires
     'coverr-cloud-timelapse-8383',                # silhouetted rooftops along the lower band
+    'coverr-an-empty-desert-2948',                # metal viewing railing across the lower right, in frame throughout
+    # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
+    #  man-made and the look is nature only, which no slug token can see)
 }
 
 
