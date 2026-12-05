@@ -8,7 +8,7 @@
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
 #   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
-#   python3 log_post.py verify [--day 2026-12-05]     # re-check every URL in the log is still live
+#   python3 log_post.py verify [--day 2026-12-05 | --days 3]   # re-check recent URLs are live
 #
 # posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
 # `check` matches on the file path when one is given, otherwise on the title, because the same
@@ -143,12 +143,20 @@ def main(argv):
         return 0
     if cmd == 'verify':
         import verify_post
-        sel = [r for r in rows() if 'day' not in args or r['at'].startswith(args['day'])]
+        # The sweep itself is bounded, not only the length check: asking about every URL in the
+        # log at once is the request pattern that got this address bot-checked on Dec 6, and a
+        # month-old post is not where a truncation or a dead link shows up first.
+        days = float(args.get('days') or 3)
+        cutoff = (datetime.datetime.now().astimezone()
+                  - datetime.timedelta(days=days)).isoformat()
+        if 'day' in args:
+            sel = [r for r in rows() if r['at'].startswith(args['day'])]
+        else:
+            sel = [r for r in rows() if r.get('at', '') >= cutoff]
+        print('sweeping %d post(s) from %s; older rows are left alone (--days to widen)' %
+              (len(sel), ('day ' + args['day']) if 'day' in args else 'the last %g day(s)' % days))
         seen, dead = set(), []
-        # Only recent rows get the length check: a month-old post is not the truncation risk, and
-        # asking the player endpoint about every URL in the log is what trips its bot check.
-        recent = (datetime.datetime.now().astimezone()
-                  - datetime.timedelta(days=float(args.get('days') or 3))).isoformat()
+        recent = cutoff
         for r in sel:
             u = r.get('url')
             if not u or u in seen:
