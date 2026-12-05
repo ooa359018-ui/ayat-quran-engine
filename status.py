@@ -24,10 +24,14 @@ def board(date):
     out = []
     for i, (hhmm, kind) in enumerate(SLOTS):
         h, m = (int(x) for x in hhmm.split(':'))
-        start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        # The slot's clock time belongs to the date being asked about, not to today. Reading
+        # tomorrow's board with today's date made every future slot read MISSED, which is exactly
+        # the line a prep run would have reported, and a wrong one.
+        start = now.replace(year=date.year, month=date.month, day=date.day,
+                            hour=h, minute=m, second=0, microsecond=0)
         if i + 1 < len(SLOTS):
             nh, nm = (int(x) for x in SLOTS[i + 1][0].split(':'))
-            end = now.replace(hour=nh, minute=nm, second=0, microsecond=0)
+            end = start.replace(hour=nh, minute=nm)
         else:
             end = start + datetime.timedelta(hours=12)
         lead_start, lead_end = start - LEAD, end - LEAD
