@@ -38,6 +38,24 @@ def t_geom():
     assert w > h, 'landscape inset is not 16:9'
 
 
+def t_slice_list():
+    # A segmented render must start and end on the same frames the single pass would have.
+    import tempfile, render
+    d = tempfile.mkdtemp()
+    open(os.path.join(d, 'list.txt'), 'w', encoding='utf-8').write(
+        "file 'a.png'\nduration 0.500000\nfile 'b.png'\nduration 0.250000\n"
+        "file 'c.png'\nduration 1.000000\nfile 'd.png'\nduration 0.250000\n")
+    dst = os.path.join(d, 'seg.txt')
+    seg = render.slice_list(d, 0.6, 1.5, dst)
+    assert [n for n, _ in seg] == ['b.png', 'c.png'], seg
+    assert abs(seg[0][1] - 0.15) < 1e-6, 'a word starting before the seam must keep only its tail'
+    assert abs(seg[1][1] - 0.75) < 1e-6, seg
+    total = sum(x[1] for x in seg)
+    assert abs(total - 0.9) < 1e-6, 'segment covers %r s, wanted 0.9' % total
+    whole = render.slice_list(d, 0.0, 2.0, dst)
+    assert abs(sum(x[1] for x in whole) - 2.0) < 1e-6, 'the full range must lose nothing'
+
+
 def t_font_scale():
     # The word has to read at a glance on a phone. Sizes are relative to the canvas width, so a
     # regression like the 78 px 16:9 size (7.6% of width, half the shorts' ratio) fails here.
@@ -200,6 +218,7 @@ def t_render_vs_audio():
 
 
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
+                 ('segment slice keeps sync', t_slice_list),
                  ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
