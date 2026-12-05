@@ -9,6 +9,19 @@ import json, re, sys, time, urllib.request, urllib.error
 
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
                     '(KHTML, like Gecko) Chrome/120.0 Safari/537.36'}
+HOSTS = (('tiktok.com', 'tiktok'), ('x.com', 'x'), ('twitter.com', 'x'), ('threads.com', 'threads'),
+         ('threads.net', 'threads'), ('pinterest.', 'pinterest'), ('instagram.com', 'instagram'),
+         ('facebook.com', 'facebook'), ('youtube.com', 'youtube'), ('youtu.be', 'youtube'))
+
+
+def platform_of(url):
+    low = url.lower()
+    for host, name in HOSTS:
+        if host in low:
+            return name
+    return 'other'
+
+
 YT = re.compile(r'(?:youtu\.be/|youtube\.com/(?:shorts/|watch\?v=|live/|embed/))([A-Za-z0-9_-]{11})')
 
 
@@ -45,7 +58,7 @@ def check(url):
             rec.update(ok=False, state='not public' if code else 'unreachable', detail=body.decode('utf-8', 'replace')[:120])
         return rec
     code, body, final = _get(url)
-    return {'url': url, 'platform': 'other', 'http': code, 'final_url': final,
+    return {'url': url, 'platform': platform_of(url), 'http': code, 'final_url': final,
             'ok': code == 200, 'state': 'reachable' if code == 200 else ('unreachable' if code is None else 'http %s' % code)}
 
 
