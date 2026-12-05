@@ -49,10 +49,19 @@ else:
     ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/small.mp4'
+# Same resumable chain as the shorts: a 13-minute surah never fits one call, and a killed render
+# leaves a file that plays and is short. Run the command again to continue where it stopped.
+budget = float(os.environ['AYAT_RENDER_BUDGET']) if os.environ.get('AYAT_RENDER_BUDGET') else None
+seg = float(os.environ.get('AYAT_SEG', '90'))
 if SMALL:
-    R.render(P, out, T, fps=24, bitrate='190k', audio_bitrate='64k', channels=1)
+    res = R.render_split(P, out, T, seg=seg, fps=24, bitrate='190k', audio_bitrate='64k',
+                         channels=1, budget=budget)
 else:
-    R.render(P, out, T, fps=24, crf=20, audio_bitrate='160k', channels=2)
+    res = R.render_split(P, out, T, seg=seg, fps=24, crf=20, audio_bitrate='160k',
+                         channels=2, budget=budget)
+if res is None:
+    print('render not finished: run the same command again to continue', flush=True)
+    sys.exit(3)
 R.verify(out, T)
 R.gate(out, samples=30)
 print(R.summary(out, T, ids, 24))
