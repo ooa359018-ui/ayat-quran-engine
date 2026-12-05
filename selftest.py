@@ -254,6 +254,26 @@ def t_caption_name():
     assert 'سورة الكهف كاملة' in captions.build('الكهف', '', 'full')['title']
 
 
+def t_tiktok_one_line():
+    import captions
+    # The Studio caption field keeps only the last line of a multi-line value, which cost the noon
+    # long its title on Dec 5. The TikTok caption is built as one line and the check refuses any
+    # other shape.
+    for kind in ('short', 'full'):
+        cap = captions.build('الفجر', '89:27-30', kind)['tiktok']
+        assert '\n' not in cap, cap
+        assert cap.startswith('سورة الفجر'), cap
+        assert cap.rstrip().endswith('#quran'), cap
+    try:
+        captions.check_caption('سورة الفجر 89:27-30\n#قرآن #تلاوة', 'tiktok')
+    except SystemExit:
+        pass
+    else:
+        raise AssertionError('a two-line TikTok caption was accepted')
+    # Other fields keep their line breaks.
+    assert '\n' in captions.build('الفجر', '89:27-30', 'short')['youtube_description']
+
+
 def t_render_vs_audio():
     import preflight
     assert preflight.shortfall(17.80, 17.80) == 0.0
@@ -287,6 +307,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('platform limits', t_limits), ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('caption name slot', t_caption_name),
+                 ('tiktok caption is one line', t_tiktok_one_line),
                  ('post log keeps the caption', t_log_caption),
                  ('post is ours', t_verify_account),
                  ('live caption carries the title', t_verify_caption),
