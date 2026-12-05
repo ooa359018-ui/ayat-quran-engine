@@ -128,3 +128,12 @@ aspects, caption and title limits, the surah rotation (Friday must be Al-Kahf), 
 network, no ffmpeg, a second to run. A word-by-word crossfade was tried and dropped on Dec 5
 because dissolving two different words on top of each other reads as garbled Arabic; the frames
 stay hard-cut, and this file is what keeps that decision from being undone by accident.
+
+## preflight.py, before any upload
+    python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4']
+
+Runs the video check (with the aspect that matches the kind), the audio measurement, the
+readability gate and the duplicate-post check against `posts.jsonl`, then prints the exact
+verify/log/status steps that follow the upload. Exit 0 means safe to upload; anything else means
+fix the file first. This is the command a slot run should trust instead of re-deriving the rules
+from a prompt.
