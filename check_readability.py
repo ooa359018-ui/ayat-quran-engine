@@ -1,5 +1,7 @@
 # Readability gate before posting: samples frames and flags any where the background
 # is too bright for white text, or the first frame is nearly black.
+# (Dead frames are caught exactly, not by sampling: build_surah refuses a timeline with more than
+# one blank entry, see its blank-count assertion.)
 #   python check_readability.py video.mp4 [samples=40]
 import subprocess, sys
 MAX_LUMA = 0.50   # mean luma above this makes white text hard to read
@@ -21,6 +23,7 @@ if __name__ == '__main__':
         l = luma(p, t)
         if l is not None and l > MAX_LUMA:
             bad.append((round(t, 1), round(l, 2)))
+
     first = luma(p, 1.0)
     print(f'{p}: {d:.0f}s, bright frames {len(bad)}/{n}', bad[:8])
     if first is not None and first < MIN_FIRST:

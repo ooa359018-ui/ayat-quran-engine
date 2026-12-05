@@ -138,6 +138,10 @@ for k, (txt, a0, a1) in enumerate(tl):
     lst.append((f's{k:04d}.png', a1 - a0)); cur = a1
 if total > cur:
     lst.append((f's{len(tl) - 1:04d}.png' if tl else 'blank.png', total - cur))
+blanks = sum(1 for n, _ in lst if n == 'blank.png')
+if blanks > 1:
+    die(f'{blanks} blank screens in the timeline; only the intro may be blank '
+        '(a blank frame mid-video reads as a stall)')
 with open(f'{PM}/list.txt', 'w') as fh:
     for n, d in lst:
         fh.write(f"file '{PM}/{n}'\nduration {d:.3f}\n")
