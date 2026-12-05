@@ -63,6 +63,11 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='me
            '-c:v', 'libx264', '-preset', preset,
            '-b:v', '%dk' % kbps, '-maxrate', '%dk' % int(kbps * 1.4),
            '-bufsize', '%dk' % (kbps * 4),
+           # Mono AAC at 34 kbps overshoots the ceiling: the Dec 8 Al-Waqiah copy measured
+           # +0.7 dBTP against a master that peaks at -4.5, which clips on a phone speaker. The
+           # limiter sits before the encoder with 3 dB of headroom so the lossy step has somewhere
+           # to overshoot into; it touches nothing below -3 dBFS, so the recitation is unchanged.
+           '-af', 'alimiter=limit=0.708:level=0',
            '-c:a', 'aac', '-b:a', '%dk' % AUDIO_KBPS, '-ac', '1',
            '-movflags', '+faststart', tmp]
     subprocess.run(cmd, check=True)
