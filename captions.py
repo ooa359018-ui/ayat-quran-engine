@@ -18,7 +18,7 @@ SLUG_PATTERNS = (
 
 def check_caption(text, where='caption'):
     """Refuse a caption that carries a file name or slug, a repeated hashtag, or a newline."""
-    if where == 'tiktok' and '\n' in text.strip():
+    if 'tiktok' in where and '\n' in text.strip():
         raise SystemExit(
             'caption check failed (tiktok): the caption carries a line break; the Studio field '
             'keeps only the last line, so the title would be dropped')
