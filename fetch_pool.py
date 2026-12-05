@@ -1,5 +1,54 @@
 # Download the vetted background clips listed in pool.json into $AYAT_DIR/pool.
-import json, os, urllib.request, concurrent.futures as cf
+#
+#   python3 fetch_pool.py                 # download every clip in pool.json
+#   python3 fetch_pool.py --discover      # find NEW candidates and write pool_candidates.json
+#
+# Discovery reads coverr's search pages (their HTML carries the cdn URLs even though the page is
+# JS-rendered) and keeps only clips whose slug looks like nature with nobody in it. Candidates are
+# never added to pool.json automatically: vet.py puts them on a contact sheet first, because the
+# only reliable test for "people, a watermark, or a city at night" is looking at the frames.
+import json, os, re, sys, urllib.parse, urllib.request, concurrent.futures as cf
+
+QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain leaves',
+           'clouds timelapse', 'night sky stars', 'river stream', 'snow forest', 'waterfall',
+           'green valley', 'foggy mountains', 'sunrise sea', 'pine forest']
+GOOD = ('lake', 'mountain', 'forest', 'desert', 'wave', 'river', 'stream', 'cloud', 'star', 'snow',
+        'leaf', 'leaves', 'moss', 'waterfall', 'valley', 'sky', 'sunrise', 'sunset', 'fog', 'mist',
+        'sea', 'beach', 'cliff', 'field', 'meadow', 'glacier', 'canyon', 'rock', 'tree', 'rain',
+        'dune', 'hill', 'nature')
+BAD = ('girl', 'boy', 'man', 'woman', 'people', 'person', 'photograph', 'walk', 'driv', 'hand',
+       'couple', 'friend', 'crowd', 'city', 'car', 'street', 'business', 'office', 'kayak', 'ski',
+       'banana', 'pavement', 'building', 'house', 'market', 'food', 'coffee', 'dog', 'cat', 'boat',
+       'ship', 'plane', 'premium', 'ai-generated', 'selfie', 'hollywood', 'tourist', 'figure',
+       'cafe', 'cloak', 'family', 'camper', 'van', 'dancing', 'singing', 'collecting', 'pilot',
+       'close-up', 'road', 'cross', 'trunk', 'palm')
+
+
+def discover():
+    here = os.path.dirname(os.path.abspath(__file__))
+    have = set(json.load(open(os.path.join(here, 'pool.json')))['clips'])
+    found = set()
+    for q in QUERIES:
+        url = 'https://coverr.co/s?q=' + urllib.parse.quote(q)
+        try:
+            html = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'}),
+                                          timeout=45).read().decode('utf-8', 'replace')
+        except Exception as e:
+            print('skip', q, e)
+            continue
+        got = re.findall(r'https://cdn\.coverr\.co/videos/([A-Za-z0-9._-]+)/1080p\.mp4', html)
+        print('%-16s %d urls' % (q, len(got)))
+        found.update(got)
+    cand = sorted(s for s in found
+                  if s not in have
+                  and not any(b in s.lower() for b in BAD)
+                  and any(g in s.lower() for g in GOOD))
+    out = os.path.join(here, 'pool_candidates.json')
+    json.dump({'found_at': __import__('datetime').date.today().isoformat(), 'candidates': cand},
+              open(out, 'w'), indent=1)
+    print('%d candidate(s) written to %s - vet them with vet.py before adding any'
+          % (len(cand), out))
+    return 0
 D = os.environ.get('AYAT_DIR', '/downloads/ayat') + '/pool'
 os.makedirs(D, exist_ok=True)
 def get(s):
@@ -9,6 +58,9 @@ def get(s):
     req = urllib.request.Request(f'https://cdn.coverr.co/videos/{s}/1080p.mp4', headers={'User-Agent': 'Mozilla/5.0'})
     open(p, 'wb').write(urllib.request.urlopen(req, timeout=120).read())
     return s
-with cf.ThreadPoolExecutor(6) as ex:
-    for s in ex.map(get, json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pool.json')))['clips']):
-        print('ok', s)
+if __name__ == '__main__':
+    if '--discover' in sys.argv:
+        raise SystemExit(discover())
+    with cf.ThreadPoolExecutor(6) as ex:
+        for s in ex.map(get, json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pool.json')))['clips']):
+            print('ok', s)
