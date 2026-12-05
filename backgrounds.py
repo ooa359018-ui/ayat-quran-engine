@@ -228,6 +228,27 @@ def _segment(clip, out, grade, maxlen=10):
     shutil.copyfile(cache, out)
 
 
+def _piece(clip, seg, out, share, grade):
+    """Loop one prepared segment to its share of the timeline. Cached like _segment.
+
+    The loop-encode is about forty seconds on a nine-minute background, so six of them do not
+    fit in one tool call either. Without this cache a killed build redid every piece and never
+    reached base.mp4; with it each call keeps what it finished.
+    """
+    cache = os.path.join(CACHE, 'piece_%s_%dx%d_%.1f_%d.mp4'
+                         % (clip, W, H, round(share, 1), 1 if grade else 0))
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
+        shutil.copyfile(cache, out)
+        return
+    os.makedirs(CACHE, exist_ok=True)
+    tmp = cache + '.part.mp4'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
+                    '-t', f'{share:.3f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
+                    '-pix_fmt', 'yuv420p', tmp], check=True)
+    os.replace(tmp, cache)
+    shutil.copyfile(cache, out)
+
+
 def make_background(out, duration, video_name, n_clips=3, grade=True):
     """Pick unused clips, build one background video of `duration` s at `out`. Returns clip ids."""
     clips = pick(video_name, n_clips)
@@ -238,9 +259,7 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
         seg = f'{tmp}/seg{i}.mp4'
         _segment(c, seg, grade)
         piece = f'{tmp}/piece{i}.mp4'
-        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
-                        '-t', f'{share:.3f}', '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20',
-                        '-pix_fmt', 'yuv420p', piece], check=True)
+        _piece(c, seg, piece, share, grade)
         pieces.append(piece)
     lst = f'{tmp}/list.txt'
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in pieces))
