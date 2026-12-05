@@ -56,15 +56,38 @@ def shipped_before(date):
     return {name for at, name in long_posts() if at and at < date.isoformat()}
 
 
+def last_long_date():
+    dates = [at for at, _ in long_posts() if at]
+    return max(dates) if dates else None
+
+
 def pick(d, date):
+    """The surah for that date.
+
+    The rotation is consumed one surah per day, so the answer for a future date is not the first
+    unused surah: asking about Dec 7 on Dec 5 must not answer with Dec 6's surah, or the evening
+    prep checks yesterday's folder and reads READY. Days between the last long the log shows and
+    the asked date each take one surah, and a Friday takes Al-Kahf without consuming the rotation.
+    """
     if date.weekday() == 4:                      # Friday
         return dict(KAHF, reason='Friday')
     used = {u['n'] for u in d.get('used', []) if u.get('n') != 18}
     before = shipped_before(date)
-    for e in d['rotation']:
-        if e['n'] not in used and e['name'] not in before:
-            return dict(e, reason='next in rotation')
-    return None                                   # rotation exhausted: add surahs, do not repeat
+    last = last_long_date()
+    k = 1
+    if last:
+        start = datetime.date.fromisoformat(last)
+        k = sum(1 for i in range((date - start).days)
+                if (start + datetime.timedelta(days=i + 1)).weekday() != 4)
+        k = max(1, k)
+    fresh = [e for e in d['rotation'] if e['n'] not in used and e['name'] not in before]
+    if not fresh:
+        return None                               # rotation exhausted: add surahs, do not repeat
+    if k > len(fresh):
+        return None
+    e = fresh[k - 1]
+    reason = 'next in rotation' if k == 1 else '%d in line from the last long (%s)' % (k, last)
+    return dict(e, reason=reason)
 
 
 def main(argv):
