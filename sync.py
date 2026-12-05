@@ -26,7 +26,13 @@ def main(argv):
     if f.returncode:
         print('fetch failed:', (f.stderr or f.stdout).strip())
         return 1
-    dirty = [l[3:].strip() for l in git('status', '--porcelain').stdout.splitlines() if l.strip()]
+    lines = [l for l in git('status', '--porcelain').stdout.splitlines() if l.strip()]
+    # Untracked files are local artifacts (pool_candidates.json is rewritten by every discover or
+    # vet run), not divergences from origin. Treating them as differences made sync refuse to run
+    # on Dec 5 until --force, which is exactly the flag that once dropped post lines.
+    untracked = [l[3:].strip() for l in lines if l.startswith('??')]
+    untracked = [p for p in untracked if not is_junk(p)]
+    dirty = [l[3:].strip() for l in lines if not l.startswith('??')]
     dirty = [p for p in dirty if not is_junk(p)]
     differing = []
     for path in dirty:
@@ -41,6 +47,8 @@ def main(argv):
             continue
         if up.returncode or up.stdout.rstrip('\n') != local.rstrip('\n'):
             differing.append(path)
+    if untracked:
+        print('leaving untracked local files alone: ' + ', '.join(untracked))
     if differing and not force:
         print('not resetting, these files differ from origin/main:')
         for path in differing:
