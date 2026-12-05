@@ -21,8 +21,10 @@ def audio(src, d):
     a = f'{d}/audio.m4a'
     if os.path.exists(a) and os.path.getsize(a) > 1000:
         return a
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-vn', '-c:a', 'aac',
-                    '-b:a', f'{AUDIO_KBPS}k', '-ac', '1', a], check=True)
+    # Same limiter as pack_upload: 34 kbps mono overshoots the ceiling on a loud recitation.
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', src, '-vn',
+                    '-af', 'alimiter=limit=0.708:level=0',
+                    '-c:a', 'aac', '-b:a', f'{AUDIO_KBPS}k', '-ac', '1', a], check=True)
     return a
 
 
