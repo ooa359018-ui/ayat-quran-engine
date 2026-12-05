@@ -97,3 +97,26 @@ thumbnail; leave them to the auto frame.
 
 `add` refuses a record with no URL, because an unverified post is not a post. Check before every
 upload and log after the URL is confirmed; the hourly digest reads this file instead of memory.
+
+## The day's board, the surah queue, and the post check
+Three small tools close the gaps that used to live in whoever was awake at 6am.
+
+    python3 status.py [--day 2026-12-05] [--json]
+
+Prints the owner's three slots (short 05:00, short 10:00, long 12:00, Cairo). A slot owns the posts
+logged between it and the next slot, and counts as posted only when a YouTube URL is in it, so the
+two shorts can never both claim one upload. A slot whose time has passed with nothing in it prints
+MISSED and exits 1, which is what the hourly digest reads.
+
+    python3 queue.py next [--date 2026-12-06]    # what the noon long should be
+    python3 queue.py mark 36 --date 2026-12-06   # record it as used
+
+Friday is always Al-Kahf, whatever the rotation says. Otherwise it is the first surah in
+`surah_queue.json` that has not gone out, so the long videos never repeat and the evening prep step
+never has to choose. An exhausted rotation fails loudly instead of repeating a surah.
+
+    python3 verify_post.py URL [URL ...] [--json]
+
+Asks YouTube's oEmbed endpoint whether a video is really public and playable (200 + title), which
+is the check a dead or private link fails. TikTok, X, Threads and Pinterest answer a non-browser
+with a login wall, so for those a 200 only means reachable; the browser check still owns those.
