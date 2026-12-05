@@ -12,7 +12,7 @@
 # Clips are only marked used after the background file exists and is non-empty, so a failed
 # render no longer burns three clips. release(video_name) frees a build's clips on failure,
 # and `python3 backgrounds.py --check` prints how many clips are still free.
-import json, os, subprocess, datetime, tempfile, math
+import shutil, json, os, subprocess, datetime, tempfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(HERE, 'backgrounds_used.json')
@@ -179,6 +179,9 @@ def release(video_name):
     return dropped
 
 
+# Prepared segments live here: see _segment for why this cache exists.
+CACHE = os.path.join(D, '.bgcache')
+
 TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
 
 
@@ -190,14 +193,39 @@ def _mean_luma(src):
 
 
 def _segment(clip, out, grade, maxlen=10):
+    """Scale, grade and ping-pong one clip. Cached per clip and canvas.
+
+    Scaling a 1080p clip to the canvas and reversing it is the slowest step in a build, about
+    forty seconds each, and three of them do not fit in one tool call's wall clock. A build that
+    was killed therefore restarted from nothing and could never finish a long background. The
+    result is a pure function of the clip, the canvas and the grade, so it is kept in a cache and
+    reused: a killed run now resumes where it stopped. The cache is written through a .part name
+    so a half-written segment can never be mistaken for a finished one.
+    """
+    # reverse holds every frame in memory before it emits them: ten seconds of a vertical canvas
+    # is about 880 MB and the sandbox OOM-killed ffmpeg (exit 137, reported as 234). Four seconds
+    # at 30 fps is 120 frames, ~350 MB, and the piece is stream-looped to its share anyway, so the
+    # background still fills the slot.
+    if H > W:
+        maxlen = min(maxlen, 4)
     src = f'{D}/pool/{clip}.mp4'
+    cache = os.path.join(CACHE, '%s_%dx%d_%d_%d.mp4' % (clip, W, H, maxlen, 1 if grade else 0))
+    if os.path.exists(cache) and os.path.getsize(cache) > 10000:
+        shutil.copyfile(cache, out)
+        return
+    os.makedirs(CACHE, exist_ok=True)
     k = min(1.0, TARGET_LUMA / max(_mean_luma(src), 0.01))
     parts = ([GRADE] if grade else []) + ([f"lutyuv=y=val*{k:.3f}"] if k < 0.999 else [])
     g = (','.join(parts) + ',') if parts else ''
-    vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,{g}"
-          "format=yuv420p,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0")
+    # format=yuv420p comes before the grade, not after: a 10-bit source clip made the grade
+    # filters fail instantly (ffmpeg exit 234, no message), which killed a whole background build.
+    vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,"
+          f"format=yuv420p,{g}split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0")
+    tmp = cache + '.part.mp4'  # keep the .mp4 extension: ffmpeg cannot infer a muxer for '.part'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-t', str(maxlen), '-i', src, '-vf', vf,
-                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', out], check=True)
+                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', tmp], check=True)
+    os.replace(tmp, cache)
+    shutil.copyfile(cache, out)
 
 
 def make_background(out, duration, video_name, n_clips=3, grade=True):
