@@ -131,9 +131,22 @@ def main(argv):
             print('mark needs a surah number'); return 2
         n = int(pos[0])
         date = day(args.get('date'))
+        # Idempotent: a re-run must not stack a second entry for the same surah and date.
+        if any(u.get('n') == n and u.get('date') == date.isoformat() for u in d.get('used', [])):
+            print('already marked: surah %d on %s' % (n, date.isoformat()))
+            return 0
+        # A future date cannot be marked. pick() counts the long days between the last long the
+        # post log shows and the asked date, so marking tomorrow as used both advances that count
+        # and removes the surah from the fresh list: on Dec 5 that turned the next long from 56
+        # into 78. mark records what shipped, not what is planned.
+        if date > datetime.date.today() and not args.get('force'):
+            print('refusing to mark %s: it is in the future, and pick() would skip a surah '
+                  '(pass --force to override)' % date.isoformat())
+            return 2
         d.setdefault('used', []).append({'n': n, 'date': date.isoformat(),
                                          **({'note': args['note']} if args.get('note') else {})})
         save(d)
+        print('marked: surah %d on %s' % (n, date.isoformat()))
         print('marked', n, date.isoformat())
         return 0
     if cmd == 'list':
