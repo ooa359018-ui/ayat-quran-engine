@@ -7,7 +7,12 @@ Daily Quran short-video and ayah-image generator for the آيات pages (TikTok,
   ayahs, the last word held through the gap so no frame goes empty, and a small surah label at the
   top of every frame (owner's call, Dec 5: shorts only)
 - Long videos: 1024x576 16:9, same word-by-word text, no label; identity comes from the thumbnail
-- Word-by-word Amiri Quran calligraphy synced to Abdul Basit (Murattal) recitation
+- Word-by-word Amiri Quran calligraphy synced to Abdul Basit (Murattal) recitation. The word is
+  sized against the canvas, not the file: 150 px on 1080-wide vertical, 118 px on 1024-wide 16:9
+  (78 until Dec 5, which read as a speck once the long was watched on a phone held upright), and
+  the builder shrinks a word that would run past the inset
+- Every word carries a blurred black halo under the white: a gray glow alone lost the word over
+  bright footage (a sunlit tree canopy in the Dec 5 long read as white-on-gray)
 - Audio: 192 kbps Murattal source at 44.1 kHz mono, loudnorm I=-15 LUFS, aac 44.1 kHz out
 - Video: h264 crf 22 for shorts, crf 20 for long, faststart
 
