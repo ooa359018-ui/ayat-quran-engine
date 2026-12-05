@@ -42,6 +42,20 @@ T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
 import render as R
+
+# A finished build is finished. Without this, re-running the command on a surah that already
+# has its master starts the render over at segment 0: on Dec 5 that happened to a 571 s
+# Ar-Rahman master that was already correct and shipped. AYAT_FORCE=1 rebuilds anyway.
+out = f'{P}/small.mp4'
+if (os.path.exists(out) and not os.environ.get('AYAT_FORCE')
+        and abs(R.duration(out) - T) <= 0.5):
+    ids0 = []
+    if os.path.exists(f'{P}/base_ids.json'):
+        ids0 = json.load(open(f'{P}/base_ids.json'))['ids']
+    print('already rendered: %s (%.1f s of %.1f s) - set AYAT_FORCE=1 to rebuild'
+          % (out, R.duration(out), T), flush=True)
+    print(R.summary(out, T, ids0, 24))
+    sys.exit(0)
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
     print('background cached:', f'{P}/base.mp4', ids, flush=True)
