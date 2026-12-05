@@ -135,6 +135,29 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     return blockers, line
 
 
+def pool_line():
+    """How many days of backgrounds are left, so a dry pool shows up the night before, not at 5am.
+
+    Tomorrow's files are already rendered, so a short pool does not block them: it blocks the day
+    after. The board says so in days rather than clips because the build spends three clips per
+    video and three videos a day, and a clip count reads like a comfortable margin when it is not.
+    """
+    import backgrounds
+    per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '3'))
+    per_day = per_video * int(os.environ.get('AYAT_VIDEOS_PER_DAY', '3'))
+    try:
+        free = len(backgrounds.free_clips())
+    except Exception as exc:                      # a broken pool must not stop a prep run
+        return 'pool  ? clips free (could not read pool.json: %s)' % exc, []
+    videos, days = free // per_video, free // per_day
+    line = 'pool  %d clips free = %d video(s) = %d day(s) of backgrounds' % (free, videos, days)
+    warn = []
+    if days < 3:
+        warn.append('background pool has %d day(s) left: fetch and vet clips before it runs dry'
+                    % days)
+    return line, warn
+
+
 def surah_dir(day):
     """The folder the queue says holds that date's renders, and why, or (None, reason)."""
     import queue as q
@@ -178,6 +201,8 @@ def main(argv):
             titles.setdefault(open(path, encoding='utf-8').read().strip(), []).append(slot)
         if blockers:
             bad[slot] = blockers
+    pool_text, pool_warn = pool_line()
+    print(pool_text)
     # Two slots shipping the same title is how a copy-paste between caption files reaches the
     # feed: the 5am and 10am shorts are different ayat and must not share a title.
     for title, slots in titles.items():
@@ -191,6 +216,8 @@ def main(argv):
                 print('  %s: %s' % (slot, b))
         return 1
     print('READY')
+    for w in pool_warn:
+        print('  warning: %s' % w)
     return 0
 
 
