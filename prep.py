@@ -9,6 +9,8 @@
 # slot and prints one board, so the 6pm prep ends in READY or a named blocker instead of a morning
 # surprise. Exit 0 = every slot ready. Exit 1 = at least one blocker, listed by slot.
 import datetime, json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import captions
 
 # The owner's schedule in Cairo time. Each slot names the render that carries it and the prefix its
 # caption files use; both are conventions the build already follows.
@@ -116,6 +118,14 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
             blockers.append('%s caption is %d characters, over the %d the platform shows'
                             % (field, len(text), limit))
             continue
+        # The same rules the build applies, re-run the night before: a caption that carries a
+        # file name or stores its hashtag block twice is refused at upload, and finding it here
+        # leaves the evening to fix it instead of the five minutes before a slot.
+        try:
+            captions.check_caption(text, '%s %s' % (prefix, field))
+        except SystemExit as e:
+            blockers.append(str(e))
+            continue
         have += 1
     line = '%-5s %-5s %-8s %-18s %6.1fs %sx%s %5.1f MB  captions %d/%d' % (
         slot, kind, 'READY' if not blockers else 'BLOCKED', rel,
@@ -138,11 +148,21 @@ def main(argv):
     captions_prefix = args.get('captions') or '/downloads/ayat/captions/%s' % day
     print('%s  media %s  captions %s_*' % (day, media_dir, captions_prefix))
     bad = {}
+    titles = {}
     for slot, kind, rel, prefix in SLOTS:
         blockers, line = check_slot(slot, kind, rel, prefix, media_dir, captions_prefix)
         print(line)
+        path = '%s_%s_title.txt' % (captions_prefix, prefix)
+        if os.path.exists(path):
+            titles.setdefault(open(path, encoding='utf-8').read().strip(), []).append(slot)
         if blockers:
             bad[slot] = blockers
+    # Two slots shipping the same title is how a copy-paste between caption files reaches the
+    # feed: the 5am and 10am shorts are different ayat and must not share a title.
+    for title, slots in titles.items():
+        if title and len(slots) > 1:
+            bad.setdefault(slots[-1], []).append(
+                'same title as %s (%r): the slots are different ayat' % (slots[0], title[:60]))
     if bad:
         print('NOT READY')
         for slot, blockers in bad.items():
