@@ -111,6 +111,13 @@ MANUAL_DENY = {
     'coverr-peaceful-mindfulness-in-nature',  # rejected on a contact sheet 2026-12-05
     'coverr-red-rocks-in-salta-argentina-4265',  # rejected on a contact sheet 2026-12-05
     'coverr-relaxing-tropical-beach-5075',  # rejected on a contact sheet 2026-12-05
+    'coverr-rocky-mountains-1692',  # rejected on a contact sheet 2026-12-05
+    'coverr-running-through-a-grass-field-8369',  # rejected on a contact sheet 2026-12-05
+    'coverr-sailing-on-a-lake-5926',  # rejected on a contact sheet 2026-12-05
+    'coverr-selecting-a-christmas-tree-7216',  # rejected on a contact sheet 2026-12-05
+    'coverr-sitting-on-the-mountain-top-1515',  # rejected on a contact sheet 2026-12-05
+    'coverr-skating-near-the-mountains-3158',  # rejected on a contact sheet 2026-12-05
+    'coverr-sun-reflecting-on-the-seawater-8165',  # rejected on a contact sheet 2026-12-05
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
