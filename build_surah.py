@@ -60,9 +60,12 @@ def words(a):
     return ws
 
 
-pieces = [np.zeros(int(.4 * SR), dtype=np.int16)]
+# A short only has a couple of seconds to hook, so the first word is on screen almost at
+# once: a 0.15 s lead instead of 0.4 s of black.
+LEAD = float(os.environ.get('AYAT_LEAD', '0.15'))
+pieces = [np.zeros(int(LEAD * SR), dtype=np.int16)]
 tl = []
-T = .4
+T = LEAD
 for a in rng:
     sg = seg[a]
     ws = words(a)

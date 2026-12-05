@@ -20,7 +20,7 @@ def filter_chain(T, fps=30, fade_out=1.0):
             "color=black:s=%dx%d:r=%d[bg];"
             "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
             "[2:v]fps=%d,format=yuv420p[tx];"
-            "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=0.4,"
+            "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=0.25,"
             "fade=t=out:st=%.3f:d=1,format=yuv420p[v];"
             "[3:a]afade=t=in:d=0.2,afade=t=out:st=%.3f:d=0.9,"
             "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps, F, F))
