@@ -117,8 +117,17 @@ if __name__ == '__main__':
     if len(sys.argv) > 1 and sys.argv[1] == '--check':
         used = len(_load()['used'])
         free = free_clips()
-        print(json.dumps({'used': used, 'free': len(free), 'free_clips': free}, indent=1))
-        sys.exit(0)
+        # --min-free N fails loudly so the evening prep run notices a thin pool before a
+        # 5 AM slot discovers it. Days are counted at 3 clips per short.
+        need = None
+        if '--min-free' in sys.argv:
+            need = int(sys.argv[sys.argv.index('--min-free') + 1])
+        out = {'used': used, 'free': len(free), 'days_left': len(free) // 3}
+        if need is not None:
+            out['min_free'] = need
+        out['free_clips'] = free
+        print(json.dumps(out, indent=1))
+        sys.exit(1 if (need is not None and len(free) < need) else 0)
     # usage: backgrounds.py OUT SECONDS NAME [N_CLIPS]
     n = int(sys.argv[4]) if len(sys.argv) > 4 else 3
     print(make_background(sys.argv[1], float(sys.argv[2]), sys.argv[3], n))

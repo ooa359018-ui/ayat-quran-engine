@@ -55,3 +55,10 @@ was attached first, for example `fin.js` run before every chunk. `fin.js` now re
 unless the base64 buffer length matches the file byte for byte. Recovery: close the dialog, reopen
 `.../videos/upload?d=ud`, and run `sh run.sh LEASE_ID` once, cleanly. Never re-click a dialog that
 already failed; it keeps rejecting good files.
+
+## Thumbnails for the long videos
+`python3 thumb.py --clip CLIP --title 'سورة X' --sub '45:1-37' --out thumb.jpg` writes a 1280x720
+JPEG in the same graded look, using a clip the video itself already uses so the thumbnail matches
+what plays. It refuses to write when the band behind the words is too bright. Set it in Studio on
+the details page ("Upload file" under Thumbnail) before publishing. Shorts do not take a custom
+thumbnail; leave them to the auto frame.
