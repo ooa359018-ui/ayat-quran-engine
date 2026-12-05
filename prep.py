@@ -88,6 +88,22 @@ def pack_hint(video):
             'its summary' % (master, video))
 
 
+def stale_upload(video):
+    """True when the browser copy predates the master it must have been packed from.
+
+    prep compared the copy only to audio.wav, so rebuilding the master left the previous
+    upload.mp4 in place with a matching duration: the evening board said READY and the morning
+    shipped the previous build's picture. The master is the copy's source, so a copy older than
+    the master is stale whatever its duration says.
+    """
+    if os.path.basename(video) != 'upload.mp4':
+        return False
+    master = os.path.join(os.path.dirname(video), 'small.mp4')
+    if not os.path.exists(master) or not os.path.exists(video):
+        return False
+    return os.path.getmtime(master) > os.path.getmtime(video) + 5
+
+
 def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     """One slot's blockers and the line that reports it."""
     video = os.path.join(media_dir, rel)
