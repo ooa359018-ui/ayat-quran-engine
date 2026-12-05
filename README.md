@@ -120,3 +120,11 @@ never has to choose. An exhausted rotation fails loudly instead of repeating a s
 Asks YouTube's oEmbed endpoint whether a video is really public and playable (200 + title), which
 is the check a dead or private link fails. TikTok, X, Threads and Pinterest answer a non-browser
 with a login wall, so for those a 200 only means reachable; the browser check still owns those.
+
+## selftest.py
+`python3 selftest.py` runs the offline checks that catch silent breakage: geometry for both
+aspects, caption and title limits, the surah rotation (Friday must be Al-Kahf), the shape of
+`posts.jsonl`, the per-platform limits and the loudness band, and the three Cairo slots. No
+network, no ffmpeg, a second to run. A word-by-word crossfade was tried and dropped on Dec 5
+because dissolving two different words on top of each other reads as garbled Arabic; the frames
+stay hard-cut, and this file is what keeps that decision from being undone by accident.
