@@ -165,3 +165,23 @@ keystrokes. Typing Arabic into that RTL caption field one character at a time st
 reversed character order and can repeat the hashtag line, and the caption then looks right in the
 editor and wrong on the post. After setting it, read the field's text back and run
 `python3 captions.py --check "<field text>"` before publishing.
+
+## Editing a caption on a post that is already live
+
+In `/tiktokstudio/content`, the pencil in a row's Actions column opens
+`/tiktokstudio/upload/post/<video id>?from=creator_center`, which carries the Caption field and a
+Save button. The row's `...` menu does not: it has only Pin to top, Download and Delete. The edit
+page states the limits itself: captions and covers can be edited once a day, and only within the
+first 7 days of posting. So a wasted save can cost the whole day for that post.
+
+Rule for a dropped title: put the title back in a single bulk set, read the field back, save once,
+then read the row in the content list to confirm. If the save drops the title again, leave the post
+with hashtags only and stop. Never delete and repost to fix a caption; the post carries whatever
+engagement it has and that call is not ours to make.
+
+Read the field back, then read the post back. On Dec 5 a bulk set on the post-edit page
+(`/tiktokstudio/upload/post/<id>`) showed the full title and hashtags in the field, and Save kept
+only the hashtag line; a second attempt on the same page threw "Something went wrong". A correct
+field is not a correct post: after saving, reopen the content list and check the caption on the
+row, and only then report the post as fixed. Editing a published caption is allowed once a day and
+only within 7 days, so a wasted save can cost the whole day.
