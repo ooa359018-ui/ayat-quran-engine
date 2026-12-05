@@ -109,9 +109,25 @@ else:
     ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/short_{TAG}.mp4'
+
+
+def _right_shape(f):
+    """A short must be 1080x1920 or it never reaches the Shorts feed.
+
+    A file left by the old landscape look has the right duration, so a skip that only compared
+    durations kept it: surah67/s1 held a 1024x576 short from Dec 4 and the Dec 9 board read that
+    slot as broken instead of due for a rebuild. The skip now checks the shape too.
+    """
+    import geom
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                        'stream=width,height', '-of', 'csv=p=0', f], capture_output=True, text=True)
+    return (r.stdout or '').strip() == '%d,%d' % (geom.CW, geom.CH)
+
+
 # A finished build is finished. Without this, re-running the command on a short that already has
 # its file starts the render over at segment 0 and can overwrite a verified slot.
-if os.path.exists(out) and not os.environ.get('AYAT_FORCE') and abs(R.duration(out) - T) <= 0.5:
+if (os.path.exists(out) and not os.environ.get('AYAT_FORCE')
+        and abs(R.duration(out) - T) <= 0.5 and _right_shape(out)):
     print('already rendered: %s (%.1f s) - set AYAT_FORCE=1 to rebuild' % (out, R.duration(out)),
           flush=True)
 else:
