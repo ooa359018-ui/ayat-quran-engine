@@ -4,14 +4,30 @@
 # Steps: fetch Abdul Basit ayah audio + text if missing, build frames/audio with build_surah.py,
 # make a fresh never-used background (backgrounds.py), render through render.py, then gate the
 # result (duration matches the audio, white text readable) before printing the path.
-import os, sys, json, subprocess, urllib.request
+import os, sys, json, subprocess, time, urllib.request
 os.environ.setdefault('AYAT_ASPECT', 'vertical')  # shorts are 1080x1920
 S, N, A0, A1, TAG = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; os.makedirs(M, exist_ok=True)
 UA = {'User-Agent': 'Mozilla/5.0'}
-def get(url, path):
-    open(path, 'wb').write(urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=60).read())
+def get(url, path, tries=4):
+    # A transient CDN hiccup used to abort a whole build halfway through the ayah loop, leaving a
+    # half-filled surah folder that the next run then trusted. Retry with backoff and write to a
+    # temp name, so a partial download can never be mistaken for a finished one.
+    last = None
+    for i in range(tries):
+        try:
+            data = urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=90).read()
+            if not data:
+                raise IOError('empty body')
+            tmp = path + '.part'
+            open(tmp, 'wb').write(data)
+            os.replace(tmp, path)
+            return
+        except Exception as e:
+            last = e
+            time.sleep(3 + 5 * i)
+    raise IOError('download failed after %d tries: %s (%s)' % (tries, url, last))
 if not os.path.exists(f'{M}/t.json'):
     d = json.load(urllib.request.urlopen(urllib.request.Request(
         f'https://api.alquran.cloud/v1/surah/{S}/quran-uthmani', headers=UA), timeout=60))['data']['ayahs']
