@@ -145,6 +145,10 @@ def main(argv):
         import verify_post
         sel = [r for r in rows() if 'day' not in args or r['at'].startswith(args['day'])]
         seen, dead = set(), []
+        # Only recent rows get the length check: a month-old post is not the truncation risk, and
+        # asking the player endpoint about every URL in the log is what trips its bot check.
+        recent = (datetime.datetime.now().astimezone()
+                  - datetime.timedelta(days=float(args.get('days') or 3))).isoformat()
         for r in sel:
             u = r.get('url')
             if not u or u in seen:
@@ -152,6 +156,15 @@ def main(argv):
             seen.add(u)
             res = verify_post.check(u)
             bad = verify_post.caption_problem(res, r.get('caption')) if r.get('caption') else None
+            if not bad and r.get('file') and res.get('platform') == 'youtube' \
+                    and r.get('at', '') >= recent and os.path.exists(r['file']):
+                # The row names the file that went out, so the log can prove the upload was not
+                # truncated. A file the sandbox no longer has is skipped, not failed.
+                exp = verify_post.file_duration(r['file'])
+                p = verify_post.duration_problem(res, exp) if exp else 'could not read %s' % r['file']
+                if p:
+                    bad = 'published length: ' + p
+                    res['state'] = 'duration unproven' if 'unproven' in p else 'duration mismatch'
             if bad:
                 res['ok'] = False
                 res['state'] = 'caption mismatch'
