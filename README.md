@@ -92,11 +92,16 @@ thumbnail; leave them to the auto frame.
 `posts.jsonl` is the append-only record of everything published, and `log_post.py` reads and writes it:
 
     python3 log_post.py check --platform youtube --file FILE   # exit 1 = already posted there
-    python3 log_post.py add --platform youtube --url URL --file FILE --title 'سورة X' --kind short
+    python3 log_post.py add --platform youtube --url URL --file FILE --title 'سورة X' --kind short \
+                            --caption-file /tmp/cap.txt
     python3 log_post.py list --day 2026-12-05
+    python3 log_post.py verify --day 2026-12-05               # every URL still live, caption intact
 
 `add` refuses a record with no URL, because an unverified post is not a post, and refuses a URL
-that is already logged. Pass `--at 09:36` (or a full ISO stamp) when the post went out earlier than
+that is already logged. `--caption-file` stores the caption with the record (and refuses one
+carrying a file slug), so `verify` can re-check the live post later: a link proves the post exists,
+not that it still says what it should. On Dec 5 TikTok saved the hashtag line and dropped the
+title, and a log without the caption had no way to notice. Pass `--at 09:36` (or a full ISO stamp) when the post went out earlier than
 the moment you logged it, so the record carries the real time. Check before every upload and log
 after the URL is confirmed; the hourly digest reads this file instead of memory.
 
