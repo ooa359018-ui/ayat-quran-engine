@@ -125,6 +125,15 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     if kind == 'short':
         if (w, h) != (1080, 1920):
             blockers.append('%sx%s is not 1080x1920, so it will not reach the Shorts feed' % (w, h))
+        # YouTube blocks a Short longer than a minute that carries claimed audio, and every Abdul
+        # Basit recitation we have published that was claimed carried an audio claim (the Ar-Rahman
+        # short of Dec 5 was the exception, so claims are not automatic). Until that is settled the
+        # line is hard and it is a duration line, not a size line: 80.6 s of Al-Mulk was READY on
+        # this board an hour before its slot. The measured seconds already print beside the
+        # dimensions in the line below; this makes them a verdict.
+        if dur and dur >= 60.0:
+            blockers.append('%.1f s is over 60.0 s: a Short with claimed audio must be under a '
+                            'minute, so re-cut to complete ayahs that fit' % dur)
     else:
         if not w or not h:
             blockers.append('no readable video stream, so the 16:9 shape is unproven')
