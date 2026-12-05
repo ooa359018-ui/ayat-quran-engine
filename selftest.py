@@ -150,6 +150,16 @@ def t_log():
         assert r.get('platform') in log_post.PLATFORMS, 'unknown platform: %r' % r
 
 
+def t_log_short_shape():
+    """A YouTube short may not be logged from a landscape file (Main, Dec 5)."""
+    import log_post
+    why = log_post.shape_refusal('youtube', 'short', '/x/short_s1.mp4', (854, 480), '05:00')
+    assert why and '854x480' in why and '05:00' in why and 'short_s1.mp4' in why, why
+    assert log_post.shape_refusal('youtube', 'short', 'f', (1080, 1920), '05:00') is None
+    assert log_post.shape_refusal('youtube', 'long', 'f', (854, 480), '12:00') is None
+    assert log_post.shape_refusal('tiktok', 'short', 'f', (854, 480), '05:00') is None
+
+
 def t_limits():
     import check_video
     L = check_video.LIMITS
@@ -405,7 +415,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('caption limits', t_captions),
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('queue reads the post log', t_queue_log),
-                 ('post log shape', t_log),
+                 ('post log shape', t_log), ('log refuses a landscape short', t_log_short_shape),
                  ('platform limits', t_limits), ('loudness judgement', t_audio_notes),
                  ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
