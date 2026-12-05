@@ -133,7 +133,14 @@ stay hard-cut, and this file is what keeps that decision from being undone by ac
     python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4']
 
 Runs the video check (with the aspect that matches the kind), the audio measurement, the
-readability gate and the duplicate-post check against `posts.jsonl`, then prints the exact
-verify/log/status steps that follow the upload. Exit 0 means safe to upload; anything else means
-fix the file first. This is the command a slot run should trust instead of re-deriving the rules
-from a prompt.
+readability gate, the duplicate-post check against `posts.jsonl`, the caption check on `--title`
+and the upload-name check, then prints the exact verify/log/status steps that follow the upload.
+Exit 0 means safe to upload; anything else means fix the file first. This is the command a slot
+run should trust instead of re-deriving the rules from a prompt.
+
+Two of those steps exist because of a real defect on Dec 5: TikTok copies the uploaded file's name
+into the caption box, so a file called `5-short_v1.mp4` put "5-short_v1" in front of the Arabic
+caption. A file name carrying a slug now gets a clean-named copy in `/tmp/ayat-upload/`, and that
+copy is what the next-steps line tells you to upload. After typing any caption, read the field
+back and run `python3 captions.py --check "<field text>"`: it refuses `_v1`, file extensions and
+hyphenated slugs, so a leaked file name fails loudly instead of shipping.
