@@ -51,6 +51,133 @@ def build_cmd(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
              '-movflags', '+faststart', '-t', f'{T:.3f}', out])
 
 
+def _list_entries(parts):
+    """The word list as (image, seconds) pairs, in order."""
+    entries, cur = [], None
+    for line in open(os.path.join(parts, 'list.txt'), encoding='utf-8'):
+        s = line.strip()
+        if s.startswith('file '):
+            cur = s[5:].strip().strip("'")
+        elif s.startswith('duration ') and cur:
+            entries.append((cur, float(s.split()[1])))
+    return entries
+
+
+def slice_list(parts, t0, t1, dst):
+    """Write the concat list for [t0, t1).
+
+    A segment has to start and end on exactly the frames the single-pass render would have, or the
+    words drift by a frame at every seam. The list is sliced by time and a partly covered word
+    keeps its image for the remainder, so the frame at t0 is the same frame either way.
+    """
+    t = 0.0
+    out = []
+    for name, d in _list_entries(parts):
+        a, b = t, t + d
+        lo, hi = max(a, t0), min(b, t1)
+        if hi - lo > 1e-4:
+            out.append((name, hi - lo))
+        t = b
+    with open(dst, 'w', encoding='utf-8') as fh:
+        for name, dur in out:
+            fh.write("file '%s'\nduration %.6f\n" % (name, dur))
+    return out
+
+
+def normalize_audio(parts, channels=2, sr=44100):
+    """Normalise the whole recitation once, so every segment shares one gain.
+
+    A per-segment loudnorm would give each seam its own level, which is audible. The single-pass
+    render normalises on the fly; doing it once to a wav gives the same target and a stable level.
+    """
+    src = os.path.join(parts, 'audio.wav')
+    dst = os.path.join(parts, 'norm.wav')
+    if not (os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(src)):
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', src,
+                        '-af', 'loudnorm=I=-15:TP=-1.5:LRA=11',
+                        '-ar', str(sr), '-ac', str(channels), dst], check=True)
+    return dst
+
+
+def _seg_filter(t_local, fps, fade_in, fade_out_st):
+    chain = ("[1:v]format=gray[m];[0:v]format=yuv420p[f];[f][m]alphamerge[fm];"
+             "color=black:s=%dx%d:r=%d[bg];"
+             "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
+             "[2:v]fps=%d,format=yuv420p[tx];"
+             "[a][tx]blend=all_mode=lighten" % (CW, CH, fps, MX, MY, fps))
+    if fade_in:
+        chain += ",fade=t=in:st=0:d=%.2f" % fade_in
+    if fade_out_st is not None:
+        chain += ",fade=t=out:st=%.3f:d=1" % fade_out_st
+    chain += ",format=yuv420p[v];"
+    afx = []
+    if fade_in:
+        afx.append('afade=t=in:d=0.2')
+    if fade_out_st is not None:
+        afx.append('afade=t=out:st=%.3f:d=0.9' % fade_out_st)
+    chain += "[3:a]" + (','.join(afx) + ',' if afx else '') + "anull[au]"
+    return chain
+
+
+def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
+                 channels=2):
+    """Render in segments small enough for a one-call time budget, then join them losslessly.
+
+    A single ffmpeg pass over a 13-minute surah runs far past the time one tool call is allowed,
+    and a killed render leaves a file that looks finished and is not. Each segment is short, the
+    audio is normalised once, and the segments are joined with -c copy, so the result is the same
+    encode a single pass would have made.
+    """
+    if T <= 1.0:
+        raise ValueError(f'refusing to render {T:.2f}s of video')
+    fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
+        'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
+    norm = normalize_audio(parts, channels=channels)
+    v = ['-c:v', 'libx264', '-preset', 'veryfast']
+    if bitrate:
+        v += ['-b:v', bitrate, '-maxrate', bitrate, '-bufsize', '600k', '-r', str(fps)]
+    else:
+        v += ['-crf', str(crf)]
+    segs, t0, i = [], 0.0, 0
+    while t0 < T - 1e-3:
+        dur = min(seg, T - t0)
+        lp = os.path.join(parts, '_seg%02d.txt' % i)
+        sp = os.path.join(parts, '_seg%02d.mp4' % i)
+        slice_list(parts, t0, t0 + dur, lp)
+        last = t0 + dur >= T - 1e-3
+        fout = max(T - 1.0, 0.5) - t0 if last else None
+        cmd = (['ffmpeg', '-y', '-v', 'error',
+                '-ss', '%.3f' % t0, '-stream_loop', '-1', '-i', os.path.join(parts, 'base.mp4'),
+                '-loop', '1', '-i', os.path.join(parts, 'mask.png'),
+                '-f', 'concat', '-safe', '0', '-i', lp,
+                '-ss', '%.3f' % t0, '-i', norm,
+                '-filter_complex', _seg_filter(dur, fps, fade_in if t0 == 0 else None, fout),
+                '-map', '[v]', '-map', '[au]'] + v +
+               ['-c:a', 'aac', '-b:a', audio_bitrate, '-ar', '44100', '-ac', str(channels),
+                '-t', '%.3f' % dur, sp])
+        subprocess.run(cmd, check=True)
+        segs.append(sp)
+        t0 += dur
+        i += 1
+    lst = os.path.join(parts, '_segs.txt')
+    with open(lst, 'w', encoding='utf-8') as fh:
+        for sp in segs:
+            fh.write("file '%s'\n" % os.path.basename(sp))
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
+                    '-c', 'copy', '-movflags', '+faststart', out], check=True)
+    for sp in segs + [lst]:
+        try:
+            os.remove(sp)
+        except OSError:
+            pass
+    for j in range(len(segs)):
+        try:
+            os.remove(os.path.join(parts, '_seg%02d.txt' % j))
+        except OSError:
+            pass
+    return out
+
+
 def render(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
            channels=2, dry_run=False):
     if T <= 1.0:
