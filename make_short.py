@@ -4,7 +4,7 @@
 # Steps: fetch Abdul Basit ayah audio + text if missing, build frames/audio with build_surah.py,
 # make a fresh never-used background (backgrounds.py), render through render.py, then gate the
 # result (duration matches the audio, white text readable) before printing the path.
-import os, sys, json, subprocess, time, urllib.request
+import os, shutil, sys, json, subprocess, time, urllib.request
 os.environ.setdefault('AYAT_ASPECT', 'vertical')  # shorts are 1080x1920
 S, N, A0, A1, TAG = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
@@ -88,5 +88,13 @@ subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'yo
 print(R.summary(out, T, ids, 30))
 print(out, round(T, 1), 's', os.path.getsize(out), 'bytes', ids)
 # The two commands that used to be remembered by whoever was awake at 5am.
+# The uploaded file's own name is what TikTok copies into the caption box, so a build that ends
+# with short_v1.mp4 in the name puts "short_v1" in front of the Arabic caption. Hand over a copy
+# named from the surah label and ayah range instead; log_post keeps recording the original path.
+label = os.environ.get('AYAT_LABEL', f'سورة {S}')
+clean = f'/tmp/ayat-upload/{label} {A0}-{A1}.mp4'
+os.makedirs('/tmp/ayat-upload', exist_ok=True)
+shutil.copy2(out, clean)
+print('upload this copy, its name is clean:', clean)
 print('next:  python3 log_post.py check --platform youtube --file %s' % out)
 print('       after upload: python3 verify_post.py URL  &&  python3 log_post.py add ... --url URL')
