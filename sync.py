@@ -1,0 +1,46 @@
+# Bring the local checkout up to date with origin/main without losing work.
+#   python3 sync.py [--force]
+#
+# Commits are made through the GitHub web editor, so the local copy has to be pulled back into line
+# afterwards. A plain `git reset --hard origin/main` did that, and twice it also silently dropped
+# the post lines written to posts.jsonl since the last commit, which is how a Pinterest pin went
+# missing from the day's board. This refuses to reset while any file differs from origin/main and
+# prints what differs; --force is the deliberate override.
+import subprocess, sys
+
+
+def git(*a):
+    return subprocess.run(['git', *a], capture_output=True, text=True)
+
+
+def main(argv):
+    force = '--force' in argv
+    f = git('fetch', 'origin', 'main')
+    if f.returncode:
+        print('fetch failed:', (f.stderr or f.stdout).strip())
+        return 1
+    dirty = [l[3:].strip() for l in git('status', '--porcelain').stdout.splitlines() if l.strip()]
+    differing = []
+    for path in dirty:
+        d = git('diff', '--quiet', 'origin/main', '--', path)
+        if d.returncode:                      # 1 = differs from origin
+            differing.append(path)
+    if differing and not force:
+        print('not resetting, these files differ from origin/main:')
+        for path in differing:
+            print('  ' + path)
+        if any('posts.jsonl' in p for p in differing):
+            print('posts.jsonl holds logged posts that a reset would drop: commit it first.')
+        print('commit them through the GitHub editor, then run sync.py again (or pass --force).')
+        return 1
+    r = git('reset', '--hard', 'origin/main')
+    if r.returncode:
+        print('reset failed:', (r.stderr or r.stdout).strip())
+        return 1
+    head = git('log', '--oneline', '-1').stdout.strip()
+    print('synced:', head)
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
