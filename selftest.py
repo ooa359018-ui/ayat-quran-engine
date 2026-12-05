@@ -369,6 +369,21 @@ def t_prep_uses_stale_upload():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_slot_refuses():
+    """The runner must refuse a slot it cannot certify, and say so in the log."""
+    import tempfile, slot
+    d = tempfile.mkdtemp(); real = slot.LOG
+    slot.LOG = os.path.join(d, 'slots.jsonl')
+    try:
+        assert slot.run('2026-12-20', '05:00') == 1, 'a missing file must not certify'
+        rows = [json.loads(l) for l in open(slot.LOG, encoding='utf-8') if l.strip()]
+        assert rows and rows[-1]['status'] == 'blocked', rows
+        assert slot.run('2026-12-20', '99:99') == 1, 'an unknown slot must refuse'
+    finally:
+        slot.LOG = real
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_pool():
     # A dry background pool used to surface at 5am as a failed render. The board now says it in
     # days, so the warning path is what has to keep working.
@@ -402,6 +417,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('live caption carries the title', t_verify_caption),
                  ('render vs audio', t_render_vs_audio),
                  ('prep pool warning', t_prep_pool),
+                 ('slot runner refuses', t_slot_refuses),
                  ('prep catches a stale browser copy', t_prep_stale_upload),
                  ('prep slot uses the stale guard', t_prep_uses_stale_upload)):
     check(name, fn)
