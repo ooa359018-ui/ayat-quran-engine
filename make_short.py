@@ -22,6 +22,19 @@ for a in range(A0, A1 + 1):
         mp3 = f'{M}/{a:03d}.mp3'
         get(f'https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/{S:03d}{a:03d}.mp3', mp3)
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', mp3, '-ac', '1', '-ar', '16000', '-f', 'wav', w], check=True)
+# Standing surah label at the top of every short (owner's call, Dec 5 via Main: shorts only, the
+# long videos get their identity from the thumbnail and title). The name comes from the same API
+# the text does and is cached per surah, so a fetch failure cannot silently drop the label.
+nf = f'{M}/name.txt'
+if not os.path.exists(nf):
+    try:
+        meta = json.load(urllib.request.urlopen(urllib.request.Request(
+            f'https://api.alquran.cloud/v1/surah/{S}', headers=UA), timeout=60))['data']
+        open(nf, 'w', encoding='utf-8').write(meta.get('name') or f'سورة {S}')
+    except Exception as e:
+        print('label fetch failed, using number:', e)
+        open(nf, 'w', encoding='utf-8').write(f'سورة {S}')
+os.environ['AYAT_LABEL'] = open(nf, encoding='utf-8').read().strip()
 subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
 P = f'{M}/{TAG}'
 T = json.load(open(f'{P}/tl.json'))['total']
