@@ -4,7 +4,7 @@
 # A word-by-word crossfade was tried and dropped on Dec 5: dissolving two different words on top
 # of each other reads as garbled Arabic, so the frames stay hard-cut. This file is the guard that
 # catches that kind of change before it reaches a render.
-import json, os, subprocess, sys, datetime
+import json, os, shutil, subprocess, sys, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -282,6 +282,30 @@ def t_render_vs_audio():
     assert preflight.BROWSER_MB_CAP['tiktok'] == 25.0
 
 
+def t_piece_cache():
+    """A prepared piece must be reused, not re-encoded, or a long background never finishes.
+
+    No ffmpeg here: the cache entry is pre-written, and the segment it would have been built from
+    does not exist. Only a cache hit can produce the output file.
+    """
+    import tempfile, backgrounds
+    d = tempfile.mkdtemp()
+    old = backgrounds.CACHE
+    backgrounds.CACHE = d
+    try:
+        clip, share = 'selftest-clip', 12.0
+        key = os.path.join(d, 'piece_%s_%dx%d_%.1f_%d.mp4'
+                           % (clip, backgrounds.W, backgrounds.H, share, 0))
+        open(key, 'wb').write(b'0' * 20000)
+        out = os.path.join(d, 'out.mp4')
+        backgrounds._piece(clip, os.path.join(d, 'no-such-segment.mp4'), out, share, False)
+        assert os.path.getsize(out) == 20000, 'cache hit did not copy the prepared piece'
+        assert not os.path.exists(key + '.part.mp4'), 'a .part file was left behind'
+    finally:
+        backgrounds.CACHE = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_pool():
     # A dry background pool used to surface at 5am as a failed render. The board now says it in
     # days, so the warning path is what has to keep working.
@@ -306,6 +330,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('post log shape', t_log),
                  ('platform limits', t_limits), ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
+                 ('background piece cache', t_piece_cache),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
                  ('post log keeps the caption', t_log_caption),
