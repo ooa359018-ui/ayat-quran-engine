@@ -7,5 +7,5 @@ for spec in "1 33 p1" "34 69 p2" "70 110 p3"; do set -- $spec
 done
 cd /downloads/ayat/surah18
 printf "file 'p1/small.mp4'\nfile 'p2/small.mp4'\nfile 'p3/small.mp4'\n" > cat.txt
-ffmpeg -y -v error -f concat -safe 0 -i cat.txt -vf scale=640:346,fps=24 -c:v libx264 -preset slow -b:v 46k -maxrate 70k -bufsize 200k -c:a aac -b:a 34k -ac 1 -movflags +faststart kahf_full_25.mp4
+python3 /downloads/ayat-repo/pack_upload.py kahf_full.mp4 kahf_full_25.mp4 --target-mb=8
 echo done > /tmp/alldone.txt
