@@ -12,7 +12,7 @@
 # Clips are only marked used after the background file exists and is non-empty, so a failed
 # render no longer burns three clips. release(video_name) frees a build's clips on failure,
 # and `python3 backgrounds.py --check` prints how many clips are still free.
-import shutil, json, os, subprocess, datetime, tempfile, math
+import glob, shutil, json, os, subprocess, datetime, tempfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(HERE, 'backgrounds_used.json')
@@ -238,40 +238,57 @@ def _dur(path):
         return None
 
 
-def _piece(clip, seg, out, share, grade):
-    """Loop one prepared segment to its share of the timeline. Cached in resumable chunks.
+def _piece_key(clip, grade):
+    """The cache key: clip, canvas and grade. Deliberately NOT the length.
 
-    The loop-encode of a 304 s piece is about 150 s of wall clock, which does not fit in one tool
-    call's ~110 s. Before chunks, every pass restarted the piece from zero and got to roughly
-    three quarters before being killed, so a 30-minute build could never finish its background:
-    on Dec 6 the Ta-Ha pass reached 43 of ~57 MB six times in a row with no piece to show. The
-    piece is now encoded as 60 s chunks that each finish inside one call and are kept; a killed
-    pass loses at most one chunk. 60 s is a whole number of loops of the segment (10 s landscape,
-    4 s portrait), so chunk boundaries land on loop boundaries and the concatenation is seamless.
+    The length used to be in the name, and a two second drift in the surah total (1821.98 s to
+    1823.98 s) moved every key by a third of a second. The cache then never hit, every pass
+    re-encoded from zero, and a 30 minute build spent six passes with seven finished pieces and no
+    base.mp4 to show for it. Length belongs in the self-check, not in the identity.
     """
-    cache = os.path.join(CACHE, 'piece_%s_%dx%d_%.1f_%d.mp4'
-                         % (clip, W, H, round(share, 1), 1 if grade else 0))
+    return os.path.join(CACHE, 'piece_%s_%dx%d_%d.mp4' % (clip, W, H, 1 if grade else 0))
+
+
+def _piece(clip, seg, out, share, grade):
+    """Loop one prepared segment to its share of the timeline. Returns 'hit', 'adopted' or 'built'.
+
+    Cached in resumable 60 s chunks, keyed by clip, canvas and grade. The wanted length is checked
+    against the piece that is found: a piece of the wrong length is rebuilt and says so, and a
+    piece left under an older key that carries the right length is adopted rather than re-encoded.
+    60 s is a whole number of loops of the segment (10 s landscape, 4 s portrait), so chunk
+    boundaries land on loop boundaries and the concatenation is seamless.
+    """
+    cache = _piece_key(clip, grade)
+    os.makedirs(CACHE, exist_ok=True)
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
         got = _dur(cache)
-        if got is None or abs(got - share) > 1.0:
-            # The approved cache self-check: say it out loud instead of trusting a stale piece.
-            print('piece cache stale: %s is %s s, expected %.1f s - rebuilding it'
-                  % (os.path.basename(cache), 'unreadable' if got is None else '%.1f' % got, share),
-                  flush=True)
-            os.remove(cache)
-        else:
+        if got is not None and abs(got - share) <= 1.0:
             shutil.copyfile(cache, out)
-            return
-    os.makedirs(CACHE, exist_ok=True)
+            return 'hit'
+        print('piece cache stale: %s is %s s, wanted %.1f s - rebuilding it'
+              % (os.path.basename(cache), 'unreadable' if got is None else '%.1f' % got, share),
+              flush=True)
+        os.remove(cache)
+    # An older key that still carries the right length: adopt it instead of paying for it twice.
+    legacy = '%s/piece_%s_%dx%d_*_%d.mp4' % (CACHE, clip, W, H, 1 if grade else 0)
+    for cand in sorted(glob.glob(legacy)):
+        got = _dur(cand)
+        if got is not None and abs(got - share) <= 1.0:
+            shutil.copyfile(cand, cache)
+            shutil.copyfile(cache, out)
+            print('piece cache adopted: %s -> %s (%.1f s)'
+                  % (os.path.basename(cand), os.path.basename(cache), got), flush=True)
+            return 'adopted'
     chunk = 60.0
     chunks, t, i = [], 0.0, 0
     while t < share - 0.01:
         n = min(chunk, share - t)
         ch = '%s.c%02d.mp4' % (cache, i)
-        if os.path.exists(ch) and os.path.getsize(ch) > 10000 and (
-                _dur(ch) is None or abs(_dur(ch) - n) > 1.0):
-            print('piece chunk stale: %s - re-encoding it' % os.path.basename(ch), flush=True)
-            os.remove(ch)
+        if os.path.exists(ch) and os.path.getsize(ch) > 10000:
+            got = _dur(ch)
+            if got is None or abs(got - n) > 1.0:
+                print('piece chunk stale: %s - re-encoding it' % os.path.basename(ch), flush=True)
+                os.remove(ch)
         if not (os.path.exists(ch) and os.path.getsize(ch) > 10000):
             tmp = ch + '.part.mp4'
             subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
@@ -289,10 +306,11 @@ def _piece(clip, seg, out, share, grade):
                     '-c', 'copy', tmp], check=True)
     got = _dur(tmp)
     if got is None or abs(got - share) > 1.0:
-        raise RuntimeError('piece came out %s s, expected %.1f s: %s'
+        raise RuntimeError('piece came out %s s, wanted %.1f s: %s'
                            % ('unreadable' if got is None else '%.1f' % got, share, cache))
     os.replace(tmp, cache)
     shutil.copyfile(cache, out)
+    return 'built'
 
 
 def make_background(out, duration, video_name, n_clips=3, grade=True):
@@ -301,12 +319,31 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
     tmp = tempfile.mkdtemp()
     share = duration / n_clips
     pieces = []
+    statuses = {}
     for i, c in enumerate(clips):
         seg = f'{tmp}/seg{i}.mp4'
         _segment(c, seg, grade)
         piece = f'{tmp}/piece{i}.mp4'
-        _piece(c, seg, piece, share, grade)
+        statuses[c] = _piece(c, seg, piece, share, grade)
         pieces.append(piece)
+    built = [c for c, s in statuses.items() if s == 'built']
+    # Said out loud on every pass, and logged, because a silent full rebuild is how two nights
+    # disappeared: seven finished pieces, no base.mp4, and nothing in any report saying so.
+    if built:
+        print('WARNING background cache: %d of %d pieces had to be rebuilt (wanted %.1f s each): %s'
+              % (len(built), len(clips), share, ', '.join(built)), flush=True)
+    else:
+        print('background cache: %d of %d pieces reused (%.1f s each)'
+              % (len(clips), len(clips), share), flush=True)
+    try:
+        with open(os.path.join(D, 'bgcache_log.jsonl'), 'a') as fh:
+            fh.write(json.dumps({'ts': datetime.datetime.now().astimezone()
+                                 .isoformat(timespec='seconds'), 'name': video_name,
+                                 'wanted_s': round(share, 3), 'clips': len(clips),
+                                 'rebuilt': built, 'statuses': statuses},
+                                ensure_ascii=False) + '\n')
+    except Exception as exc:                    # a log that cannot be written must not stop a build
+        print('  warning: could not write bgcache_log.jsonl: %s' % exc, flush=True)
     lst = f'{tmp}/list.txt'
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in pieces))
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
