@@ -8,7 +8,7 @@
 #   threads     5 min / 1 GB
 #   pinterest   5 min / 200 MB  (300 s hard cap)
 # Exit 0 = ok, 1 = over a limit or a broken file.
-import json, os, subprocess, sys
+import json, os, re, subprocess, sys
 
 LIMITS = {
     'youtube': (720.0, 256 * 1024),
@@ -26,6 +26,37 @@ def probe(f):
 
 
 ASPECTS = ('any', 'vertical', 'landscape')
+
+# Audio is half of a recitation video, and until now nothing measured it. A file that is 12 dB
+# quieter than the last one plays as a whisper on a phone; a file that opens with a second of
+# silence loses the hook before the first word. Both are measured here on a sample so the check
+# stays fast on a 36-minute surah.
+QUIET_LUFS = -24.0   # below this the recitation is too quiet next to normal YouTube audio
+LOUD_LUFS = -10.0    # above this it clips on phone speakers
+MAX_LEAD_SILENCE = 1.2
+
+
+def measure_audio(f, sample=60):
+    out = {'lufs': None, 'lead_silence': None}
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-t', str(sample), '-i', f,
+                        '-af', 'loudnorm=print_format=json', '-f', 'null', '-'],
+                       capture_output=True, text=True)
+    txt = r.stderr
+    try:
+        js = txt[txt.rindex('{'):txt.rindex('}') + 1]
+        out['lufs'] = round(float(json.loads(js)['input_i']), 1)
+    except Exception:
+        pass
+    r = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-t', '6', '-i', f,
+                        '-af', 'silencedetect=noise=-45dB:d=0.25', '-f', 'null', '-'],
+                       capture_output=True, text=True)
+    m = re.search(r'silence_start: (\d+\.?\d*)', r.stderr)
+    if m and float(m.group(1)) <= 0.05:
+        e = re.search(r'silence_end: (\d+\.?\d*)', r.stderr)
+        out['lead_silence'] = round(float(e.group(1)) if e else 6.0, 2)
+    elif m is None:
+        out['lead_silence'] = 0.0
+    return out
 
 
 def main(argv):
@@ -84,6 +115,17 @@ def main(argv):
                         % (w, h, h / max(w, 1)))
     if aspect == 'landscape' and not (w > h):
         problems.append('not landscape: %dx%d (a full-surah video stays 16:9)' % (w, h))
+    audio = measure_audio(f) if 'audio' in kinds else {}
+    if audio:
+        print('audio: %s LUFS, leading silence %ss'
+              % (audio.get('lufs'), audio.get('lead_silence')))
+        if audio.get('lufs') is not None and audio['lufs'] < QUIET_LUFS:
+            print(' - audio is very quiet: %.1f LUFS (want above %.0f)' % (audio['lufs'], QUIET_LUFS))
+        if audio.get('lufs') is not None and audio['lufs'] > LOUD_LUFS:
+            print(' - audio is very loud: %.1f LUFS (want below %.0f)' % (audio['lufs'], LOUD_LUFS))
+        if (audio.get('lead_silence') or 0) > MAX_LEAD_SILENCE:
+            print(' WARN leading silence %ss: the first word arrives late'
+                  % audio['lead_silence'])
     for p in problems:
         print(' -', p)
     print('OK' if not problems else 'FAIL')
