@@ -3,7 +3,7 @@
 # Runs, in order: the platform/aspect check, the audio measurement, the readability gate, and the
 # duplicate-post check against posts.jsonl. Then prints the exact steps that follow the upload.
 # Exit 0 = safe to upload. Anything else = do not upload, fix the file first.
-import os, subprocess, sys
+import os, re, shutil, subprocess, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 
@@ -50,11 +50,32 @@ def main(argv):
     if run('duplicate', [sys.executable, os.path.join(HERE, 'log_post.py'), 'check',
                          '--platform', args['platform'], '--file', f]):
         bad.append('already posted on ' + args['platform'])
+    # The uploaded file's own name is what TikTok drops into the caption box, so a slug in the
+    # file name is exactly how "5-short_v1" reached a post. Ship a clean-named copy to upload.
+    clean = f
+    stem = os.path.splitext(os.path.basename(f))[0]
+    if re.search(r'[-_]', stem):
+        title = args.get('title')
+        if not title:
+            bad.append('file name carries a slug and there is no --title to name a clean copy')
+        else:
+            safe = re.sub(r'\s+', ' ', re.sub(r'[\\/:*?"<>|]', ' ', title)).strip()
+            dest = os.path.join('/tmp/ayat-upload', safe + os.path.splitext(f)[1])
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            if not os.path.exists(dest) or os.path.getsize(dest) != os.path.getsize(f):
+                shutil.copy2(f, dest)
+            clean = dest
+            print('--- upload name')
+            print('file name carries a slug; upload this copy instead: %s' % dest)
+    if args.get('title'):
+        if run('caption', [sys.executable, os.path.join(HERE, 'captions.py'), '--check', args['title']]):
+            bad.append('caption check')
     print('--- next steps')
-    print('upload %s, then:' % os.path.basename(f))
+    print('upload %s, then:' % os.path.basename(clean))
     print('  python3 verify_post.py URL')
     print('  python3 log_post.py add --platform %s --url URL --file %s --kind %s --title "%s"'
           % (args['platform'], f, kind, args['title'] or ''))
+    print('  after typing the caption, read the field back and run: python3 captions.py --check "<field text>"')
     print('  python3 status.py')
     if bad:
         print('NOT READY: ' + ', '.join(bad))
