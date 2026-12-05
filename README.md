@@ -131,25 +131,39 @@ with a login wall, so for those a 200 only means reachable; the browser check st
 
 ## selftest.py
 `python3 selftest.py` runs the offline checks that catch silent breakage: geometry for both
-aspects, caption and title limits, the surah rotation (Friday must be Al-Kahf), the shape of
-`posts.jsonl`, the per-platform limits and the loudness band, and the three Cairo slots. No
+aspects, caption and title limits, the surah name slot, the render-vs-audio shortfall, the surah
+rotation (Friday must be Al-Kahf), the shape of `posts.jsonl`, the per-platform limits and the
+loudness band, and the three Cairo slots. No
 network, no ffmpeg, a second to run. A word-by-word crossfade was tried and dropped on Dec 5
 because dissolving two different words on top of each other reads as garbled Arabic; the frames
 stay hard-cut, and this file is what keeps that decision from being undone by accident.
 
 ## preflight.py, before any upload
-    python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4']
+    python3 preflight.py FILE --kind short|long [--platform youtube] [--title 'سورة X 1-4'] [--audio PATH]
 
-Runs the video check (with the aspect that matches the kind), the audio measurement, the
-readability gate, the duplicate-post check against `posts.jsonl`, the caption check on `--title`
-and the upload-name check, then prints the exact verify/log/status steps that follow the upload.
+Runs the video check (with the aspect that matches the kind), the audio measurement, the render-vs-
+audio match, the readability gate, the duplicate-post check against `posts.jsonl`, the caption check
+on `--title` and the upload-name check, then prints the exact verify/log/status steps that follow
+the upload.
 Exit 0 means safe to upload; anything else means fix the file first. This is the command a slot
 run should trust instead of re-deriving the rules from a prompt.
+
+The render-vs-audio match is new (Dec 5). Every slot folder keeps the recitation next to the
+render as `audio.wav`, and preflight compares the two durations: a render more than half a second
+shorter than its audio was cut off mid-write, and it plays and ends early instead of failing, so
+nothing else would catch it. `--audio PATH` overrides the sibling lookup. The same run applies the
+browser upload cap: a TikTok upload goes through the page, and the page refuses the big file, so a
+`--platform tiktok` preflight fails anything over 25 MB and points at the smaller encode. The noon
+long therefore ships as `upload.mp4` (23 MB), never `small.mp4` (186 MB).
 
 Two of those steps exist because of a real defect on Dec 5: TikTok copies the uploaded file's name
 into the caption box, so a file called `5-short_v1.mp4` put "5-short_v1" in front of the Arabic
 caption. A file name carrying a slug now gets a clean-named copy in `/tmp/ayat-upload/`, and that
-copy is what the next-steps line tells you to upload. After typing any caption, read the field
+copy is what the next-steps line tells you to upload. The caption builder takes the surah NAME and
+nothing else: `python3 captions.py "يس" "1-5" short`, not the finished title. A full title in the
+name slot produced `سورة سورة الجاثية 1-37 short` on Dec 5, with the English word landing inside the
+Arabic, so `check_name` now refuses a name that already contains سورة or carries digits, ASCII or a
+pipe. After typing any caption, read the field
 back and run `python3 captions.py --check "<field text>"`: it refuses `_v1`, file extensions and
 hyphenated slugs, so a leaked file name fails loudly instead of shipping.
 
