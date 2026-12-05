@@ -115,13 +115,25 @@ def status(day):
             continue
         extra = ''
         if r.get('status') == 'ready':
-            # duration and dimensions beside the name, because the 60 s line is a verdict now
-            if r.get('dur'):
+            # duration and dimensions beside the name, because the 60 s line is a verdict now.
+            # Measured from the file when it is still here: a row logged before the numbers were
+            # recorded printed the bare filename, which is exactly the line that cannot show a
+            # short is under 60 s. A ready row whose file has vanished says so.
+            f = r.get('file') or ''
+            dur, w, h, mb = r.get('dur'), r.get('w'), r.get('h'), r.get('mb')
+            if f and os.path.exists(f):
+                info = prep.probe(f)
+                dur = round(info.get('duration') or 0, 1) or dur
+                w = info.get('width') or w
+                h = info.get('height') or h
+                mb = round(os.path.getsize(f) / 1e6, 1)
+            if dur:
                 extra = '  %6.1fs %sx%s %5.1f MB  %s' % (
-                    r['dur'], r.get('w') or '?', r.get('h') or '?', r.get('mb') or 0,
-                    os.path.basename(r.get('file', '')))
+                    dur, w or '?', h or '?', mb or 0, os.path.basename(f))
+            elif f and not os.path.exists(f):
+                extra = '  FILE MISSING: %s' % os.path.basename(f)
             else:
-                extra = '  %s' % os.path.basename(r.get('file', ''))
+                extra = '  %s' % os.path.basename(f)
         elif r.get('blockers'):
             extra = '  ' + '; '.join(r['blockers'])[:110]
         print('%s  %-5s %-8s %s%s' % (slot, kind, r.get('status', '?').upper(),
