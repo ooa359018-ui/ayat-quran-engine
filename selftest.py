@@ -356,6 +356,34 @@ def t_piece_cache():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_short_duration_gate():
+    """A short slot must read BLOCKED at 60.0 s, not READY with a note.
+
+    This is the caller, not a helper: it goes through prep.check_slot, the same function slot.py
+    and the evening board call. An 80.6 s Al-Mulk short was READY on that board once.
+    """
+    import tempfile, prep
+    d = tempfile.mkdtemp()
+    try:
+        os.makedirs(os.path.join(d, 's1'))
+        rel = 's1/short_s1.mp4'
+        def make(seconds):
+            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                            'testsrc=duration=%d:size=1080x1920:rate=1' % seconds,
+                            '-f', 'lavfi', '-i', 'anullsrc=duration=%d' % seconds,
+                            '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p',
+                            '-c:a', 'aac', '-shortest', os.path.join(d, rel)], check=True)
+        make(61)
+        blockers, line = prep.check_slot('05:00', 'short', rel, 's1', d, os.path.join(d, 'caps'))
+        assert any('over 60.0 s' in b for b in blockers), 'a 61 s short was not blocked: %r' % (blockers,)
+        make(47)
+        blockers, line = prep.check_slot('05:00', 'short', rel, 's1', d, os.path.join(d, 'caps'))
+        assert not any('over 60.0 s' in b for b in blockers), 'a 47 s short was blocked on duration'
+        assert '47.0s' in line, 'the board line does not carry the measured duration: %s' % line
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -434,6 +462,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
+                 ('short duration gate', t_short_duration_gate),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
                  ('post log keeps the caption', t_log_caption),
