@@ -10,12 +10,44 @@ S, N, A0, A1, TAG = int(argv[0]), int(argv[1]), int(argv[2]), int(argv[3]), argv
 NC = int(argv[5]) if len(argv) > 5 else 6
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; P = f'{M}/{TAG}'
-subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
+# A full surah is 10-15 minutes of video: prep alone is minutes of frame and audio work, and a
+# build that dies at the render stage used to start over from prep on the next attempt. Both the
+# prep and the background are reused when they are newer than the source audio; delete the tag
+# directory to force a rebuild. Same rule as make_short.py.
+def _newest_source():
+    srcs = [f'{M}/{i:03d}.wav' for i in range(A0, A1 + 1)]
+    return max([os.path.getmtime(x) for x in srcs if os.path.exists(x)] or [0])
+
+
+def _prep_ready():
+    need = [f'{P}/tl.json', f'{P}/audio.wav', f'{P}/list.txt']
+    if not all(os.path.exists(p) for p in need):
+        return False
+    newest = _newest_source()
+    return all(os.path.getmtime(p) > newest for p in need)
+
+
+def _base_ready():
+    b = f'{P}/base.mp4'
+    return (os.path.exists(b) and os.path.getsize(b) > 0
+            and os.path.getmtime(b) > os.path.getmtime(f'{P}/audio.wav')
+            and os.path.exists(f'{P}/base_ids.json'))
+
+
+if _prep_ready():
+    print('prep cached, rendering only:', P, flush=True)
+else:
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
 import render as R
-ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC)
+if _base_ready():
+    ids = json.load(open(f'{P}/base_ids.json'))['ids']
+    print('background cached:', f'{P}/base.mp4', ids, flush=True)
+else:
+    ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC)
+    json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 out = f'{P}/small.mp4'
 if SMALL:
     R.render(P, out, T, fps=24, bitrate='190k', audio_bitrate='64k', channels=1)
