@@ -180,9 +180,17 @@ broken text layer looks like. The gate fails only when no sampled frame carries 
 when fewer than half do, because a sample can land between two ayahs. Dec 8, the three Al-Waqiah
 renders: s1 37/40, s2 37/40, long 24/24 frames with a word, zero bright frames.
 
-`python3 loudness.py FILE [FILE ...]` prints integrated loudness and true peak per render and
-flags anything more than 2 dB off the build's -15 LUFS target, so the channel sounds the same from
-the 5 AM short to the noon long. Dec 8: -16.1, -15.5 and -15.2 LUFS, peaks around -4.5 dBTP.
+Loudness is measured inside `check_video.py` on every build and every preflight, and printed with
+the true peak, so the channel sounds the same from the 5 AM short to the noon long. Dec 8: -16.1,
+-15.5 and -15.2 LUFS, peaks around -4.5 dBTP, and the band is set around those numbers (-20/-12)
+rather than the old decorative -24/-10. Two tiers, because a wrong slot costs more than a quiet
+one: outside the band is a printed WARN that goes into the digest, and `prep.py` passes
+`--strict-audio` so the same finding turns the evening board BLOCKED with a night to fix it. Audio
+that is effectively silent (below -30 LUFS), clipping (above -6), squared off (true peak over
++1 dBTP) or unmeasurable fails everywhere, including the morning build, because that file is not a
+recitation. True peak between -1 and +1 dBTP warns rather than blocks: a lossy copy of an unclipped
+master overshoots a little, and that is worth fixing, not worth losing a slot over. Every measurement appends a row to `loudness_log.jsonl`, which is what lets the digest
+quote the number and show it move instead of just saying it passed.
 
 ## selftest.py
 `python3 selftest.py` runs the offline checks that catch silent breakage: geometry for both
