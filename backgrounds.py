@@ -22,6 +22,32 @@ from geom import W, H, RADIUS  # canvas size follows AYAT_ASPECT
 GRADE = ("eq=brightness=-0.05:contrast=1.06:saturation=0.72,"
          "colorbalance=bs=0.10:gs=0.04,colortemperature=6300")
 
+# The approved look is cinematic nature. A night city with lit windows reached a built short on
+# Dec 5 before anyone saw it, so the vetting rule lives in code now: a clip whose slug carries one
+# of these words is never offered, whatever is in pool.json. Matched on whole slug tokens, so
+# 'sunlight' is not 'lights'.
+BANNED_TOKENS = {
+    'city', 'cities', 'urban', 'building', 'buildings', 'street', 'streets', 'town', 'skyline',
+    'rooftop', 'rooftops', 'traffic', 'highway', 'neon', 'lights', 'windows', 'skyscraper',
+    'skyscrapers', 'cars', 'crowd', 'people', 'person', 'village', 'house', 'houses', 'mosque',
+    'church', 'temple', 'road', 'roads', 'bridge', 'tower', 'towers', 'cableway', 'guy', 'man',
+    'men', 'woman', 'women', 'boat', 'boats',
+}
+
+# Slugs whose names look innocent but whose footage is not the approved look. Each one was
+# watched frame by frame and rejected: the token guard cannot see a cliff path full of walkers.
+MANUAL_DENY = {
+    'coverr-a-tide-of-foamy-waves-4378',          # cliff path crowded with people, headland building
+    'coverr-storm-in-vilnius-lithuania-5273',     # city skyline silhouette under the storm
+    'coverr-cableway-and-forest-in-the-mountains-817',  # cable car, pylons and wires
+    'coverr-cloud-timelapse-8383',                # silhouetted rooftops along the lower band
+}
+
+
+def _banned(slug):
+    """Words in a clip slug that put it outside the approved look, if any."""
+    return sorted(set(slug.lower().split('-')) & BANNED_TOKENS)
+
 
 def _load():
     return json.load(open(REG)) if os.path.exists(REG) else {'used': []}
@@ -33,7 +59,14 @@ def _save(reg):
 
 def free_clips():
     used = {u['clip'] for u in _load()['used']}
-    return [c for c in json.load(open(POOL))['clips'] if c not in used]
+    out = []
+    for c in json.load(open(POOL))['clips']:
+        if c in used:
+            continue
+        if _banned(c) or c in MANUAL_DENY:
+            continue
+        out.append(c)
+    return out
 
 
 def pick(video_name, n):
