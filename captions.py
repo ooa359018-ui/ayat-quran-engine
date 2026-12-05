@@ -4,7 +4,25 @@
 # - Shorts get #shorts; full surahs get a longer description.
 # - X caption stays under 280 characters, counting a link as 23 (t.co) and never
 #   cutting a word in half.
-import sys, hashlib
+import sys, hashlib, re
+
+# A caption must read like a title, never like a file name. These patterns are
+# what leaked before (TikTok kept the uploaded file name as a caption prefix),
+# so any caption carrying one is refused at build time.
+SLUG_PATTERNS = (
+    (r'_v\d+', 'version suffix like _v1'),
+    (r'\.(mp4|mov|m4v|webm|jpg|jpeg|png|webp)', 'file extension'),
+    (r'\b(?=[a-z0-9]*[a-z])[a-z0-9]+[-_][a-z0-9]+\b', 'hyphenated/underscored slug'),
+)
+
+
+def check_caption(text, where='caption'):
+    """Refuse a caption that carries a file name or slug."""
+    for pat, why in SLUG_PATTERNS:
+        m = re.search(pat, text)
+        if m:
+            raise SystemExit(f'caption check failed ({where}): found {m.group(0)!r} ({why})')
+    return text
 
 TAGS = '#قرآن #تلاوة #آيات #عبدالباسط #quran'
 HOOKS = ['تلاوة تريح القلب', 'تلاوة خاشعة', 'اسمع وارتح', 'من أجمل ما سمعت', 'لحظات سكينة',
@@ -57,8 +75,16 @@ def build(name, ref, kind='short', part=None, url=None):
         room = X_MAX - (_x_len(url) + 1 if url else 0)
         body = _cut_words(body, max(room, 40))
         x = body + (f'\n{url}' if url else '')
-    return {'title': title, 'youtube_description': yt_desc, 'tiktok': tiktok, 'x': x}
+    out = {'title': title, 'youtube_description': yt_desc, 'tiktok': tiktok, 'x': x}
+    for k, v in out.items():
+        check_caption(v, k)
+    return out
 
+
+if __name__ == '__main__' and sys.argv[1:2] == ['--check']:
+    check_caption(sys.argv[2])
+    print('caption ok')
+    sys.exit(0)
 
 if __name__ == '__main__':
     a = sys.argv
