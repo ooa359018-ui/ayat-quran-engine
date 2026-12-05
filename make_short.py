@@ -16,12 +16,31 @@ if not os.path.exists(f'{M}/t.json'):
     d = json.load(urllib.request.urlopen(urllib.request.Request(
         f'https://api.alquran.cloud/v1/surah/{S}/quran-uthmani', headers=UA), timeout=60))['data']['ayahs']
     json.dump({str(x['numberInSurah']): x['text'] for x in d}, open(f'{M}/t.json', 'w'), ensure_ascii=False)
+# Audio quality: the 64 kbps source was the quiet weak point of every video (22 kHz, mono-ish).
+# The 192 kbps Murattal set is the same recording at 44.1 kHz, so new videos take that and keep the
+# rate all the way to the encoder. Word timing comes from the ms index, so it is unaffected.
+SRC_DIR = os.environ.get('AYAT_AUDIO_DIR', 'Abdul_Basit_Murattal_192kbps')
+SR = int(os.environ.get('AYAT_SR', '44100'))
+os.environ['AYAT_SR'] = str(SR)
+import wave
+
+
+def wav_rate(path):
+    try:
+        with wave.open(path) as wv:
+            return wv.getframerate()
+    except Exception:
+        return 0
+
+
 for a in range(A0, A1 + 1):
     w = f'{M}/{a:03d}.wav'
-    if not os.path.exists(w):
+    if wav_rate(w) != SR:
         mp3 = f'{M}/{a:03d}.mp3'
-        get(f'https://everyayah.com/data/Abdul_Basit_Murattal_64kbps/{S:03d}{a:03d}.mp3', mp3)
-        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', mp3, '-ac', '1', '-ar', '16000', '-f', 'wav', w], check=True)
+        if not os.path.exists(mp3) or os.path.getsize(mp3) < 2000:
+            get(f'https://everyayah.com/data/{SRC_DIR}/{S:03d}{a:03d}.mp3', mp3)
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', mp3, '-ac', '1', '-ar', str(SR),
+                        '-f', 'wav', w], check=True)
 # Standing surah label at the top of every short (owner's call, Dec 5 via Main: shorts only, the
 # long videos get their identity from the thumbnail and title). The name comes from the same API
 # the text does and is cached per surah, so a fetch failure cannot silently drop the label.
@@ -43,7 +62,7 @@ from backgrounds import make_background
 import render as R
 ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
 out = f'{P}/short_{TAG}.mp4'
-R.render(P, out, T, fps=30, crf=22, audio_bitrate='128k', channels=2)
+R.render(P, out, T, fps=30, crf=22, audio_bitrate='192k', channels=2)
 R.verify(out, T)
 R.gate(out)
 # Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the

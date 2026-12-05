@@ -16,7 +16,7 @@ M = f'{D}/surah{S}'; PM = f'{M}/{TAG}'
 os.makedirs(PM, exist_ok=True)
 from geom import CW as W, CH as H, RADIUS, FONT_SIZE, TEXT_CY  # 16:9 or 9:16 via AYAT_ASPECT
 from geom import W as MW, H as MH  # the footage inset: mask must match the background video
-SR = 16000
+SR = int(os.environ.get('AYAT_SR', '16000'))  # must match the wav files
 FONT = f'{D}/AmiriQuran.ttf'
 # Optional standing surah label at the top of every frame (AYAT_LABEL='سورة الفجر').
 # Off by default: the look is the approved v2 style, so this stays opt-in until the owner says yes.
@@ -74,6 +74,9 @@ for a in rng:
             s0 = a0 + (a1 - a0) * acc / tot; acc += len(w)
             sg.append([i, i + 1, int(s0), int(a0 + (a1 - a0) * acc / tot)])
     wv = wave.open(f'{M}/{a:03d}.wav')
+    if wv.getframerate() != SR:
+        die(f'ayah {a}: {M}/{a:03d}.wav is {wv.getframerate()} Hz but AYAT_SR={SR}; '
+            're-convert it (make_short.py does this automatically)')
     au = np.frombuffer(wv.readframes(wv.getnframes()), dtype=np.int16).copy()
     dur = len(au) / SR
     st = max(sg[0][2] / 1000 - .10, 0)

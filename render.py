@@ -39,7 +39,10 @@ def build_cmd(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
              '-i', f'{parts}/audio.wav',
              '-filter_complex', filter_chain(T, fps),
              '-map', '[v]', '-map', '[au]'] + v +
-            ['-c:a', 'aac', '-b:a', audio_bitrate, '-ac', str(channels),
+            # loudnorm resamples to 192 kHz internally; without an explicit -ar the encoder
+            # keeps that, so every file came out 96 kHz AAC for no benefit. 44.1 kHz is what
+            # the sources are and what YouTube/TikTok/TikTok re-serve.
+            ['-c:a', 'aac', '-b:a', audio_bitrate, '-ar', '44100', '-ac', str(channels),
              '-movflags', '+faststart', '-t', f'{T:.3f}', out])
 
 
