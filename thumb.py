@@ -17,6 +17,7 @@ W, H = 1280, 720
 FONT = f'{D}/AmiriQuran.ttf'
 BAND_TOP, BAND_BOTTOM = int(H * 0.28), int(H * 0.78)
 LUMA_MAX = 0.34
+P95_MAX = 0.62   # one bright patch behind a glyph spoils the words even when the mean is dark
 
 opt = {'clip': None, 'title': None, 'sub': None, 'out': None, 'brand': 'آيات', 'at': 6.0}
 a = sys.argv[1:]
@@ -96,10 +97,21 @@ if opt['brand']:
 
 grey = img.convert('L').crop((0, BAND_TOP, W, BAND_BOTTOM))
 mean = ImageStat.Stat(grey).mean[0] / 255
+hist = grey.histogram()
+total = sum(hist) or 1
+seen, p95 = 0, 0
+for v in range(256):
+    seen += hist[v]
+    if seen >= total * 0.95:
+        p95 = v / 255
+        break
 if mean > LUMA_MAX:
     die(f'text band too bright ({mean:.2f} > {LUMA_MAX}): pick a darker moment or clip')
+if p95 > P95_MAX:
+    die(f'bright patch behind the words (p95 {p95:.2f} > {P95_MAX}): pick a darker moment or clip')
 
 img.convert('RGB').save(opt['out'], quality=90, optimize=True)
 print(json.dumps({'out': opt['out'], 'clip': os.path.basename(src), 'size': [W, H],
-                  'band_luma': round(mean, 3), 'bytes': os.path.getsize(opt['out'])},
+                  'band_luma': round(mean, 3), 'band_p95': round(p95, 3),
+                  'bytes': os.path.getsize(opt['out'])},
                  ensure_ascii=False))
