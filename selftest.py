@@ -232,8 +232,17 @@ def t_verify_caption():
 
 def t_caption_name():
     import captions
+    # A surah folder's name.txt holds the display form ('سُورَةُ يسٓ'), so a leading سورة is
+    # stripped instead of refused - the template writes that word itself. On Dec 5 the
+    # diacritics in سُورَةُ hid it from the plain-substring guard and the Ar-Rahman captions
+    # came out 'سورة سُورَةُ الرَّحۡمَٰن'. Everything that leaked on Dec 5 is still refused.
+    pref = captions.build('سُورَةُ الرَّحۡمَٰن', '5-8', 'short')['title']
+    bare = captions.build('الرَّحۡمَٰن', '5-8', 'short')['title']
+    assert pref == bare, (pref, bare)
+    assert pref.count('سورة') == 1, pref
+    assert pref.startswith('سورة الرَّحۡمَٰن 5-8'), pref
     # The Dec 5 shape: a full title in the name slot produced 'سورة سورة ... short'.
-    for bad in ('سورة يس', 'يس short', 'يس 1-5', 'الجاثية full', ''):
+    for bad in ('سورة سورة', 'يس short', 'يس 1-5', 'الجاثية full', ''):
         try:
             captions.build(bad, '1-5', 'short')
         except SystemExit:
