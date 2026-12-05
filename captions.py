@@ -90,9 +90,38 @@ def build(name, ref, kind='short', part=None, url=None):
     return out
 
 
+def compare_caption(intended, field, where='caption'):
+    """Read-back check: the field must hold the intended caption, in order.
+
+    A correct-looking field is not a correct post. On Dec 5 TikTok's post-edit page
+    showed the whole caption and saved only the last line, and per-keystroke typing
+    into an RTL field stored the text in reverse character order. Both show up here.
+    """
+    squash = lambda s: ''.join(s.split())
+    if squash(intended) == squash(field):
+        return 'caption matches'
+    check_caption(field, where)
+    if squash(field)[::-1] == squash(intended):
+        raise SystemExit(
+            f'caption read-back failed ({where}): field stored the text in reverse order')
+    missing = [ln.strip() for ln in intended.splitlines() if ln.strip() and ln.strip() not in field]
+    if missing:
+        raise SystemExit(f'caption read-back failed ({where}): field is missing {missing[0]!r}')
+    extra = [ln.strip() for ln in field.splitlines() if ln.strip() and ln.strip() not in intended]
+    if extra:
+        raise SystemExit(f'caption read-back failed ({where}): field has extra {extra[0]!r}')
+    raise SystemExit(f'caption read-back failed ({where}): field does not match the intended text')
+
+
 if __name__ == '__main__' and sys.argv[1:2] == ['--check']:
     check_caption(sys.argv[2])
     print('caption ok')
+    sys.exit(0)
+
+if __name__ == '__main__' and sys.argv[1:2] == ['--compare']:
+    with open(sys.argv[2], encoding='utf-8') as f:
+        intended_text = f.read()
+    print(compare_caption(intended_text, sys.argv[3]))
     sys.exit(0)
 
 if __name__ == '__main__':
