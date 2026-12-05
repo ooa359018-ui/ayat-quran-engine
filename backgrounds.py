@@ -42,6 +42,13 @@ MANUAL_DENY = {
     'coverr-cableway-and-forest-in-the-mountains-817',  # cable car, pylons and wires
     'coverr-cloud-timelapse-8383',                # silhouetted rooftops along the lower band
     'coverr-an-empty-desert-2948',                # metal viewing railing across the lower right, in frame throughout
+    'coverr-a-lake-near-a-forest-6426',           # wire fence in the foreground, utility pole with wires, a shed at the lake edge
+    'coverr-a-stream-in-the-glade-9228',          # wooden gate and fence posts across the foreground
+    'coverr-forest-covered-in-snow-6321',          # electricity pylon standing among the trees
+    'coverr-snow-covered-forest-in-tierra-del-fuego-argentina-1704',  # a road crosses the aerial shot
+    'coverr-calm-waves-in-an-ocean-gulf-4513',    # parked cars and a small building on the plateau above the cliff
+    'coverr-foggy-mountains-in-fanal-madeira-island-5183',  # dirt road winding through the ridge, pylon on the left
+    'coverr-foggy-mountains-in-sao-vicente-portugal-4171',  # thin cable line across the upper left of the ridge
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
