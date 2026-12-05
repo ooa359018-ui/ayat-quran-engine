@@ -3,6 +3,7 @@
 #
 #   python3 log_post.py add --platform youtube --url https://youtu.be/XXXX --file /downloads/ayat/surah55/v1/short_v1.mp4 \
 #                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--note 'backfilled'] \
+#                           [--caption-file /tmp/cap.txt | --caption 'TEXT'] \
 #                           [--at 09:36 | --at 2026-12-05T09:36:00+02:00]   # when it actually went out
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
 #   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
@@ -51,6 +52,25 @@ def add(args):
     for k in ('platform', 'url', 'file', 'title', 'kind', 'note'):
         if k in args and args[k]:
             rec[k] = args[k]
+    # Keep the caption with the post. A live link proves the post exists, not that it still says
+    # what it should: on Dec 5 TikTok saved the hashtag line and dropped the title, and nothing in
+    # the log could tell. `verify` now re-checks the stored caption against the live post.
+    cap = args.get('caption')
+    if args.get('caption-file'):
+        try:
+            with open(args['caption-file'], encoding='utf-8') as fh:
+                cap = fh.read()
+        except OSError as e:
+            print('cannot read --caption-file:', e)
+            return 2
+    if cap:
+        import captions
+        try:
+            captions.check_caption(cap, 'logged caption')
+        except SystemExit as e:
+            print(e)
+            return 2
+        rec['caption'] = cap.strip()
     if rec.get('platform') not in PLATFORMS:
         print('unknown platform', rec.get('platform'), '- choose from', ', '.join(PLATFORMS))
         return 2
@@ -95,10 +115,17 @@ def main(argv):
                 continue
             seen.add(u)
             res = verify_post.check(u)
-            print('%-9s %-11s %s' % (res['platform'], res['state'], u))
+            bad = verify_post.caption_problem(res, r.get('caption')) if r.get('caption') else None
+            if bad:
+                res['ok'] = False
+                res['state'] = 'caption mismatch'
+                res['detail'] = bad
+            print('%-9s %-16s %s' % (res['platform'], res['state'], u))
+            if res.get('detail'):
+                print('    %s' % res['detail'])
             if not res['ok']:
                 dead.append(u)
-        print('%d url(s), %d not live' % (len(seen), len(dead)))
+        print('%d url(s), %d not live or not carrying their caption' % (len(seen), len(dead)))
         return 1 if dead else 0
     if cmd == 'check':
         plat = args.get('platform')
