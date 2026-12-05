@@ -46,7 +46,7 @@ def video_kbps(duration_s, target_mb, audio_kbps=AUDIO_KBPS):
     return max(VIDEO_FLOOR_KBPS, min(VIDEO_CEIL_KBPS, kbps))
 
 
-def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346):
+def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='medium'):
     info = probe(src)
     kbps = video_kbps(info['duration'], target_mb)
     tmp = out + '.part.mp4'
@@ -54,7 +54,7 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346):
         os.remove(tmp)
     cmd = ['ffmpeg', '-y', '-v', 'error', '-i', src,
            '-vf', 'scale=%d:%d,fps=24' % (width, height),
-           '-c:v', 'libx264', '-preset', 'medium',
+           '-c:v', 'libx264', '-preset', preset,
            '-b:v', '%dk' % kbps, '-maxrate', '%dk' % int(kbps * 1.4),
            '-bufsize', '%dk' % (kbps * 4),
            '-c:a', 'aac', '-b:a', '%dk' % AUDIO_KBPS, '-ac', '1',
@@ -84,4 +84,5 @@ if __name__ == '__main__':
         raise SystemExit('usage: python3 pack_upload.py MASTER.mp4 OUT.mp4 [--max-mb=25] [--width=640] [--height=346]')
     print(json.dumps(pack(args[0], args[1], float(opt.get('target-mb', 8.0)),
                           float(opt.get('max-mb', 25.0)),
-                          int(opt.get('width', 640)), int(opt.get('height', 346)))))
+                          int(opt.get('width', 640)), int(opt.get('height', 346)),
+                          opt.get('preset', 'medium'))))
