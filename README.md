@@ -62,3 +62,13 @@ JPEG in the same graded look, using a clip the video itself already uses so the 
 what plays. It refuses to write when the band behind the words is too bright. Set it in Studio on
 the details page ("Upload file" under Thumbnail) before publishing. Shorts do not take a custom
 thumbnail; leave them to the auto frame.
+
+## One post log, no double posting
+`posts.jsonl` is the append-only record of everything published, and `log_post.py` reads and writes it:
+
+    python3 log_post.py check --platform youtube --file FILE   # exit 1 = already posted there
+    python3 log_post.py add --platform youtube --url URL --file FILE --title 'سورة X' --kind short
+    python3 log_post.py list --day 2026-12-05
+
+`add` refuses a record with no URL, because an unverified post is not a post. Check before every
+upload and log after the URL is confirmed; the hourly digest reads this file instead of memory.

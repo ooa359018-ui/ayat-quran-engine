@@ -1,0 +1,91 @@
+# Every post the engine makes, in one append-only log, so nothing is posted twice and the hourly
+# digest can read what actually went out instead of trusting memory.
+#
+#   python3 log_post.py add --platform youtube --url https://youtu.be/XXXX --file /downloads/ayat/surah55/v1/short_v1.mp4 \
+#                           --title 'سورة الرحمن 55:1-4' [--kind short|long|image] [--note 'backfilled']
+#   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
+#   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
+#   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
+#
+# posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
+# `check` matches on the file path when one is given, otherwise on the title, because the same
+# surah and ayah range is what a duplicate post actually looks like.
+import json, os, sys, datetime
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOG = os.path.join(HERE, 'posts.jsonl')
+PLATFORMS = ('youtube', 'tiktok', 'x', 'threads', 'pinterest', 'instagram', 'facebook')
+
+
+def rows():
+    if not os.path.exists(LOG):
+        return []
+    out = []
+    for line in open(LOG, encoding='utf-8'):
+        line = line.strip()
+        if line:
+            out.append(json.loads(line))
+    return out
+
+
+def add(args):
+    rec = {'at': datetime.datetime.now().astimezone().isoformat(timespec='seconds')}
+    for k in ('platform', 'url', 'file', 'title', 'kind', 'note'):
+        if k in args and args[k]:
+            rec[k] = args[k]
+    if rec.get('platform') not in PLATFORMS:
+        print('unknown platform', rec.get('platform'), '- choose from', ', '.join(PLATFORMS))
+        return 2
+    if not rec.get('url'):
+        print('refusing to log a post with no url: an unverified post is not a post')
+        return 2
+    with open(LOG, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
+def main(argv):
+    if len(argv) < 2:
+        print(__doc__)
+        return 2
+    cmd, args, i = argv[1], {}, 2
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith('--') and i + 1 < len(argv):
+            args[a[2:]] = argv[i + 1]; i += 2
+        else:
+            i += 1
+    if cmd == 'add':
+        return add(args)
+    if cmd == 'list':
+        sel = [r for r in rows()
+               if ('day' not in args or r['at'].startswith(args['day']))
+               and ('platform' not in args or r.get('platform') == args['platform'])]
+        for r in sel:
+            print('%s  %-10s %s  %s' % (r['at'][:16], r.get('platform', '?'),
+                                        r.get('title', '')[:44], r.get('url', '')))
+        print('%d post(s)' % len(sel))
+        return 0
+    if cmd == 'check':
+        plat = args.get('platform')
+        hit = []
+        for r in rows():
+            if plat and r.get('platform') != plat:
+                continue
+            if args.get('file') and r.get('file') == args['file']:
+                hit.append(r)
+            elif args.get('title') and r.get('title') == args['title']:
+                hit.append(r)
+        for r in hit:
+            print('ALREADY POSTED %s -> %s' % (r['at'][:16], r['url']))
+        if hit:
+            return 1
+        print('not posted before')
+        return 0
+    print(__doc__)
+    return 2
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
