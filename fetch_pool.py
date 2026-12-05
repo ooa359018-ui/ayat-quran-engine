@@ -7,7 +7,14 @@
 # JS-rendered) and keeps only clips whose slug looks like nature with nobody in it. Candidates are
 # never added to pool.json automatically: vet.py puts them on a contact sheet first, because the
 # only reliable test for "people, a watermark, or a city at night" is looking at the frames.
-import json, os, re, sys, urllib.parse, urllib.request, concurrent.futures as cf
+import os, sys
+# queue.py in this repo shadows the stdlib queue that concurrent.futures imports; see fetch_surah.py.
+_here = os.path.dirname(os.path.abspath(__file__))
+_path = list(sys.path)
+sys.path[:] = [p for p in sys.path if os.path.abspath(p or '.') != _here]
+import queue as _stdlib_queue  # noqa: F401
+sys.path[:] = _path
+import json, re, urllib.parse, urllib.request, concurrent.futures as cf
 
 QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain leaves',
            'clouds timelapse', 'night sky stars', 'river stream', 'snow forest', 'waterfall',
