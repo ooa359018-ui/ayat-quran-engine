@@ -1,0 +1,140 @@
+# One slot, certified before anything is uploaded.
+#
+#   python3 slot.py --slot 05:00 [--day 2026-12-09]
+#   python3 slot.py status [--day 2026-12-09]
+#
+# Why this exists: every guard in this repo only protects a slot if something on the slot's own
+# path calls it. Until now the chain was a prompt telling whoever woke at 4:30 to run preflight and
+# to stop if it did not say READY. A prompt is a habit, not a guarantee: edit one line and the
+# check silently stops happening while everything still looks fine. This is the call the slot
+# makes itself.
+#
+# It does not upload. The upload is browser work and stays with whoever runs the slot; what this
+# certifies is that the file is allowed to go, and it records the verdict either way so a slot that
+# never ran is visible in the digest as a missing row rather than assumed to have worked.
+#
+# Exit 0 = certified READY, safe to upload. Exit 1 = blocked or refused, do not upload.
+import datetime, json, os, subprocess, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import prep
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+LOG = os.path.join(HERE, 'slots_log.jsonl')
+CAPTION_FIELDS = prep.CAPTION_FIELDS
+
+
+def log(row):
+    """Append one row per attempt. The log is the answer to "did the slot run at all?"."""
+    row['ts'] = datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+    try:
+        with open(LOG, 'a', encoding='utf-8') as fh:
+            fh.write(json.dumps(row, ensure_ascii=False) + '\n')
+    except Exception as exc:                      # never let logging stop a slot
+        print('  warning: could not write %s: %s' % (LOG, exc))
+
+
+def preflight(video, kind, title):
+    """Run the real preflight and return (ok, its output). READY is the only pass."""
+    cmd = [sys.executable, os.path.join(HERE, 'preflight.py'), video, '--kind', kind,
+           '--title', title]
+    r = subprocess.run(cmd, capture_output=True, text=True)
+    out = (r.stdout or '') + (r.stderr or '')
+    # The last word has to be preflight's own READY, not a line that happens to contain it.
+    ok = r.returncode == 0 and any(ln.strip() == 'READY' for ln in out.splitlines())
+    return ok, out
+
+
+def run(day, slot):
+    slots = {s[0]: s for s in prep.SLOTS}
+    if slot not in slots:
+        print('unknown slot %s, choose from %s' % (slot, ', '.join(slots)))
+        return 1
+    _, kind, rel, prefix = slots[slot]
+    media_dir, why = prep.surah_dir(day)
+    if not media_dir:
+        print('%s %s BLOCKED  %s' % (day, slot, why))
+        log({'day': day, 'slot': slot, 'kind': kind, 'status': 'blocked', 'why': why})
+        return 1
+    captions = '/downloads/ayat/captions/%s' % day
+    video = os.path.join(media_dir, rel)
+    blockers, line = prep.check_slot(slot, kind, rel, prefix, media_dir, captions)
+    print(line)
+    title_path = '%s_%s_title.txt' % (captions, prefix)
+    title = open(title_path, encoding='utf-8').read().strip() if os.path.exists(title_path) else ''
+    base = {'day': day, 'slot': slot, 'kind': kind, 'file': video,
+            'surah': why, 'title': title}
+    if blockers:
+        print('BLOCKED - do not upload')
+        for b in blockers:
+            print('  -', b)
+        log(dict(base, status='blocked', blockers=blockers))
+        return 1
+    ok, out = preflight(video, kind, title)
+    for ln in out.splitlines():
+        if ln.startswith('audio:') or ln.strip().startswith('-') or 'WARN' in ln:
+            print('  ' + ln.strip())
+    if not ok:
+        print('REFUSED - preflight did not say READY, do not upload')
+        log(dict(base, status='refused', preflight=out.strip().splitlines()[-6:]))
+        return 1
+    print('CERTIFIED READY for %s' % slot)
+    log(dict(base, status='ready'))
+    print('upload: %s' % video)
+    print('captions: %s_%s_{title,youtube_description,tiktok,x}.txt' % (captions, prefix))
+    return 0
+
+
+def status(day):
+    """What each slot did today, so a slot that never ran shows as a missing row."""
+    rows = []
+    if os.path.exists(LOG):
+        for ln in open(LOG, encoding='utf-8'):
+            ln = ln.strip()
+            if not ln:
+                continue
+            try:
+                r = json.loads(ln)
+            except Exception:
+                continue
+            if r.get('day') == day:
+                rows.append(r)
+    seen = {}
+    for r in rows:
+        seen[r.get('slot')] = r                     # newest wins, the log is append-only
+    for slot, kind, rel, prefix in prep.SLOTS:
+        r = seen.get(slot)
+        if not r:
+            print('%s  %-5s NO RUN   the slot never certified itself' % (slot, kind))
+            continue
+        extra = ''
+        if r.get('status') == 'ready':
+            extra = '  %s' % os.path.basename(r.get('file', ''))
+        elif r.get('blockers'):
+            extra = '  ' + '; '.join(r['blockers'])[:110]
+        print('%s  %-5s %-8s %s%s' % (slot, kind, r.get('status', '?').upper(),
+                                      r.get('ts', '')[11:16], extra))
+    return 0
+
+
+def main(argv):
+    a, opt, i = [], {}, 1
+    while i < len(argv):
+        x = argv[i]
+        if x.startswith('--') and '=' in x:
+            k, v = x.lstrip('-').split('=', 1); opt[k] = v; i += 1
+        elif x.startswith('--') and i + 1 < len(argv):
+            opt[x[2:]] = argv[i + 1]; i += 2
+        else:
+            a.append(x); i += 1
+    day = opt.get('day') or datetime.date.today().isoformat()
+    if a and a[0] == 'status':
+        return status(day)
+    slot = opt.get('slot') or (a[0] if a else None)
+    if not slot:
+        print(__doc__ or 'usage: slot.py --slot 05:00 [--day YYYY-MM-DD] | slot.py status')
+        return 2
+    return run(day, slot)
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
