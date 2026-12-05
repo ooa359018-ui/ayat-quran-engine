@@ -78,7 +78,14 @@ def run(day, slot):
         log(dict(base, status='refused', preflight=out.strip().splitlines()[-6:]))
         return 1
     print('CERTIFIED READY for %s' % slot)
-    log(dict(base, status='ready'))
+    # The measured numbers go in the log, not only on the screen: the digest quotes
+    # `slot.py status`, and a status line without a duration cannot show that a short is under
+    # the 60 s line that now decides whether it may be uploaded at all.
+    info = prep.probe(video) if hasattr(prep, 'probe') else {}
+    log(dict(base, status='ready',
+             dur=round(info.get('duration') or 0, 1),
+             w=info.get('width'), h=info.get('height'),
+             mb=round(os.path.getsize(video) / 1e6, 1) if os.path.exists(video) else None))
     print('upload: %s' % video)
     print('captions: %s_%s_{title,youtube_description,tiktok,x}.txt' % (captions, prefix))
     return 0
@@ -108,7 +115,13 @@ def status(day):
             continue
         extra = ''
         if r.get('status') == 'ready':
-            extra = '  %s' % os.path.basename(r.get('file', ''))
+            # duration and dimensions beside the name, because the 60 s line is a verdict now
+            if r.get('dur'):
+                extra = '  %6.1fs %sx%s %5.1f MB  %s' % (
+                    r['dur'], r.get('w') or '?', r.get('h') or '?', r.get('mb') or 0,
+                    os.path.basename(r.get('file', '')))
+            else:
+                extra = '  %s' % os.path.basename(r.get('file', ''))
         elif r.get('blockers'):
             extra = '  ' + '; '.join(r['blockers'])[:110]
         print('%s  %-5s %-8s %s%s' % (slot, kind, r.get('status', '?').upper(),
