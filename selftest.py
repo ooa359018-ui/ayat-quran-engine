@@ -49,6 +49,23 @@ def t_captions():
         assert (kind == 'full') or ' #shorts' in d['youtube_description'], 'short without #shorts'
 
 
+def t_caption_readback():
+    import captions
+    intended = 'سورة الرحمن 1-4 | تلاوة تريح القلب | عبدالباسط عبدالصمد\n' + captions.TAGS
+    assert captions.compare_caption(intended, intended) == 'caption matches'
+    # The two shapes that reached live posts on Dec 5.
+    for label, field, want in (
+            ('dropped title', captions.TAGS, 'missing'),
+            ('reversed', ''.join(intended.split())[::-1], 'reverse order'),
+            ('duplicated tags', captions.TAGS + captions.TAGS, 'repeated')):
+        try:
+            captions.compare_caption(intended, field)
+        except SystemExit as e:
+            assert want in str(e), '%s: expected %r in %r' % (label, want, str(e))
+        else:
+            raise AssertionError('%s was accepted' % label)
+
+
 def t_queue():
     import queue as q
     d = q.load()
@@ -86,6 +103,7 @@ def t_status_slots():
 
 
 for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_captions),
+                 ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('post log shape', t_log),
                  ('platform limits', t_limits), ('status slots', t_status_slots)):
     check(name, fn)
