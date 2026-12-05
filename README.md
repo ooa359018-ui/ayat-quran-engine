@@ -149,6 +149,20 @@ make: the post must still carry the caption's first line, so a title dropped on 
 instead of being reported as fine. `--no-account` turns the handle check off for a deliberate
 exception.
 
+## What the readability gate measures now
+
+It grades the background and the words separately, from one decode per sample. The luma mean and
+95th percentile say the band is dark enough for white text; the near-white share says a word is
+actually on screen. The second number is the one that matters after a mask or timeline change: a
+render with no words at all is perfectly readable by the old test, and that is exactly what a
+broken text layer looks like. The gate fails only when no sampled frame carries a word, and warns
+when fewer than half do, because a sample can land between two ayahs. Dec 8, the three Al-Waqiah
+renders: s1 37/40, s2 37/40, long 24/24 frames with a word, zero bright frames.
+
+`python3 loudness.py FILE [FILE ...]` prints integrated loudness and true peak per render and
+flags anything more than 2 dB off the build's -15 LUFS target, so the channel sounds the same from
+the 5 AM short to the noon long. Dec 8: -16.1, -15.5 and -15.2 LUFS, peaks around -4.5 dBTP.
+
 ## selftest.py
 `python3 selftest.py` runs the offline checks that catch silent breakage: geometry for both
 aspects, caption and title limits, the surah name slot, the render-vs-audio shortfall, the surah
