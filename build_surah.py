@@ -109,6 +109,30 @@ if total <= 1.0:
     die(f'built only {total:.2f}s of audio, refusing to continue')
 with wave.open(f'{PM}/audio.wav', 'wb') as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(SR); w.writeframes(full.tobytes())
+
+# A dark halo under the word, because the gray glow alone could not hold white text over bright
+# footage: a frame from the Dec 5 long read as white-on-gray where the canopy caught the sun.
+HALO_ALPHA = 0.6
+
+
+def draw_word(img, txt, font, x, y):
+    """White Amiri with a blurred black halo, then the gray glow, then the letters.
+
+    The halo darkens only the pixels around the letters, so the word keeps its edge over a bright
+    sky or a sunlit canopy without a visible box or a scrim over the picture.
+    """
+    halo = Image.new('L', (W, H), 0)
+    ImageDraw.Draw(halo).text((x, y), txt, font=font, fill=255)
+    halo = halo.filter(ImageFilter.GaussianBlur(max(6, int(FONT_SIZE * 0.09))))
+    img = Image.composite(Image.new('RGB', (W, H), (0, 0, 0)), img,
+                          halo.point(lambda v: int(v * HALO_ALPHA)))
+    gl = Image.new('RGB', (W, H), (0, 0, 0))
+    ImageDraw.Draw(gl).text((x, y), txt, font=font, fill=(140, 140, 140))
+    gl = gl.filter(ImageFilter.GaussianBlur(6))
+    img = ImageChops.lighter(img, gl)
+    ImageDraw.Draw(img).text((x, y), txt, font=font, fill=(255, 255, 255))
+    return img
+
 font = ImageFont.truetype(FONT, FONT_SIZE, layout_engine=ImageFont.Layout.RAQM)
 Image.new('RGB', (W, H), (0, 0, 0)).save(f'{PM}/blank.png')
 lst = []; cur = 0.0
@@ -126,11 +150,7 @@ for k, (txt, a0, a1) in enumerate(tl):
         bb = d.textbbox((0, 0), txt, font=f)
     x = (W - (bb[2] - bb[0])) // 2 - bb[0]
     y = TEXT_CY - (bb[3] - bb[1]) // 2 - bb[1]
-    gl = Image.new('RGB', (W, H), (0, 0, 0))
-    ImageDraw.Draw(gl).text((x, y), txt, font=f, fill=(140, 140, 140))
-    gl = gl.filter(ImageFilter.GaussianBlur(6))
-    img = ImageChops.lighter(img, gl)
-    ImageDraw.Draw(img).text((x, y), txt, font=f, fill=(255, 255, 255))
+    img = draw_word(img, txt, f, x, y)
     if LABEL:
         lf = ImageFont.truetype(FONT, max(22, int(FONT_SIZE * 0.34)), layout_engine=ImageFont.Layout.RAQM)
         lb = d.textbbox((0, 0), LABEL, font=lf)
