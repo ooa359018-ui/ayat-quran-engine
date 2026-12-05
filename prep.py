@@ -148,6 +148,18 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
         if stale_upload(video):
             blockers.append('the browser copy is older than the master it is packed from: '
                             'rebuild it with pack_chunked.py')
+        # A long's custom thumbnail is the part of the upload that decides whether anyone clicks,
+        # and the step lived only in an instruction: the Dec 5 long's thumb.jpg was built and
+        # never uploaded, so Studio still offered "Set a thumbnail" on a published video. Making
+        # the artifact a certification requirement is what keeps it from being skipped again.
+        thumb = os.path.join(media_dir, 'thumb.jpg')
+        if not os.path.exists(thumb):
+            blockers.append('no thumbnail at %s: build it with thumb.py before the slot' % thumb)
+        else:
+            ti = probe(thumb)
+            if (ti['width'], ti['height']) != (1280, 720):
+                blockers.append('thumbnail is %sx%s, not 1280x720'
+                                % (ti['width'], ti['height']))
         if dur and dur < 540:
             # A complete surah can still be short: Ar-Rahman runs 571 s and Al-Waqiah 566 s. The
             # slot wants roughly nine minutes or more, so the board says the length out loud.
