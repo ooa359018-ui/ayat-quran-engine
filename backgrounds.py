@@ -69,6 +69,29 @@ MANUAL_DENY = {
     'coverr-resort-in-a-pine-tree-forest-4481',  # rejected on a contact sheet 2026-12-05
     'coverr-river-viewed-through-a-square-grid-6554',  # rejected on a contact sheet 2026-12-05
     'coverr-rv-near-the-lake-1310',  # rejected on a contact sheet 2026-12-05
+    'coverr-sandboarding-in-desert-7186',  # rejected on a contact sheet 2026-12-05
+    'coverr-shack-above-the-river-379',  # rejected on a contact sheet 2026-12-05
+    'coverr-silhouette-near-a-waterfall-3774',  # rejected on a contact sheet 2026-12-05
+    'coverr-sitting-on-a-rock-near-the-waterfall-9524',  # rejected on a contact sheet 2026-12-05
+    'coverr-slow-motion-waterfall-7808',  # rejected on a contact sheet 2026-12-05
+    'coverr-snow-covering-a-fence-3875',  # rejected on a contact sheet 2026-12-05
+    'coverr-snowball-fighting-in-the-forest-7136',  # rejected on a contact sheet 2026-12-05
+    'coverr-stormy-sea-waves-crashing-on-pier',  # rejected on a contact sheet 2026-12-05
+    'coverr-sunset-by-the-lake-421',  # rejected on a contact sheet 2026-12-05
+    'coverr-surfer-near-a-desert-island-8912',  # rejected on a contact sheet 2026-12-05
+    'coverr-taking-photos-in-the-forest-5717',  # rejected on a contact sheet 2026-12-05
+    'coverr-the-lake-on-a-sunny-day-3051',  # rejected on a contact sheet 2026-12-05
+    'coverr-thinking-on-a-mountain-top-152',  # rejected on a contact sheet 2026-12-05
+    'coverr-throwing-a-snowball-at-the-camera-7145',  # rejected on a contact sheet 2026-12-05
+    'coverr-timelapse-of-the-clouds-8020',  # rejected on a contact sheet 2026-12-05
+    'coverr-travelers-in-the-desert-3525',  # rejected on a contact sheet 2026-12-05
+    'coverr-tree-in-the-mist-4598',  # rejected on a contact sheet 2026-12-05
+    'coverr-trees-covered-in-snow-6963',  # rejected on a contact sheet 2026-12-05
+    'coverr-valley-in-the-mountains-in-salta-argentina-6806',  # rejected on a contact sheet 2026-12-05
+    'coverr-view-of-the-lake-9592',  # rejected on a contact sheet 2026-12-05
+    'coverr-waterfall-animation-4656',  # rejected on a contact sheet 2026-12-05
+    'coverr-waterfall-in-tierra-del-fuego-argentina-2100',  # rejected on a contact sheet 2026-12-05
+    'coverr-winter-forest-in-tierra-del-fuego-argentina-8132',  # rejected on a contact sheet 2026-12-05
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
