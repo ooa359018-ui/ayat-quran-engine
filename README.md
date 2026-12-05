@@ -123,11 +123,21 @@ Friday is always Al-Kahf, whatever the rotation says. Otherwise it is the first 
 `surah_queue.json` that has not gone out, so the long videos never repeat and the evening prep step
 never has to choose. An exhausted rotation fails loudly instead of repeating a surah.
 
-    python3 verify_post.py URL [URL ...] [--json]
+    python3 verify_post.py URL [URL ...] [--json] [--caption-file FILE] [--no-account]
 
-Asks YouTube's oEmbed endpoint whether a video is really public and playable (200 + title), which
-is the check a dead or private link fails. TikTok, X, Threads and Pinterest answer a non-browser
-with a login wall, so for those a 200 only means reachable; the browser check still owns those.
+YouTube, X and Pinterest answer a plain request with oEmbed: 200 plus the post's own title or text,
+which a private, removed or region-blocked post does not. Those three are proven public here, and
+the X text and Pinterest title are the live caption. TikTok's oEmbed proves nothing: on Dec 5 it
+answered 200 with an identical body for a video id that does not exist, so a TikTok link stays
+"reachable" and the browser still owns that check. Threads, Instagram and Facebook serve a login
+wall to a non-browser for the same reason.
+
+Every URL is also checked against the channel's own handle (`ACCOUNTS` in the file), because a link
+to somebody else's video looks exactly as healthy as ours and reads the same in a digest. A post on
+another account fails as `wrong account`. `--caption-file FILE` adds the check a live link cannot
+make: the post must still carry the caption's first line, so a title dropped on save fails here
+instead of being reported as fine. `--no-account` turns the handle check off for a deliberate
+exception.
 
 ## selftest.py
 `python3 selftest.py` runs the offline checks that catch silent breakage: geometry for both
