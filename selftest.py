@@ -117,6 +117,35 @@ def t_background_guard():
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
 
 
+def t_verify_account():
+    import verify_post as V
+    rec = {'ok': True, 'state': 'public'}
+    V._account_problem('x', 'https://x.com/someone_else', rec, True)
+    assert rec['ok'] is False and rec['state'] == 'wrong account', rec
+    rec = {'ok': True, 'state': 'public'}
+    V._account_problem('x', 'https://x.com/ayat_tilawa', rec, True)
+    assert rec['ok'] is True, rec
+    rec = {'ok': True, 'state': 'public'}
+    V._account_problem('youtube', 'https://www.youtube.com/@ayat_tilawa_quran', rec, True)
+    assert rec['ok'] is True, rec
+    rec = {'ok': True, 'state': 'public'}
+    V._account_problem('pinterest', 'https://www.pinterest.com/ayat_tilawa/', rec, True)
+    assert rec['ok'] is True, rec
+    rec = {'ok': True, 'state': 'public'}
+    V._account_problem('x', 'https://x.com/someone_else', rec, False)
+    assert rec['ok'] is True, 'the account check ran when it was turned off'
+
+
+def t_verify_caption():
+    import verify_post as V
+    cap = 'سورة يس 1-5\nتلاوة تريح القلب\n#قرآن'
+    assert V.caption_problem({'title': 'سورة يس 1-5 تلاوة تريح القلب'}, cap) is None
+    assert V.caption_problem({'title': 'سورة يس 1-5\nتلاوة تريح القلب'}, cap) is None
+    msg = V.caption_problem({'title': '#قرآن #تلاوة'}, cap)
+    assert msg and 'title' in msg, 'a dropped title was not caught: %r' % msg
+    assert V.caption_problem({'title': ''}, cap) is None, 'no live text must not read as a mismatch'
+
+
 def t_caption_name():
     import captions
     # The Dec 5 shape: a full title in the name slot produced 'سورة سورة ... short'.
@@ -146,6 +175,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('caption limits', t_capti
                  ('platform limits', t_limits), ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('caption name slot', t_caption_name),
+                 ('post is ours', t_verify_account),
+                 ('live caption carries the title', t_verify_caption),
                  ('render vs audio', t_render_vs_audio)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
