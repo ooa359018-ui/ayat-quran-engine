@@ -332,8 +332,10 @@ def t_piece_cache():
     backgrounds.CACHE = d
     try:
         clip, share = 'selftest-clip', 12.0
-        key = os.path.join(d, 'piece_%s_%dx%d_%.1f_%d.mp4'
-                           % (clip, backgrounds.W, backgrounds.H, share, 0))
+        # The key carries clip, canvas and grade only: the length is a self-check, never identity.
+        key = os.path.join(d, 'piece_%s_%dx%d_0.mp4' % (clip, backgrounds.W, backgrounds.H))
+        legacy = os.path.join(d, 'piece_%s_%dx%d_%.1f_0.mp4'
+                              % (clip, backgrounds.W, backgrounds.H, share))
         seg = os.path.join(d, 'seg.mp4')
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
                         'testsrc=duration=12:size=256x256:rate=10', '-c:v', 'libx264',
@@ -343,6 +345,13 @@ def t_piece_cache():
         backgrounds._piece(clip, os.path.join(d, 'no-such-segment.mp4'), out, share, False)
         assert abs(backgrounds._dur(out) - share) < 0.5, 'cache hit did not copy the piece'
         assert not os.path.exists(key + '.part.mp4'), 'a .part file was left behind'
+        # an older key that carries the right length is adopted, not re-encoded
+        os.remove(key)
+        shutil.copyfile(seg, legacy)
+        out3 = os.path.join(d, 'out3.mp4')
+        assert backgrounds._piece(clip, os.path.join(d, 'no-such-segment.mp4'), out3, share,
+                                  False) == 'adopted', 'a legacy piece with the right length was not adopted'
+        assert os.path.exists(key), 'adoption did not write the new key'
         # stale: a four second piece where twelve are expected must be rebuilt, not trusted
         subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
                         'testsrc=duration=4:size=256x256:rate=10', '-c:v', 'libx264',
