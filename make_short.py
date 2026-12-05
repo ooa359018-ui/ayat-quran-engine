@@ -87,3 +87,6 @@ subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'yo
                 '--max-min', '3', '--aspect', 'vertical'], check=True)
 print(R.summary(out, T, ids, 30))
 print(out, round(T, 1), 's', os.path.getsize(out), 'bytes', ids)
+# The two commands that used to be remembered by whoever was awake at 5am.
+print('next:  python3 log_post.py check --platform youtube --file %s' % out)
+print('       after upload: python3 verify_post.py URL  &&  python3 log_post.py add ... --url URL')
