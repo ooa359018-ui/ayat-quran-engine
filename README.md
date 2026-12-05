@@ -149,6 +149,27 @@ make: the post must still carry the caption's first line, so a title dropped on 
 instead of being reported as fine. `--no-account` turns the handle check off for a deliberate
 exception.
 
+## Proving a published video, three checks not one
+
+`verify_post.py` proves a YouTube link is public and carries the right title, and that is all it
+proves. A published video also has to be the right length and actually show the text, and on Dec 5
+a "3 views" line in the digest came from reading the wrong column, so the proof is written down
+here instead of being re-derived at 5 AM.
+
+1. `python3 verify_post.py URL` - public, on our account, right title.
+2. The player's own duration, read from the page itself:
+   `tools cloud_browser execute-js --script "const v=document.querySelector('video'); v.muted=true;
+   v.currentTime=300; await new Promise(r=>setTimeout(r,2500)); return {duration: v.duration,
+   t: v.currentTime, w: v.videoWidth, h: v.videoHeight};"`
+   A truncated upload answers with a shorter duration than the master, and a video that never
+   processed has no element at all. yt-dlp is not an option here: from this box it answers
+   "Sign in to confirm you're not a bot".
+3. A screenshot of the player at that timestamp, looked at. That is the only check that shows the
+   words are on the frame the viewer will see.
+
+Dec 5, سورة الجاثية: verify_post public, duration 713.6 s against a 713 s master, and the player at
+5:00 showing the word in white Amiri inside the rounded inset.
+
 ## What the readability gate measures now
 
 It grades the background and the words separately, from one decode per sample. The luma mean and
