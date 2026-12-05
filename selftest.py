@@ -496,6 +496,38 @@ def t_ship_long_fallback():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_guards_are_wired():
+    """Every guard added this week must be CALLED on the path that ships, not just exist.
+
+    The recurring failure here was never a wrong guard, it was a guard nobody called: readability,
+    the stale browser copy and the loudness check all shipped as helpers first. This test reads the
+    shipping functions themselves, so a guard that loses its call site fails here instead of on a
+    slot at 05:00.
+    """
+    import inspect, log_post, prep, slot, backgrounds, check_video
+    # the short-shape refusal must be called inside log_post.add, not only defined
+    add = inspect.getsource(log_post.add)
+    assert 'shape_refusal(' in add, 'log_post.add no longer refuses a landscape short'
+    # the 60 s rule must be inside check_slot, the function slot.py and the board call
+    cs = inspect.getsource(prep.check_slot)
+    assert '60.0' in cs, 'the 60 s gate left prep.check_slot'
+    # slot.run must actually call check_slot and preflight
+    run = inspect.getsource(slot.run)
+    assert 'prep.check_slot(' in run, 'slot.run no longer certifies through prep.check_slot'
+    assert 'preflight(' in run, 'slot.run no longer runs preflight'
+    # the piece cache self-check and key must be used by the piece encoder
+    piece = inspect.getsource(backgrounds._piece)
+    assert '_piece_key(' in piece and '_dur(' in piece, 'the piece cache stopped checking length'
+    # the build-lead warning must be called by the walk
+    main_src = inspect.getsource(prep.main)
+    assert 'lead_warning(' in main_src, 'prep.main no longer warns about build lead'
+    # the loudness log must be written by the check itself
+    cv = inspect.getsource(check_video)
+    assert cv.count('log_audio(') >= 2, 'check_video no longer logs its own measurements'
+    # the evening board must run the audio check in strict mode
+    assert '--strict-audio' in cs, 'check_slot no longer runs the strict audio check'
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -578,6 +610,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
                  ('long slot fallback', t_ship_long_fallback),
+                 ('guards are wired', t_guards_are_wired),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
