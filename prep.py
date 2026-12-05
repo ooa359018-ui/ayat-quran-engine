@@ -8,7 +8,7 @@
 # caption it uploads with is missing, empty, or too long for its platform. This checks all four per
 # slot and prints one board, so the 6pm prep ends in READY or a named blocker instead of a morning
 # surprise. Exit 0 = every slot ready. Exit 1 = at least one blocker, listed by slot.
-import datetime, json, os, subprocess, sys
+import datetime, json, os, re, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import captions
 
@@ -149,6 +149,28 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
                             % (ad - dur))
     else:
         notes.append('no source audio beside the render, length unproven')
+    # The evening is the last point where a loudness problem can still be fixed: the build only
+    # warns (a 4:30 failure would drop the 5 AM slot) and so does the slot preflight. Strict here,
+    # so the board goes BLOCKED with a night to spare instead of shipping a whisper at noon.
+    if dur:
+        cv = [sys.executable, os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                                           'check_video.py'),
+              video, '--platform', 'youtube',
+              '--aspect', 'vertical' if kind == 'short' else 'landscape',
+              '--max-min', '3' if kind == 'short' else '720', '--strict-audio']
+        try:
+            r = subprocess.run(cv, capture_output=True, text=True)
+            out = (r.stdout or '') + (r.stderr or '')
+            m = re.search(r'audio: (-?[\d.]+) LUFS', out)
+            if m:
+                notes.append('%s LUFS' % m.group(1))
+            if r.returncode != 0:
+                why = [ln.strip().lstrip('- ').strip() for ln in out.splitlines()
+                       if ln.strip().startswith('-') or 'WARN' in ln]
+                blockers.append('audio/video check: '
+                                + ('; '.join(why[:3]) or 'check_video.py failed'))
+        except Exception as exc:                  # a crashing check must not pass as a ready slot
+            blockers.append('audio/video check crashed: %s' % exc)
     # Captions: every field the slot uploads with has to exist and fit its platform.
     have = 0
     for field in CAPTION_FIELDS:
