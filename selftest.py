@@ -613,6 +613,36 @@ def t_long_needs_a_thumbnail():
     assert not any('thumbnail' in x for x in b2), 'a 1280x720 thumbnail was refused: %r' % (b2,)
 
 
+def t_thumbnail_from_a_still_and_mime():
+    """A thumbnail can be built from a frame of the video itself, and the in-page upload can
+    carry an image.
+
+    The three pre-engine longs have no source clip on disk, so the only footage that is truly
+    theirs is a frame of the video. thumb.py takes that frame with --still, and chunk_upload.py
+    needs the right MIME type or Studio rejects the File it builds in the page.
+    """
+    import json, subprocess, tempfile
+    src = '/downloads/ayat/surah18/kahf_full_25.mp4'
+    if not os.path.exists(src):
+        return
+    still = os.path.join(tempfile.mkdtemp(), 'still.png')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '300', '-i', src, '-frames:v', '1',
+                    '-vf', 'scale=1280:720', still], check=True)
+    out = os.path.join(tempfile.mkdtemp(), 't.jpg')
+    r = subprocess.run([sys.executable, 'thumb.py', '--still', still, '--title', 'سورة الكهف',
+                        '--sub', '18:1-110', '--out', out], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr[-300:]
+    meta = json.loads(r.stdout.strip().splitlines()[-1])
+    assert meta['size'] == [1280, 720], meta
+    assert meta['band_luma'] <= 0.34, meta
+    d = tempfile.mkdtemp()
+    r2 = subprocess.run([sys.executable, 'chunk_upload.py', out, d, 'thumb.jpg',
+                         '--mime', 'image/jpeg'], capture_output=True, text=True)
+    assert r2.returncode == 0, r2.stderr[-300:]
+    fin = open(os.path.join(d, 'fin.js')).read()
+    assert "type:'image/jpeg'" in fin, 'the File is still built as video/mp4'
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -700,6 +730,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('log verify durations', t_log_verify_durations),
                  ('status measures the file', t_status_measures_the_file),
                  ('long needs a thumbnail', t_long_needs_a_thumbnail),
+                 ('thumbnail from a still', t_thumbnail_from_a_still_and_mime),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
