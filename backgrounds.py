@@ -122,7 +122,12 @@ if __name__ == '__main__':
         need = None
         if '--min-free' in sys.argv:
             need = int(sys.argv[sys.argv.index('--min-free') + 1])
-        out = {'used': used, 'free': len(free), 'days_left': len(free) // 3}
+        # The pool is spent three clips per video and three videos a day (two shorts and the
+        # noon long), so a clip count is not a day count. Report both, honestly.
+        per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '3'))
+        per_day = per_video * int(os.environ.get('AYAT_VIDEOS_PER_DAY', '3'))
+        out = {'used': used, 'free': len(free), 'videos_left': len(free) // per_video,
+               'days_left': len(free) // per_day}
         if need is not None:
             out['min_free'] = need
         out['free_clips'] = free
