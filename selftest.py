@@ -528,6 +528,23 @@ def t_guards_are_wired():
     assert '--strict-audio' in cs, 'check_slot no longer runs the strict audio check'
 
 
+def t_published_duration():
+    """A published video must be the length of the file we sent, and "unproven" is a failure.
+
+    Main's fallback condition is "verified public with the right title and duration". oEmbed has
+    no duration, so before this a truncated upload passed every check: live, right title, four
+    minutes long.
+    """
+    import inspect, verify_post as V
+    assert V.duration_problem({'duration_s': 453}, 453.0) is None
+    assert V.duration_problem({'duration_s': 453}, 452.5) is None, 'a half second is not a truncation'
+    p = V.duration_problem({'duration_s': 240}, 453.0)
+    assert p and 'truncated' in p, 'a four minute upload of a 7.5 minute file passed'
+    u = V.duration_problem({}, 453.0)
+    assert u and 'unproven' in u, 'an unreadable live duration passed as a match'
+    assert 'live_duration(' in inspect.getsource(V.check), 'check() no longer reads the live length'
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -611,6 +628,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('build lead rule', t_build_lead_rule),
                  ('long slot fallback', t_ship_long_fallback),
                  ('guards are wired', t_guards_are_wired),
+                 ('published duration', t_published_duration),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
