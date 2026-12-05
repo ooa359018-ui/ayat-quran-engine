@@ -1,0 +1,59 @@
+# The day's board: which slots have gone out, which are still missing.
+#   python3 status.py [--day 2026-12-05] [--json]
+# Slots are the owner's schedule in Cairo time (short 5:00, short 10:00, long 12:00). A slot whose
+# time has passed today with no post in posts.jsonl exits 1, so a missed slot shows up in the hourly
+# digest instead of being noticed by the owner first.
+import datetime, json, os, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import log_post
+
+SLOTS = [('05:00', 'short'), ('10:00', 'short'), ('12:00', 'long')]
+
+
+def board(date):
+    """A slot owns the posts logged between it and the next slot, so the 5am and 10am shorts
+    cannot both claim the same upload, and a backfilled log line lands where it actually went."""
+    rows = [r for r in log_post.rows() if r.get('at', '').startswith(date.isoformat())]
+    now = datetime.datetime.now().astimezone()
+    out = []
+    for i, (hhmm, kind) in enumerate(SLOTS):
+        h, m = (int(x) for x in hhmm.split(':'))
+        start = now.replace(hour=h, minute=m, second=0, microsecond=0)
+        if i + 1 < len(SLOTS):
+            nh, nm = (int(x) for x in SLOTS[i + 1][0].split(':'))
+            end = now.replace(hour=nh, minute=nm, second=0, microsecond=0)
+        else:
+            end = start + datetime.timedelta(hours=12)
+        posts = [r for r in rows if r.get('kind') == kind
+                 and start <= datetime.datetime.fromisoformat(r['at']) < end]
+        on_yt = any(r.get('platform') == 'youtube' for r in posts)
+        state = 'posted' if on_yt else ('partial' if posts else
+                                        ('MISSED' if now >= start else 'upcoming'))
+        out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state})
+    return out
+
+
+def main(argv):
+    args, i = {}, 1
+    while i < len(argv):
+        a = argv[i]
+        if a.startswith('--') and i + 1 < len(argv) and not argv[i + 1].startswith('--'):
+            args[a[2:]] = argv[i + 1]; i += 2
+        elif a.startswith('--'):
+            args[a[2:]] = True; i += 1
+        else:
+            i += 1
+    date = datetime.date.fromisoformat(args['day']) if args.get('day') else datetime.date.today()
+    b = board(date)
+    if args.get('json'):
+        print(json.dumps({'date': date.isoformat(), 'slots': b}, ensure_ascii=False))
+    else:
+        print(date.isoformat())
+        for s in b:
+            detail = '  '.join('%s %s' % (p.get('platform'), p.get('url')) for p in s['posts'][:3])
+            print('%-6s %-6s %-9s %s' % (s['slot'], s['kind'], s['state'], detail))
+    return 1 if any(s['state'] == 'MISSED' for s in b) else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv))
