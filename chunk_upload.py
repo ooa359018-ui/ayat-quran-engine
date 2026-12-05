@@ -28,6 +28,11 @@ import base64, hashlib, json, os, sys
 CHUNK = 190000
 
 FIN = (
+    "const want={b64len};"
+    "const have=(window.__b||'').length;"
+    "if(have!==want)return 'ERROR: incomplete buffer '+have+' of '+want+' base64 chars"
+    " - rerun every chunk first; attaching a partial or empty file makes Studio mark the"
+    " whole dialog unreadable and it keeps rejecting good files until the dialog is reopened';"
     "const x=document.querySelector('input[type=file]');"
     "if(!x)return 'ERROR: no input[type=file] on this page';"
     "const bin=atob(window.__b);const u=new Uint8Array(bin.length);"
@@ -83,7 +88,7 @@ def main(argv):
         with open(os.path.join(out, 'c%03d.js' % i), 'w') as fh:
             fh.write("window.__b=(window.__b||'')+'" + p + "';return window.__b.length")
     with open(os.path.join(out, 'fin.js'), 'w') as fh:
-        fh.write(FIN.format(name=name, size=len(raw)))
+        fh.write(FIN.format(name=name, size=len(raw), b64len=len(b)))
     manifest = {
         'file': os.path.abspath(src), 'name': name, 'bytes': len(raw),
         'sha256': hashlib.sha256(raw).hexdigest(), 'chunk_chars': chunk,
