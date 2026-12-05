@@ -49,6 +49,12 @@ def video_kbps(duration_s, target_mb, audio_kbps=AUDIO_KBPS):
 def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='medium'):
     info = probe(src)
     kbps = video_kbps(info['duration'], target_mb)
+    if info['duration'] > 240:
+        # One core: a single pass over a long master outlives a tool call and restarts from zero
+        # every time it is killed. pack_chunked.py does the same encode in resumable slices.
+        print('pack_upload: %.0f s master - a single pass here outlives one tool call on this box; '
+              'pack_chunked.py encodes the same file in resumable slices' % info['duration'],
+              file=sys.stderr)
     tmp = out + '.part.mp4'
     if os.path.exists(tmp):
         os.remove(tmp)
