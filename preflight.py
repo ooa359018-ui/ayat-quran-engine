@@ -133,6 +133,8 @@ def main(argv):
     print('  python3 verify_post.py URL')
     print('  python3 log_post.py add --platform %s --url URL --file %s --kind %s --title "%s"'
           % (args['platform'], f, kind, args['title'] or ''))
+    print('    add --caption-file CAPTION.txt to the same line: the caption is then re-checked')
+    print('    against the live post by `log_post.py verify`, which catches a dropped title')
     print('  caption, every platform with an RTL field (TikTok, X, Threads, Pinterest, YouTube):')
     print('    set it as ONE bulk value, never per keystroke, then read the field back and run:')
     print('    python3 captions.py --compare CAPTION_FILE "<field text>"')
