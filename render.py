@@ -7,7 +7,7 @@
 #   gate(out)           -> runs check_readability, raises if the text is unreadable
 #
 # make_short.py and make_part.py both call this, so the two chains cannot drift.
-import json, os, subprocess, sys
+import json, os, subprocess, sys, time
 
 from geom import CW, CH, MX, MY  # canvas size follows AYAT_ASPECT
 
@@ -120,13 +120,17 @@ def _seg_filter(t_local, fps, fade_in, fade_out_st):
 
 
 def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
-                 channels=2):
+                 channels=2, budget=None):
     """Render in segments small enough for a one-call time budget, then join them losslessly.
 
     A single ffmpeg pass over a 13-minute surah runs far past the time one tool call is allowed,
     and a killed render leaves a file that looks finished and is not. Each segment is short, the
     audio is normalised once, and the segments are joined with -c copy, so the result is the same
     encode a single pass would have made.
+
+    `budget` is seconds of wall clock this call may spend. Segments already finished are reused,
+    so a render that needs more time than one call allows simply continues where it stopped on the
+    next call, and the pieces are joined only once every segment is on disk.
     """
     if T <= 1.0:
         raise ValueError(f'refusing to render {T:.2f}s of video')
@@ -138,11 +142,22 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
         v += ['-b:v', bitrate, '-maxrate', bitrate, '-bufsize', '600k', '-r', str(fps)]
     else:
         v += ['-crf', str(crf)]
+    started = time.time()
     segs, t0, i = [], 0.0, 0
     while t0 < T - 1e-3:
         dur = min(seg, T - t0)
         lp = os.path.join(parts, '_seg%02d.txt' % i)
         sp = os.path.join(parts, '_seg%02d.mp4' % i)
+        if os.path.exists(sp) and abs(duration(sp) - dur) < 0.35:
+            print('segment %d already rendered' % i, flush=True)
+            segs.append(sp)
+            t0 += dur
+            i += 1
+            continue
+        if budget and time.time() - started > budget:
+            print('budget reached after %d segment(s); %d of %.1f s rendered, run again to continue'
+                  % (i, t0, T), flush=True)
+            return None
         slice_list(parts, t0, t0 + dur, lp)
         last = t0 + dur >= T - 1e-3
         fout = max(T - 1.0, 0.5) - t0 if last else None
@@ -220,9 +235,20 @@ def summary(out, T, ids=None, fps=30):
 
 
 if __name__ == '__main__':
-    # usage: render.py PARTS OUT SECONDS [FPS]  -- test render, no clips used
+    # usage: render.py PARTS OUT SECONDS [FPS] [--split SEG] [--budget SECONDS] [--crf N]
+    #   --split renders in segments and resumes: run it again until it prints the summary.
     a = sys.argv
     parts, out, T = a[1], a[2], float(a[3])
-    fps = int(a[4]) if len(a) > 4 else 30
-    render(parts, out, T, fps=fps)
+    fps = int(a[4]) if len(a) > 4 and not a[4].startswith('--') else 30
+    def opt(name, default=None, cast=float):
+        return cast(a[a.index(name) + 1]) if name in a else default
+    if '--split' in a:
+        seg = opt('--split', 30.0)
+        budget = opt('--budget')
+        crf = opt('--crf', 22, int)
+        res = render_split(parts, out, T, seg=seg, fps=fps, crf=crf, budget=budget)
+        if res is None:
+            sys.exit(3)
+    else:
+        render(parts, out, T, fps=fps)
     print(summary(out, verify(out, T), None, fps))
