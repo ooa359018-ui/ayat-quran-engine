@@ -157,6 +157,32 @@ def t_limits():
         assert p in L, 'missing platform %s' % p
         assert L[p][0] > 0 and L[p][1] > 0, 'bad limits for %s' % p
     assert check_video.QUIET_LUFS < check_video.LOUD_LUFS, 'loudness band is inverted'
+    assert (check_video.BROKEN_QUIET_LUFS < check_video.QUIET_LUFS
+            < check_video.LOUD_LUFS < check_video.BROKEN_LOUD_LUFS), 'loudness tiers overlap'
+
+
+def t_audio_notes():
+    # The loudness guard only counts if it is driven: warn on the morning build, block in the
+    # evening board, and block everywhere when the audio is not really a recitation.
+    import check_video as C
+    clean = {'lufs': -15.5, 'true_peak': -4.5, 'lead_silence': 0.0}
+    assert C.audio_notes(clean) == ([], []), C.audio_notes(clean)
+    quiet = dict(clean, lufs=-22.0)
+    w, p = C.audio_notes(quiet)
+    assert w and not p, 'a quiet render must warn, not block the morning: %r %r' % (w, p)
+    w, p = C.audio_notes(quiet, strict=True)
+    assert p and not w, 'strict must block a quiet render in the evening: %r %r' % (w, p)
+    loud = dict(clean, lufs=-11.0)
+    assert C.audio_notes(loud)[0] and not C.audio_notes(loud)[1], 'a loud render must warn'
+    hot = dict(clean, true_peak=-0.4)
+    assert C.audio_notes(hot)[0] and not C.audio_notes(hot)[1], 'a hot encode must warn, not block'
+    w, p = C.audio_notes(hot, strict=True)
+    assert w and not p, 'strict must not block an evening over a lossy peak: %r %r' % (w, p)
+    for broken in ({'lufs': -35.0}, {'lufs': -3.0}, {'true_peak': 1.2}):
+        w, p = C.audio_notes(dict(clean, **broken))
+        assert p, 'broken audio must block on every path: %r' % (broken,)
+    late = dict(clean, lead_silence=2.5)
+    assert C.audio_notes(late)[0], 'late first word must warn'
 
 
 def t_status_slots():
@@ -365,7 +391,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('caption read-back', t_caption_readback),
                  ('surah queue', t_queue), ('queue reads the post log', t_queue_log),
                  ('post log shape', t_log),
-                 ('platform limits', t_limits), ('status slots', t_status_slots),
+                 ('platform limits', t_limits), ('loudness judgement', t_audio_notes),
+                 ('status slots', t_status_slots),
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
                  ('caption name slot', t_caption_name),
