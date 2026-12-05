@@ -1,3 +1,6 @@
+# DEPRECATED (Dec 5 2026): this is the first-day builder from before the v2 look and before
+# vertical shorts. It still works but it does not carry the current style, gates or audio chain.
+# Use make_short.py for a short and fetch_surah.py + make_part.py for a long video.
 import json, subprocess, wave
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
