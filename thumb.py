@@ -11,6 +11,7 @@
 # silent bad thumbnail.
 import json, os, subprocess, sys
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageStat
+from thumbgate import problem, band_stats
 
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 W, H = 1280, 720
@@ -107,20 +108,14 @@ if opt['brand']:
     img = draw_glow(img, opt['brand'], W - 96, H - 52, fit(opt['brand'], 38, 220),
                     alpha=150, glow=50)
 
-grey = img.convert('L').crop((0, BAND_TOP, W, BAND_BOTTOM))
-mean = ImageStat.Stat(grey).mean[0] / 255
-hist = grey.histogram()
-total = sum(hist) or 1
-seen, p95 = 0, 0
-for v in range(256):
-    seen += hist[v]
-    if seen >= total * 0.95:
-        p95 = v / 255
-        break
-if mean > LUMA_MAX:
-    die(f'text band too bright ({mean:.2f} > {LUMA_MAX}): pick a darker moment or clip')
-if p95 > P95_MAX:
-    die(f'bright patch behind the words (p95 {p95:.2f} > {P95_MAX}): pick a darker moment or clip')
+# The legibility rule lives in thumbgate.py so the slot certification can apply the same one.
+tmp = f'{D}/thumb_check.png'
+img.convert('RGB').save(tmp, quality=95)
+prob = problem(tmp)
+mean, p95 = band_stats(tmp)
+os.remove(tmp)
+if prob:
+    die(prob + ': pick a darker moment or clip')
 
 img.convert('RGB').save(opt['out'], quality=90, optimize=True)
 print(json.dumps({'out': opt['out'], 'clip': os.path.basename(src or opt['still']), 'size': [W, H],
