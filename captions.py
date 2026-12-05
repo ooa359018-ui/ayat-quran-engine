@@ -17,11 +17,20 @@ SLUG_PATTERNS = (
 
 
 def check_caption(text, where='caption'):
-    """Refuse a caption that carries a file name or slug."""
+    """Refuse a caption that carries a file name or slug, or a repeated hashtag."""
     for pat, why in SLUG_PATTERNS:
         m = re.search(pat, text)
         if m:
             raise SystemExit(f'caption check failed ({where}): found {m.group(0)!r} ({why})')
+    # A caption typed into an RTL field character by character can come back with
+    # the hashtag block repeated and the title reversed. A tag that appears twice
+    # means the field, not the intended text, is what got stored.
+    tags = re.findall(r'#[^\s#]+', text)
+    dupes = sorted({t for t in tags if tags.count(t) > 1})
+    if dupes:
+        raise SystemExit(
+            f'caption check failed ({where}): hashtag repeated {dupes[0]!r} '
+            '(the field stored the tag block more than once)')
     return text
 
 TAGS = '#قرآن #تلاوة #آيات #عبدالباسط #quran'
