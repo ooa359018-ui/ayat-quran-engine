@@ -1323,6 +1323,79 @@ def t_aaqib_accept_shape():
     assert any('chapter times' in b for b in bad), bad
 
 
+def t_aaqib_cache_gate():
+    # A chapter with timings and a chapter without them look the same in a listing, so the cache
+    # is what separates them. The only thing that may write "accepted" is a gate report that
+    # passed at no looser than 400 ms, and an acceptance has to go stale when the audio changes.
+    import tempfile, subprocess, json as J
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'text'), exist_ok=True)
+    J.dump([{'ayah': 1, 'surah': 1, 'text': 'a b'}], open(os.path.join(d, 'text', '001_text.json'), 'w'))
+    audio = os.path.join(d, '001.mp3'); open(audio, 'wb').write(b'audio')
+    tim = os.path.join(d, 't.json'); J.dump([{'ayah': 1}], open(tim, 'w'))
+    def run(*a):
+        return subprocess.run([sys.executable, os.path.join(HERE, 'aaqib_cache.py')] + list(a),
+                              env=dict(os.environ, AYAT_DIR=d), capture_output=True, text=True, cwd=HERE)
+    good = os.path.join(d, 'g.json'); J.dump({'bar_ms': 400, 'passed': True, 'audio': audio}, open(good, 'w'))
+    loose = os.path.join(d, 'l.json'); J.dump({'bar_ms': 800, 'passed': True, 'audio': audio}, open(loose, 'w'))
+    failed = os.path.join(d, 'f.json'); J.dump({'bar_ms': 400, 'passed': False, 'audio': audio}, open(failed, 'w'))
+    blank = os.path.join(d, 'b.json'); J.dump({'note': 'nothing'}, open(blank, 'w'))
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim)
+    assert r.returncode != 0, 'an acceptance with no gate report was allowed'
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', loose)
+    assert r.returncode != 0, 'an 800 ms bar was accepted as the 400 ms bar'
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', failed)
+    assert r.returncode != 0, 'a failing gate report was cached as accepted'
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', blank)
+    assert r.returncode != 0, 'a gate report with no numbers was accepted'
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', good)
+    assert r.returncode == 0, r.stderr + r.stdout
+    r = run('--verify')
+    assert r.returncode == 0, r.stdout
+    open(audio, 'wb').write(b'audio recut')
+    r = run('--verify')
+    assert r.returncode != 0 and 'changed since acceptance' in r.stdout, r.stdout
+    shutil.rmtree(d, ignore_errors=True)
+
+
+def t_quran_text_basmala():
+    # api.alquran.cloud prefixes the basmala to ayah 1 of every chapter except 1 and 9. Left in,
+    # the aligner is told ayah 1 starts with four words the audio never says, and every word of
+    # that ayah is placed against the wrong sound.
+    import tempfile, json as J, quran_text as Q
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'text'), exist_ok=True)
+    old = Q.TXT
+    Q.TXT = os.path.join(d, 'text')
+    try:
+        def raw(n, ayahs):
+            J.dump({'data': {'number': n, 'numberOfAyahs': len(ayahs),
+                             'ayahs': [{'text': t} for t in ayahs]}},
+                   open(os.path.join(Q.TXT, '%03d.json' % n), 'w', encoding='utf-8'))
+        raw(112, [Q.BASMALA + ' قُلْ هُوَ ٱللَّهُ أَحَدٌ', 'ٱللَّهُ ٱلصَّمَدُ'])
+        m = Q.build_one(112)
+        assert m['basmala_stripped'] is True, m
+        rows = J.load(open(os.path.join(Q.TXT, '112_text.json'), encoding='utf-8'))
+        assert rows[0]['text'] == 'قُلْ هُوَ ٱللَّهُ أَحَدٌ', rows[0]['text']
+        raw(1, ['بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ', 'ٱلْحَمْدُ لِلَّهِ'])
+        m = Q.build_one(1)
+        assert m['basmala_stripped'] is False, 'Al-Fatiha lost its first ayah'
+        rows = J.load(open(os.path.join(Q.TXT, '001_text.json'), encoding='utf-8'))
+        assert rows[0]['text'].startswith('بِسْمِ'), rows[0]['text']
+        raw(9, ['بَرَآءَةٌ مِّنَ ٱللَّهِ'])
+        assert Q.build_one(9)['basmala_stripped'] is False
+        raw(50, ['قٓ وَٱلْقُرْءَانِ ٱلْمَجِيدِ'])
+        try:
+            Q.build_one(50)
+        except SystemExit as e:
+            assert 'does not open with the basmala' in str(e), e
+        else:
+            raise AssertionError('a chapter with no basmala prefix was silently accepted')
+    finally:
+        Q.TXT = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1377,7 +1450,9 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('prep catches a stale browser copy', t_prep_stale_upload),
                  ('prep slot uses the stale guard', t_prep_uses_stale_upload),
                  ('aaqib ayah join gate', t_aaqib_accept_join),
-                 ('aaqib timings shape gate', t_aaqib_accept_shape)):
+                 ('aaqib timings shape gate', t_aaqib_accept_shape),
+                 ('aaqib cache needs a passing gate', t_aaqib_cache_gate),
+                 ('uthmani text strips the basmala', t_quran_text_basmala)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
