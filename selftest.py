@@ -397,6 +397,32 @@ def t_background_reserve():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_title_range_guard():
+    """A title naming ayat the video does not contain must not certify.
+
+    The Dec 7 05:00 short was a 5-8 build and its caption said 9-15; the name is the only thing a
+    viewer reads before pressing play, so a mismatch is a wrong claim about the Quran. Silent when
+    either side is unknown: a missing build.json is not evidence of a mismatch.
+    """
+    import tempfile, slot
+    d = tempfile.mkdtemp()
+    try:
+        vid = os.path.join(d, 'short_s1.mp4')
+        open(vid, 'wb').write(b'0')
+        assert slot.range_blockers(vid, 'سورة الرحمن 5-8 | خير ما تسمع') == []
+        with open(os.path.join(d, 'build.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'surah': 55, 'a0': 5, 'a1': 8}, fh)
+        assert slot.range_blockers(vid, 'سورة الرحمن 5-8 | خير ما تسمع') == []
+        bad = slot.range_blockers(vid, 'سورة الرحمن 9-15 | لحظات سكينة')
+        assert len(bad) == 1 and '9-15' in bad[0] and '5-8' in bad[0], bad
+        # A whole-surah title carries no range and must stay quiet.
+        assert slot.range_blockers(vid, 'سورة الرحمن كاملة') == []
+        assert slot.title_range('سورة الرحمن 9-15') == (9, 15)
+        assert slot.title_range('سورة الرحمن كاملة') is None
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_piece_cache():
     """A prepared piece must be reused; a stale one must be rebuilt and said out loud.
 
