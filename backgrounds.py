@@ -183,6 +183,37 @@ def commit(clips, video_name):
     _save(reg)
 
 
+def backfill(root=None, write=False):
+    """Register the clips of every build on disk that the registry never heard about.
+
+    reserve() only knows what it recorded after it landed. Every folder built before that carries
+    its own base_ids.json, and a picker that cannot see those files will happily reuse their
+    footage: on Dec 6 the الحديد long picked a clip الرحمن's short already used, because that
+    short's folder was never in the registry. The folders are the record; this reads them.
+    """
+    root = root or D
+    reg = _load()
+    have = {u['clip'] for u in reg['used']}
+    added = []
+    for p in sorted(glob.glob(os.path.join(root, 'surah*', '*', 'base_ids.json'))):
+        try:
+            ids = json.load(open(p, encoding='utf-8'))['ids']
+        except Exception:
+            continue
+        rel = os.path.relpath(p, root).split(os.sep)
+        video = '%s/%s' % (rel[0], rel[1]) if len(rel) > 1 else rel[0]
+        when = datetime.date.fromtimestamp(os.path.getmtime(p)).isoformat()
+        for c in ids:
+            if c in have:
+                continue
+            reg['used'].append({'clip': c, 'video': video, 'date': when})
+            have.add(c)
+            added.append((c, video))
+    if write and added:
+        _save(reg)
+    return added
+
+
 def release(video_name):
     """Free every clip recorded for a video whose render failed or was scrapped."""
     reg = _load()
@@ -370,6 +401,12 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
 
 if __name__ == '__main__':
     import sys
+    if len(sys.argv) > 1 and sys.argv[1] == '--backfill':
+        got = backfill(write='--write' in sys.argv)
+        for c, v in got:
+            print('%-52s %s' % (c, v))
+        print('%d clip(s) %s' % (len(got), 'recorded' if '--write' in sys.argv else 'missing (pass --write to record them)'))
+        sys.exit(0)
     if len(sys.argv) > 1 and sys.argv[1] == '--check':
         used = len(_load()['used'])
         free = free_clips()
