@@ -1739,6 +1739,43 @@ def t_the_cap_is_not_waved_through():
     assert 'unproven' in cs, 'the over-cap blocker no longer says the upload is unproven'
 
 
+def t_transport_record_refuses_a_bad_record():
+    """The transport record is load-bearing in both directions, so the writer refuses the bad ones.
+
+    A success written with no measured size opens the cap gate on nothing; a note carrying a session
+    id or a token puts a credential into a file that gets read and quoted. And the record the writer
+    produces must be the record the gate reads: the last step here runs prep.transport_proof against
+    a real written file rather than trusting that the two shapes agree.
+    """
+    import json, os, shutil, tempfile, prep, transport_record as tr
+    for bad in ((True, 0, ''), (True, 'abc', ''), (True, 1000, 'cookie: SID=abc'),
+                (True, 1000, 'x' * 40)):
+        try:
+            tr.check(*bad)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError('transport_record accepted a bad record: %r' % (bad,))
+    d = tempfile.mkdtemp()
+    old = prep.TRANSPORT_RESULT
+    try:
+        path = os.path.join(d, 'transport_result.json')
+        tr.record(path=path, ok=False, nbytes=12000000, note='the page dropped a slice at 12 MB')
+        assert json.load(open(path, encoding='utf-8'))['ok'] is False
+        tr.record(path=path, ok=True, nbytes=61800000, note='unlisted run, one pass',
+                  when='2026-12-07T10:15:00+02:00')
+        rec = json.load(open(path, encoding='utf-8'))
+        assert rec['ok'] is True and rec['bytes'] == 61800000 and rec['ts'].startswith('2026-12-07'), rec
+        prep.TRANSPORT_RESULT = path
+        ok, why = prep.transport_proof(60 * 1000 * 1000)
+        assert ok, why
+        ok, why = prep.transport_proof(100 * 1000 * 1000)
+        assert not ok, why
+    finally:
+        prep.TRANSPORT_RESULT = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1810,7 +1847,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                   t_cut_plan_starts_at_ayah_one_and_takes_whole_ayahs),
                  ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate),
                  ('an over-cap long needs a real transport result', t_transport_proof_needs_a_real_result),
-                 ('the size cap is not waved through', t_the_cap_is_not_waved_through))
+                 ('the size cap is not waved through', t_the_cap_is_not_waved_through),
+                 ('the transport record refuses a bad record', t_transport_record_refuses_a_bad_record))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
