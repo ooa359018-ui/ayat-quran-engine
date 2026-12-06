@@ -1697,7 +1697,7 @@ def t_cut_plan_clamps_the_bitrate():
         assert 600000 <= v <= 3000000, (cap, v)
 
 
-for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
+REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
                  ('caption limits', t_captions),
@@ -1736,6 +1736,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
                  ('certification knows the audio floor', t_certification_knows_the_audio_floor),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
+                 ('a title cannot name ayahs the video lacks', t_title_range_guard),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
                  ('switch test guards the segments', t_switch_test_guards_the_segments),
@@ -1765,7 +1766,17 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('the cut plan never exceeds the cap', t_cut_plan_never_exceeds_the_cap),
                  ('the cut starts at ayah one, whole ayahs only',
                   t_cut_plan_starts_at_ayah_one_and_takes_whole_ayahs),
-                 ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate)):
+                 ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate))
+# The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
+# nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
+# three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
+_declared = sorted(n for n, v in list(globals().items()) if n.startswith('t_') and callable(v))
+_registered = sorted(fn.__name__ for _, fn in REGISTERED)
+if _declared != _registered:
+    print('UNREGISTERED TESTS: %s' % ', '.join(sorted(set(_declared) - set(_registered))))
+    print('REGISTERED BUT MISSING: %s' % ', '.join(sorted(set(_registered) - set(_declared))))
+    sys.exit(2)
+for name, fn in REGISTERED:
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
