@@ -89,7 +89,15 @@ if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
     print('background cached:', f'{P}/base.mp4', ids, flush=True)
 else:
-    ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC)
+    # Reserve and clear the gate BEFORE the background build. The gate used to run only after this
+    # build returned, so a build killed by a timeout left a pick on disk that nothing had looked
+    # at, and the next run rendered from the cached base as if it had passed. The look is now a
+    # precondition of the build, not a step after it.
+    import backgrounds as _bg
+    ids = _bg.reserve(f'{TAG}-{S}-{A0}-{A1}', NC)
+    json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
+    frame_gate(ids, P)
+    ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC, clips=ids)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
 # The frame gate runs on the pick before a word is drawn on it: a palette tripwire in code, and a
 # human look recorded per clip. Three clips were denied on Dec 6 after they had already been
