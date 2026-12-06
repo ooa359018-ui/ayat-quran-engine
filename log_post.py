@@ -198,7 +198,9 @@ def main(argv):
                     res['state'] = 'duration unproven' if 'unproven' in p else 'duration mismatch'
             if bad:
                 res['ok'] = False
-                res['state'] = 'caption mismatch'
+                # Say which check failed: a length that could not be read is not a caption that
+                # changed, and labelling it "caption mismatch" sent a reader looking at the words.
+                res['state'] = res.get('state') if str(bad).startswith('published length') else 'caption mismatch'
                 res['detail'] = bad
             print('%-9s %-16s %s' % (res['platform'], res['state'], u))
             if res.get('detail'):
