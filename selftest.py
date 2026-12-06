@@ -522,6 +522,24 @@ def t_thumbnail_proof_is_wired():
         os.unlink(p)
 
 
+def t_digest_lists_shipped_code():
+    """The digest's CODE section must read origin/main and must not credit unpushed work.
+
+    Seven commits shipped tonight and reached no digest; they were in the repo and in nobody's
+    message. This checks the section is called from main, that it reads the published branch, and
+    that it names local commits that are not pushed instead of counting them as shipped.
+    """
+    import inspect
+    import digest_facts as df
+    assert 'print_code(' in inspect.getsource(df.main), 'digest_facts.main no longer prints CODE'
+    src = inspect.getsource(df.print_code) + inspect.getsource(df.commits)
+    assert 'origin/main' in src, 'the CODE section stopped reading the published branch'
+    assert 'NOT pushed' in src, 'the CODE section no longer flags unpushed commits'
+    rows_, ahead = df.commits(24)
+    assert rows_ is not None, 'digest_facts cannot read the git log in this checkout'
+    assert ahead == 0, 'the local checkout is %s commit(s) ahead of origin/main' % ahead
+
+
 def t_guards_are_wired():
     """Every guard added this week must be CALLED on the path that ships, not just exist.
 
@@ -785,6 +803,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('thumbnail from a still', t_thumbnail_from_a_still_and_mime),
                  ('thumbnail legibility', t_thumbnail_legibility),
                  ('thumbnail proof is wired', t_thumbnail_proof_is_wired),
+                 ('digest lists shipped code', t_digest_lists_shipped_code),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
