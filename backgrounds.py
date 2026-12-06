@@ -224,6 +224,10 @@ MANUAL_DENY = {
     'mixkit-rain-2846',  # rejected on a contact sheet 2026-12-06
     'pexels-11081181-high-trees-in-forest-in-winter',  # rejected on a contact sheet 2026-12-06
     'pexels-14164051-clouds-and-stars-on-night-sky',  # rejected on a contact sheet 2026-12-06
+    'pexels-14374617-stars-on-night-sky',  # rejected on a contact sheet 2026-12-06
+    'pexels-15637125-river-with-stone-totem-poles',  # rejected on a contact sheet 2026-12-06
+    'pexels-18448945-a-black-and-white-photo-of-a-river-with-rocks',  # rejected on a contact sheet 2026-12-06
+    'pexels-18762628-quad-bike-ride-desert-safari',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
