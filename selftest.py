@@ -598,6 +598,25 @@ def t_pack_chooses_audio_first():
     assert 'audio %dk video %dk' in src, 'the board stopped printing the audio and video rates'
 
 
+def t_audio_source_must_bring_its_own_timings():
+    """A reciter's word timings are not transferable, so the pipeline must refuse to inherit them.
+
+    Main, Dec 6: the recitation is about to change to a licensed source. Words are placed by
+    millisecond from a segments file recorded against one voice, so a new reciter without its own
+    file would drift inside the first ayah - and nothing would fail, the video would just render
+    wrong. This runs the real builder with a different audio source and no AYAT_ALIGN.
+    """
+    import os, subprocess, sys
+    env = dict(os.environ, AYAT_AUDIO_DIR='Some_Other_Reciter_64kbps')
+    env.pop('AYAT_ALIGN', None)
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'),
+                        '36', '5', '1.0', '1', '1', 'full'],
+                       cwd=HERE, capture_output=True, text=True, env=env)
+    out = (r.stdout or '') + (r.stderr or '')
+    assert r.returncode != 0, 'a non-Abdul-Basit audio source was allowed to inherit his timings'
+    assert 'AYAT_ALIGN' in out, 'the refusal did not say how to fix it: %s' % out[-200:]
+
+
 def t_guards_are_wired():
     """Every guard added this week must be CALLED on the path that ships, not just exist.
 
@@ -864,6 +883,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('digest lists shipped code', t_digest_lists_shipped_code),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
+                 ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
