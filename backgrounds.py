@@ -159,6 +159,20 @@ def pick(video_name, n):
     return [free[i * step] for i in range(n)]
 
 
+def reserve(video_name, n):
+    """Pick n unused clips and record them at once, before anything renders.
+
+    Recording used to wait for a good render (commit at the end of make_background), so a build
+    that was killed held nothing: the next build for the following day read the same free list and
+    picked the same six clips. That is how طه and الكهف ended up on one identical set on Dec 6,
+    against the owner's rule that every video gets footage no earlier video used. A kill now
+    leaves its clips reserved; release() is how a scrapped video gives them back.
+    """
+    clips = pick(video_name, n)
+    commit(clips, video_name)
+    return clips
+
+
 def commit(clips, video_name):
     reg = _load()
     have = {u['clip'] for u in reg['used']}
@@ -315,7 +329,7 @@ def _piece(clip, seg, out, share, grade):
 
 def make_background(out, duration, video_name, n_clips=3, grade=True):
     """Pick unused clips, build one background video of `duration` s at `out`. Returns clip ids."""
-    clips = pick(video_name, n_clips)
+    clips = reserve(video_name, n_clips)
     tmp = tempfile.mkdtemp()
     share = duration / n_clips
     pieces = []
@@ -349,8 +363,8 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                     '-c', 'copy', out], check=True)
     if not (os.path.exists(out) and os.path.getsize(out) > 0):
-        raise RuntimeError(f'background render produced no file: {out} (clips not marked used)')
-    commit(clips, video_name)
+        release(video_name)
+        raise RuntimeError(f'background render produced no file: {out} (clips released)')
     return clips
 
 
