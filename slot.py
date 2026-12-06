@@ -117,6 +117,15 @@ def run(day, slot):
         log(dict(base, status='refused', preflight=out.strip().splitlines()[-6:]))
         return 1
     print('CERTIFIED READY for %s' % slot)
+    # Which platforms this slot must NOT post to is part of the certification, not a footnote in a
+    # report: on Dec 9 the 10:00 short is the TikTok probe while 05:00 and 12:00 stay off, and a
+    # slot that only reads the file paths would post to all three.
+    try:
+        pl = prep.pause_line()
+    except Exception as exc:
+        pl = 'platform pause state unreadable (%s): check tiktok_pause.json before uploading' % exc
+    if pl:
+        print('platform: ' + pl)
     # The measured numbers go in the log, not only on the screen: the digest quotes
     # `slot.py status`, and a status line without a duration cannot show that a short is under
     # the 60 s line that now decides whether it may be uploaded at all.
@@ -188,6 +197,12 @@ def status(day):
             extra = '  ' + '; '.join(r['blockers'])[:110]
         print('%s  %-5s %-8s %s%s' % (slot, kind, r.get('status', '?').upper(),
                                       r.get('ts', '')[11:16], extra))
+    try:
+        pl = prep.pause_line()
+    except Exception as exc:
+        pl = 'platform pause state unreadable (%s)' % exc
+    if pl:
+        print('platform: ' + pl)
     return 0
 
 
