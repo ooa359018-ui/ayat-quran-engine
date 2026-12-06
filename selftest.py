@@ -1605,6 +1605,21 @@ def t_offsets_unit_comes_from_the_key():
         raise AssertionError('a file mixing offset_ms and start was read instead of refused')
 
 
+def t_aligner_and_gate_count_the_same_words():
+    # The first Al-Mulk run came back with 337 words where the chapter has 333, because the aligner
+    # counted four waqf marks as words. The gate would refuse that file, but the run costs half an
+    # hour, so the aligner's own loader has to fold them too.
+    import tempfile, json as J, colab_align as CA, quran_text as Q
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 't.json')
+    J.dump([{'ayah': 1, 'text': '\u0642\u064f\u0644\u0652 \u06d6 \u0647\u064f\u0648\u064e \u0671\u0644\u0644\u064e\u0651\u0647\u064f'}],
+           open(p, 'w'), ensure_ascii=False)
+    got = CA.load_text(p)[0][1]
+    want = Q.words_of(J.load(open(p, encoding='utf-8'))[0]['text'])
+    assert got == want, (got, want)
+    assert len(got) == 3, got
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1667,7 +1682,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('waqf marks are not words', t_word_list_folds_waqf_marks),
                  ('the snap rule holds', t_snap_rule_holds_without_audio),
                  ('a snapped real miss is not accepted', t_cache_refuses_a_snapped_real_miss),
-                 ('offsets units come from the key', t_offsets_unit_comes_from_the_key)):
+                 ('offsets units come from the key', t_offsets_unit_comes_from_the_key),
+                 ('the aligner and the gate count the same words', t_aligner_and_gate_count_the_same_words)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
