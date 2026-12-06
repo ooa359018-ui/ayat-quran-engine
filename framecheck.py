@@ -24,6 +24,7 @@ Usage:
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -124,6 +125,122 @@ def sheet(clips, out=None):
     return out
 
 
+SCAN_POINTS = (0.15, 0.40, 0.65, 0.90)
+
+
+def scan_set(clips, build_dir=None):
+    """Sample every clip in a set and store the result with the set.
+
+    Main, Dec 6: "Every clip in a long's set gets a frame scan at 3-4 points before the set is
+    locked, not just the pick, and the scan is stored with the set so nobody has to redo it."
+    The reason is the third day running that a slug lied: the man fishing on the rocks was clip 5
+    of a six-clip long, and only the pick had ever been looked at.
+
+    The scan is evidence for the human look, not a substitute for it. It writes, next to the set:
+      frame_scan.json   per clip: the clip's length, its sha1, and the four sample times
+      frame_scan.jpg    every clip on one sheet, one row each, four points across
+      scan_<slug>.jpg   one clip on its own sheet, for a closer look
+    """
+    import hashlib
+    outdir = build_dir or SHEETS
+    os.makedirs(outdir, exist_ok=True)
+    rows, sheets = {}, []
+    for c in clips:
+        p = _clip_path(c)
+        if not os.path.exists(p):
+            rows[c] = {'error': 'no file at %s' % p}
+            continue
+        r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                            '-of', 'csv=p=0', p], capture_output=True, text=True)
+        try:
+            d = float((r.stdout or '').strip())
+        except ValueError:
+            d = 0.0
+        h = hashlib.sha1(open(p, 'rb').read()).hexdigest()[:12]
+        times = [max(0.0, min(d - 0.1, d * f)) for f in SCAN_POINTS] if d else [0.0]
+        one = os.path.join(outdir, 'scan_%s.jpg' % c)
+        inputs, filters = [], []
+        for k, t in enumerate(times):
+            inputs += ['-ss', '%.2f' % t, '-i', p]
+            filters.append('[%d:v]scale=320:-1[v%d]' % (k, k))
+        stack = ''.join('[v%d]' % i for i in range(len(filters)))
+        cmd = (['ffmpeg', '-v', 'error'] + inputs +
+               ['-filter_complex', ';'.join(filters) + ';' + stack + 'hstack=%d' % len(filters),
+                '-frames:v', '1', '-y', one])
+        ok = subprocess.run(cmd, capture_output=True).returncode == 0
+        bright, warm, glare = look_stats(c)
+        rows[c] = {'clip_seconds': round(d, 2), 'sha1': h,
+                   'points': [round(t, 2) for t in times],
+                   'bright_share': None if bright is None else round(bright, 3),
+                   'warm_share': None if warm is None else round(warm, 3),
+                   'glare_share': None if glare is None else round(glare, 3),
+                   'sheet': os.path.basename(one) if ok else None}
+        if ok:
+            sheets.append(one)
+    rec = {'scanned_at': datetime.now().astimezone().isoformat(timespec='seconds'),
+           'points': list(SCAN_POINTS), 'set': list(clips), 'clips': rows}
+    where = os.path.join(outdir, 'frame_scan.json')
+    with open(where, 'w', encoding='utf-8') as fh:
+        json.dump(rec, fh, ensure_ascii=False, indent=1)
+    whole = os.path.join(outdir, 'frame_scan.jpg')
+    if len(sheets) == 1:
+        # vstack needs two inputs, and a one-clip set is the whole sheet anyway.
+        shutil.copyfile(sheets[0], whole)
+    elif sheets:
+        inputs = []
+        for f in sheets:
+            inputs += ['-i', f]
+        cmd = (['ffmpeg', '-v', 'error'] + inputs + ['-filter_complex',
+               ''.join('[%d:v]' % i for i in range(len(sheets)))
+               + 'vstack=%d' % len(sheets), '-frames:v', '1', '-y', whole])
+        subprocess.run(cmd, capture_output=True)
+    print('frame scan: %d clip(s) x %d point(s), stored at %s'
+          % (len(rows), len(SCAN_POINTS), where), flush=True)
+    return rec
+
+
+def look_stats(clip):
+    """(bright, warm, glare) shares over six frames: a pale field, warmth, a blown highlight.
+
+    Main's house look, Dec 6: cool and muted, the words are the colour. Measured rather than
+    argued about, because the two clips that broke it (white flowers on blue, an orange autumn
+    forest) both passed the red tripwire and both looked fine on a slug.
+    """
+    p = _clip_path(clip)
+    if not os.path.exists(p):
+        return None, None, None
+    out = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-vf', 'fps=1/3,scale=64:36',
+                          '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'], capture_output=True)
+    if out.returncode != 0 or not out.stdout:
+        return None, None, None
+    size, data = 64 * 36 * 3, out.stdout
+    n = len(data) // size
+    if not n:
+        return None, None, None
+    bright = warm = glare = 0
+    total = 0
+    lower_from = 36 // 3            # the lower two thirds of a 36-pixel frame
+    for f in range(n):
+        buf = data[f * size:(f + 1) * size]
+        for i in range(0, size, 3):
+            r, g, b = buf[i] / 255.0, buf[i + 1] / 255.0, buf[i + 2] / 255.0
+            mx, mn = max(r, g, b), min(r, g, b)
+            luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
+            total += 1
+            if luma > 0.82:
+                bright += 1
+            if luma > 0.95 and (i // 3) // 64 >= lower_from:
+                # Main, Dec 6: a large area near clipping white in the lower two thirds is a
+                # refusal, same class as the pale field. Sun glare across water is the case.
+                glare += 1
+            sat = 0 if mx <= 0 else (mx - mn) / mx
+            if sat > 0.35 and mx == r and r > b and (g - b) > 0.02:
+                warm += 1
+    if not total:
+        return None, None, None
+    return bright / float(total), warm / float(total), glare / float(total)
+
+
 def _approvals():
     try:
         with open(APPROVALS, encoding='utf-8') as fh:
@@ -142,42 +259,74 @@ def approve(clips, by, note):
     return rows
 
 
+def refusal(clip):
+    """Why this clip may not be rendered at all, or None when it may.
+
+    The same rules gate() enforces, exposed so the picker can use them too. It has to: a clip the
+    gate refuses but the reservation keeps handing back is a video that can never build. That
+    happened twice on Dec 6, once with a deny and once with a palette break, so the refusal now
+    lives in one function and both callers ask it.
+    """
+    import backgrounds as b
+    if clip in b.MANUAL_DENY:
+        return 'denied in code since it was picked'
+    toks = [t for t in clip.split('-') if t in b.BANNED_TOKENS]
+    if toks:
+        return 'carries the banned word(s) %s' % ', '.join(sorted(set(toks)))
+    p = _clip_path(clip)
+    if not os.path.exists(p):
+        return 'no file at %s' % p
+    broken, detail = palette_break(p)
+    if broken is None:
+        return detail
+    if broken:
+        return 'palette break - %s' % detail
+    return None
+
+
 def gate(clips, build_dir=None):
     """Refuse to render on a palette break, and refuse to render footage nobody has looked at.
 
     Exits the build with the sheet path, so the pick is preserved and the next run resumes rather
     than picking again.
     """
-    import backgrounds as b
     problems = []
     for c in clips:
         # A pick can outlive the deny that follows it: base_ids.json is cached, so a clip denied
         # after the pick would otherwise be rendered from cache without anyone looking again.
-        if c in b.MANUAL_DENY:
-            problems.append('%s: denied in code since it was picked' % c)
-            continue
-        toks = [t for t in c.split('-') if t in b.BANNED_TOKENS]
-        if toks:
-            problems.append('%s: carries the banned word(s) %s' % (c, ', '.join(sorted(set(toks)))))
-            continue
-        p = _clip_path(c)
-        if not os.path.exists(p):
-            problems.append('%s: no file at %s' % (c, p))
-            continue
-        broken, detail = palette_break(p)
-        if broken is None:
-            problems.append('%s: %s' % (c, detail))
-        elif broken:
-            problems.append('%s: palette break - %s' % (c, detail))
+        why = refusal(c)
+        if why:
+            problems.append('%s: %s' % (c, why))
     if problems:
         print('FRAME GATE REFUSED:', flush=True)
         for p in problems:
             print('  ' + p, flush=True)
         sys.exit(3)
+    # Every clip in the set is scanned and the scan is stored with the set before any look is
+    # recorded: the man fishing was clip 5 of a six-clip long, and only the pick had been looked at.
+    stale = True
+    if build_dir:
+        try:
+            rec = json.load(open(os.path.join(build_dir, 'frame_scan.json'), encoding='utf-8'))
+            # A scan has to name the set it scanned. The first version only wrote a file, so a
+            # re-picked set inherited the previous set's scan and the gate said "waiting for a
+            # look" over pictures nobody had been shown. Same rule as the render segments: anything
+            # cached by name carries the identity of what it was built from.
+            stale = rec.get('set') != list(clips)
+        except Exception:
+            stale = True
+        if stale:
+            scan_set(clips, build_dir)
     rows = _approvals()
     waiting = [c for c in clips if not rows.get(c, {}).get('ok')]
     if waiting:
         out = sheet(clips, os.path.join(build_dir, 'pick_sheet.jpg') if build_dir else None)
+        if out is None and build_dir:
+            # Eighteen frames in one hstack is a command ffmpeg can refuse; the set scan is a
+            # vstack of the per-clip sheets and shows the same frames, so it stands in rather than
+            # leaving the gate with nothing to point at.
+            cand = os.path.join(build_dir, 'frame_scan.jpg')
+            out = cand if os.path.exists(cand) else None
         print('FRAME GATE: waiting for a look at the pick', flush=True)
         for c in clips:
             mark = 'approved' if rows.get(c, {}).get('ok') else 'not looked at yet'
