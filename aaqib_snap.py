@@ -11,11 +11,26 @@
 #
 # It never writes over its input. The snapped file goes through aaqib_accept.py like any other, and
 # the gate's verdict on that file is the one that counts.
-import json, os, sys
+import datetime, json, os, sys
+
+# Main's rule, Dec 6 12:46: past these a snap is not an edge correction any more, it is a real miss
+# wearing one, and the chapter goes back for a re-run instead of being accepted.
+MOVES_MAX = 0.250        # seconds
+FRACTION_MAX = 0.05      # of the chapter's words
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import aaqib_accept as A
+
+
+def bounds(moves, total_words):
+    """(over, fraction, refusal) for a set of moves. Pure, so the rule can be held without audio.
+
+    A move past MOVES_MAX, or more than FRACTION_MAX of a chapter's words moved, is not an edge
+    correction: it is a real miss the snap would hide. Those chapters go back for a re-run."""
+    over = [m for m in moves if m[4] > MOVES_MAX]
+    frac = (len(moves) / float(total_words)) if total_words else 0.0
+    return over, frac, bool(over or frac > FRACTION_MAX)
 
 
 def main(argv):
@@ -35,8 +50,15 @@ def main(argv):
     offs = {}
     if os.path.exists(offp):
         d = json.load(open(offp, encoding='utf-8'))
-        rows = d.get('ayah_offsets') if isinstance(d, dict) else d
-        offs = {int(o['ayah']): float(o['start']) for o in rows}
+        rows = (d.get('ayah_offsets') or d.get('offsets')) if isinstance(d, dict) else d
+        if rows and 'offset_ms' in rows[0]:
+            offs = {int(o['ayah']): float(o['offset_ms']) / 1000.0 for o in rows}
+        elif rows:
+            offs = {int(o['ayah']): float(o['start']) for o in rows}
+        if not offs:
+            print('aaqib_snap: %s carries no ayah offsets I can read; every start would be read as a '
+                  'chapter time' % offp)
+            return 2
     rms = A.rms_frames(audio)
     sil = A.silence_runs(rms)
     moves, refused = [], []
@@ -69,8 +91,34 @@ def main(argv):
     if refused:
         print('aaqib_snap: %d move(s) refused, nothing written' % len(refused))
         return 1
+    total_words = sum(len(r.get('segments') or []) for r in data)
+    over, frac, refuse = bounds(moves, total_words)
+    exc = opt('--exception')
+    if refuse:
+        print('aaqib_snap: %d move(s) past %d ms, and %.1f%% of the words moved (limits %d ms, %.0f%%)'
+              % (len(over), int(MOVES_MAX * 1000), frac * 100, int(MOVES_MAX * 1000),
+                 FRACTION_MAX * 100))
+        for m in over:
+            print('  ! ayah %d word %d: +%.0f ms is a real miss, not an edge' % (m[0], m[1], m[4] * 1000))
+        if not exc:
+            print('aaqib_snap: refusing. This chapter needs a re-run, not a snap. Pass --exception '
+                  '"why" only when the owner has agreed to accept it anyway, and the reason is then '
+                  'recorded in the report the gate and the cache read.')
+            return 3
+        print('aaqib_snap: accepting over the limit under --exception: %s' % exc)
     json.dump(data, open(out, 'w', encoding='utf-8'), ensure_ascii=False)
-    print('aaqib_snap: %d word start(s) moved, wrote %s' % (len(moves), out))
+    rep = {'tool': 'aaqib_snap',
+           'run_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+           'timings': os.path.abspath(tim), 'audio': os.path.abspath(audio),
+           'count': len(moves), 'total_words': total_words, 'fraction': round(frac, 4),
+           'max_move_ms': int(round(max([m[4] for m in moves] or [0]) * 1000)),
+           'moves_max_ms': int(MOVES_MAX * 1000), 'fraction_max': FRACTION_MAX,
+           'moves': [{'ayah': m[0], 'word': m[1], 'from': m[2], 'to': m[3],
+                      'ms': int(round(m[4] * 1000))} for m in moves],
+           'over_bound': [{'ayah': m[0], 'word': m[1], 'ms': int(round(m[4] * 1000))} for m in over],
+           'exception': exc}
+    json.dump(rep, open(out + '.snap.json', 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print('aaqib_snap: %d word start(s) moved, wrote %s and its report' % (len(moves), out))
     return 0
 
 
