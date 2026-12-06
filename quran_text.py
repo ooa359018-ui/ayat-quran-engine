@@ -1,0 +1,139 @@
+# Uthmani text for every chapter, from one recorded source, in the shape the aligners eat.
+#
+#   python3 quran_text.py --build            # text/NNN.json -> text/NNN_text.json for all 114
+#   python3 quran_text.py --build --surah 67 # one chapter
+#   python3 quran_text.py --verify           # counts, basmala handling, provenance present
+#
+# Why a builder instead of reading the API at align time: the text is the reference the whole
+# alignment rests on, so it has to be the same bytes every run and it has to say where it came
+# from. One fetch, recorded, then read locally forever.
+#
+# Why the basmala is stripped: api.alquran.cloud prefixes the basmala to ayah 1 of every chapter
+# except Al-Fatiha (where it is ayah 1) and At-Tawba (which has none). Left in place, the aligner
+# is told that ayah 1 begins with four words the audio does not contain, and every word of that
+# ayah is placed against the wrong stretch of sound. The builder removes it, records it on its own,
+# and --verify proves the rule held for all 114.
+#
+# Output shape (what aaqib_boundaries.py, aaqib_accept.py and colab_align.py already read):
+#   [{"ayah": 1, "surah": 67, "text": "..."}, ...]
+import json, os, re, hashlib, sys, datetime
+
+D = os.environ.get('AYAT_DIR', '/downloads/ayat')
+TXT = os.path.join(D, 'text')
+API = 'https://api.alquran.cloud/v1/surah/%d/quran-uthmani'
+BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
+DIAC = re.compile('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u06DD-\u06DF]')
+
+
+def norm(s):
+    return re.sub(r'\s+', ' ', DIAC.sub('', s)).strip()
+
+
+def opt(k, d=None):
+    return sys.argv[sys.argv.index(k) + 1] if k in sys.argv else d
+
+
+def sha(path):
+    h = hashlib.sha256()
+    with open(path, 'rb') as f:
+        for b in iter(lambda: f.read(1 << 20), b''):
+            h.update(b)
+    return h.hexdigest()
+
+
+def build_one(n):
+    raw_p = os.path.join(TXT, '%03d.json' % n)
+    if not os.path.exists(raw_p):
+        raise SystemExit('missing raw text for surah %d: %s' % (n, raw_p))
+    raw = json.load(open(raw_p, encoding='utf-8'))
+    data = raw['data']
+    ayahs = data['ayahs']
+    if len(ayahs) != data['numberOfAyahs']:
+        raise SystemExit('surah %d: API says %d ayahs, carries %d' % (n, data['numberOfAyahs'], len(ayahs)))
+    texts = [a['text'] for a in ayahs]
+    basmala = None
+    if n not in (1, 9):
+        head = norm(' '.join(texts[0].split()[:4]))
+        if head == norm(BASMALA):
+            basmala = BASMALA
+            texts[0] = ' '.join(texts[0].split()[4:])
+        else:
+            raise SystemExit('surah %d: ayah 1 does not open with the basmala (%r)' % (n, texts[0][:40]))
+    rows = [{'ayah': i + 1, 'surah': n, 'text': t} for i, t in enumerate(texts)]
+    out_p = os.path.join(TXT, '%03d_text.json' % n)
+    json.dump(rows, open(out_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    return {
+        'surah': n,
+        'name': data.get('englishName'),
+        'ayahs': len(rows),
+        'words': sum(len([w for w in norm(r['text']).split()]) for r in rows),
+        'basmala_stripped': bool(basmala),
+        'source_url': API % n,
+        'source_sha256': sha(raw_p),
+        'text_sha256': sha(out_p),
+        'built_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+    }
+
+
+def build(only=None):
+    ns = [only] if only else range(1, 115)
+    man = {}
+    man_p = os.path.join(TXT, 'manifest.json')
+    if os.path.exists(man_p):
+        man = json.load(open(man_p, encoding='utf-8'))
+    for n in ns:
+        m = build_one(n)
+        man['%03d' % n] = m
+        print('%03d  %3d ayahs  %5d words  basmala %s' % (n, m['ayahs'], m['words'],
+                                                         'stripped' if m['basmala_stripped'] else 'n/a'))
+    man['_source'] = 'api.alquran.cloud quran-uthmani (Tanzil Uthmani, Hafs)'
+    man['_note'] = 'basmala is removed from ayah 1 and recorded; surah 1 keeps it as ayah 1, surah 9 has none'
+    json.dump(man, open(man_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1, sort_keys=True)
+    print('manifest: %s' % man_p)
+
+
+def verify():
+    man_p = os.path.join(TXT, 'manifest.json')
+    if not os.path.exists(man_p):
+        raise SystemExit('no manifest: run --build first')
+    man = json.load(open(man_p, encoding='utf-8'))
+    bad, total, words = [], 0, 0
+    for n in range(1, 115):
+        k = '%03d' % n
+        p = os.path.join(TXT, '%s_text.json' % k)
+        if k not in man:
+            bad.append('%s: not in the manifest' % k)
+            continue
+        if not os.path.exists(p):
+            bad.append('%s: manifest entry but no text file' % k)
+            continue
+        rows = json.load(open(p, encoding='utf-8'))
+        if [r['ayah'] for r in rows] != list(range(1, len(rows) + 1)):
+            bad.append('%s: ayah numbers are not 1..%d' % (k, len(rows)))
+        if any(not r['text'].strip() for r in rows):
+            bad.append('%s: an ayah has no text' % k)
+        if man[k]['ayahs'] != len(rows):
+            bad.append('%s: manifest says %d ayahs, file has %d' % (k, man[k]['ayahs'], len(rows)))
+        if man[k]['text_sha256'] != sha(p):
+            bad.append('%s: text changed since it was built' % k)
+        if n not in (1, 9) and not man[k]['basmala_stripped']:
+            bad.append('%s: basmala not recorded as stripped' % k)
+        if n == 9 and man[k]['basmala_stripped']:
+            bad.append('%s: At-Tawba has no basmala but the manifest says one was stripped' % k)
+        total += len(rows)
+        words += sum(len(r['text'].split()) for r in rows)
+    if total != 6236:
+        bad.append('total ayahs %d, Hafs count is 6236' % total)
+    print('%d chapters, %d ayahs, %d words' % (114, total, words))
+    if bad:
+        for b in bad:
+            print('BAD ' + b)
+        raise SystemExit(1)
+    print('all 114 chapters verified')
+
+
+if __name__ == '__main__':
+    if '--verify' in sys.argv:
+        verify()
+    else:
+        build(int(opt('--surah')) if opt('--surah') else None)
