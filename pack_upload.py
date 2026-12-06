@@ -52,6 +52,41 @@ def probe(path):
     }
 
 
+# Main, Dec 6: "Make 120 MB the standing target for every long, expressed as a fraction of the
+# proven ceiling rather than a typed number: use 80% of whatever transport last proved, and let
+# budget() turn that into a rate." The reason is the bad day: 144 MB was 99% of the proven ceiling,
+# and a failed daily upload costs a slot. 80% leaves room, and the picture difference after YouTube's
+# own re-encode is invisible. If a large upload fails once, the next day's target drops to 60%.
+LONG_TARGET_FRACTION = 0.80
+LONG_FALLBACK_FRACTION = 0.60
+TRANSPORT = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'transport_result.json')
+
+
+def proven_ceiling_bytes():
+    """The largest single upload transport has actually carried, or None when nothing is proven."""
+    try:
+        d = json.load(open(TRANSPORT, encoding='utf-8'))
+    except Exception:
+        return None
+    if not d.get('ok'):
+        return None
+    n = d.get('bytes')
+    return int(n) if isinstance(n, (int, float)) and n > 0 else None
+
+
+def long_target_mb(fallback=False):
+    """The standing target for a long, in decimal MB: a fraction of what transport proved.
+
+    Never a typed number, so the target follows the evidence: prove a bigger upload and every long
+    gets it, on the next pack, with no edit here.
+    """
+    n = proven_ceiling_bytes()
+    if not n:
+        return None
+    frac = LONG_FALLBACK_FRACTION if fallback else LONG_TARGET_FRACTION
+    return round(n * frac / 1e6, 1)
+
+
 def shape_for(video_kbps, src_w=None, src_h=None):
     """The largest 16:9 canvas this video rate can carry, inside the master's own size.
 
