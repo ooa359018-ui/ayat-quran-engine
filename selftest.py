@@ -878,6 +878,26 @@ def t_digest_skips_non_posts():
     assert 'NOT POSTED' in src, 'digest_facts no longer says what was deliberately not posted'
 
 
+def t_certification_knows_the_audio_floor():
+    """A slot may not certify a file the evening board would block.
+
+    On Dec 6 the audio floor landed in prep's board at 07:25 and slot.py went on certifying the
+    47 kbps Yasin long READY until 11:14, so the noon slot would have uploaded a file prep calls
+    BLOCKED. The floor is now read inside the certification and inside the status board, and this
+    pins the rule rather than the wiring: the blocker itself has to fire at 47k and not at 94k.
+    """
+    import prep
+    assert prep.audio_floor_blocker('long', 47), '47k audio passed the floor'
+    assert prep.audio_floor_blocker('long', 94) is None, '94k audio was refused'
+    # The floor is Main's rule for the long only; a short runs above it and was never named.
+    assert prep.audio_floor_blocker('short', 40) is None
+    # An unreadable rate is not a refusal: the loudness and stream checks own that.
+    assert prep.audio_floor_blocker('long', None) is None
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'slot.py'),
+               encoding='utf-8').read()
+    assert 'audio_floor_blocker' in src, 'certification no longer consults the audio floor'
+
+
 def t_pack_chunked_shares_the_audio_rule():
     """The resumable packer must not drift back to its own bitrate maths.
 
@@ -1340,6 +1360,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('digest skips non-posts', t_digest_skips_non_posts),
                  ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
                  ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
+                 ('certification knows the audio floor', t_certification_knows_the_audio_floor),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
