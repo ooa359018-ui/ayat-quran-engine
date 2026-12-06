@@ -643,6 +643,32 @@ def t_thumbnail_from_a_still_and_mime():
     assert "type:'image/jpeg'" in fin, 'the File is still built as video/mp4'
 
 
+def t_thumbnail_legibility():
+    """A thumbnail that would bury the words under a bright patch is blocked at certification.
+
+    The gate used to run only inside thumb.py, so it only ever saw images thumb.py made. A
+    thumbnail built by hand or copied from a bright video frame reached the channel unchecked.
+    """
+    import shutil, tempfile
+    from PIL import Image
+    import prep, thumbgate
+    tmp = tempfile.mkdtemp()
+    bright = os.path.join(tmp, 'bright.jpg')
+    Image.new('RGB', (1280, 720), (238, 238, 238)).save(bright, quality=90)
+    assert thumbgate.problem(bright), 'a near-white thumbnail passed the legibility gate'
+    dark = os.path.join(tmp, 'dark.jpg')
+    Image.new('RGB', (1280, 720), (12, 12, 14)).save(dark, quality=90)
+    assert thumbgate.problem(dark) is None, thumbgate.problem(dark)
+    src = '/downloads/ayat/surah36/full/upload.mp4'
+    if os.path.exists(src):
+        os.makedirs(os.path.join(tmp, 'full'), exist_ok=True)
+        os.symlink(src, os.path.join(tmp, 'full', 'upload.mp4'))
+        shutil.copy(bright, os.path.join(tmp, 'thumb.jpg'))
+        b, _ = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', tmp,
+                               os.path.join(tmp, 'captions'))
+        assert any('too bright' in x for x in b), 'the slot certified a bright thumbnail: %r' % (b,)
+
+
 def t_prep_stale_upload():
     """A browser copy older than its master must be a blocker, not a READY."""
     import tempfile, time, prep
@@ -731,6 +757,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('status measures the file', t_status_measures_the_file),
                  ('long needs a thumbnail', t_long_needs_a_thumbnail),
                  ('thumbnail from a still', t_thumbnail_from_a_still_and_mime),
+                 ('thumbnail legibility', t_thumbnail_legibility),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
