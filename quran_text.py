@@ -16,7 +16,7 @@
 #
 # Output shape (what aaqib_boundaries.py, aaqib_accept.py and colab_align.py already read):
 #   [{"ayah": 1, "surah": 67, "text": "..."}, ...]
-import json, os, re, hashlib, sys, datetime
+import json, os, re, hashlib, sys, datetime, unicodedata
 
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 TXT = os.path.join(D, 'text')
@@ -27,6 +27,20 @@ DIAC = re.compile('[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u06DD-\u
 
 def norm(s):
     return re.sub(r'\s+', ' ', DIAC.sub('', s)).strip()
+
+
+def words_of(text):
+    """The word list every consumer has to agree on. A token with no letter in it is a waqf mark
+    (\u06d6-\u06ed), not a word: it is folded onto the word before it, exactly as build_surah.words
+    does. Left as its own token it inflates the count the aligner is given and the builder is
+    checked against, and the gate then refuses a good timings file for being 'words short'."""
+    out = []
+    for w in (text or '').split():
+        if any(unicodedata.category(c) == 'Lo' for c in w):
+            out.append(w)
+        elif out:
+            out[-1] += ' ' + w
+    return out
 
 
 def opt(k, d=None):
