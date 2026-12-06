@@ -125,7 +125,10 @@ def _cut_words(text, limit):
     return (cut[:sp] if sp > limit // 2 else cut).rstrip()
 
 
-def build(name, ref, kind='short', part=None, url=None):
+def build(name, ref, kind='short', part=None, url=None, credit=None):
+    """Build the four captions. `credit` is the attribution the audio's licence requires
+    (aaqib_audio.credit_for), appended where a reader will see it. A share-alike recording that
+    ships without it is a licence breach, so the caller passes it rather than remembering."""
     name = check_name(name)
     reciter = 'عبدالباسط عبدالصمد'
     hook = hook_for(f'{name}{ref}{part}')
@@ -140,10 +143,14 @@ def build(name, ref, kind='short', part=None, url=None):
         title = _cut_words(title, TITLE_MAX - 3) + '...'
     yt_tags = TAGS + (' #shorts' if kind != 'full' else '')
     yt_desc = f'{title}\n\nتلاوة بصوت الشيخ {reciter} رحمه الله.\n{yt_tags}'
+    if credit:
+        yt_desc = f'{yt_desc}\n{credit}'
     # One line, always. The Studio caption field keeps only the last line of a value that
     # contains a line break, which is how the noon long lost its title on Dec 5.
     tiktok = f'{title} {TAGS}'
     body = f'سورة {name} {ref}\n{hook}\n{TAGS}'
+    if credit:
+        body = f'{body}\n{credit}'
     x = body + (f'\n{url}' if url else '')
     if _x_len(x) > X_MAX:
         room = X_MAX - (_x_len(url) + 1 if url else 0)
