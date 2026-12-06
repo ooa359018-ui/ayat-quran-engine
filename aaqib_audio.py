@@ -131,6 +131,35 @@ def fetch_missing():
             print('FAILED %03d: %s' % (s, ex))
 
 
+# Main's rule, Dec 6 15:48: the 92 CC0 chapters are the universe. A CC BY-SA chapter is not
+# shipped on a credit-only reading, because ShareAlike would attach to the video built from it and
+# the channel has no delivery route that satisfies it. Credit is not a licence.
+PUBLISHABLE = ('CC0-1.0',)
+
+
+def refuse_unless_publishable(chapter):
+    """Stop a build whose chapter cannot be published, and say which rule refused it.
+
+    Called before anything is cut or rendered, so a chapter that cannot air never becomes a
+    finished file somebody might upload. A chapter with no licence record is refused as well: an
+    unrecorded licence is not a permissive one.
+    """
+    k = '%03d' % int(chapter)
+    e = (load() or {}).get(k) or {}
+    lic = e.get('licence')
+    if lic in PUBLISHABLE:
+        return
+    if lic == 'CC-BY-SA-4.0':
+        raise SystemExit(
+            'chapter %s is CC BY-SA 4.0, so it is off the rotation: ShareAlike would attach to '
+            'the video built from it and the channel has no delivery route that satisfies it. '
+            'Credit is not a licence, and a credit line is not permission. Use a CC0 chapter.' % k)
+    raise SystemExit(
+        'chapter %s has no publishable licence recorded (%r), so a video built from it would have '
+        'unknown terms: refusing to build it. Record the licence with aaqib_audio.py --plan.' %
+        (k, lic))
+
+
 def verify(require_all=False):
     # A verify that fails because 100 chapters have not been downloaded yet is a verify nobody
     # runs. Coverage is reported; it is only a failure when the caller asks for all of it. What is
