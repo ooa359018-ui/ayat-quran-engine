@@ -148,12 +148,21 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
         dur = min(seg, T - t0)
         lp = os.path.join(parts, '_seg%02d.txt' % i)
         sp = os.path.join(parts, '_seg%02d.mp4' % i)
-        if os.path.exists(sp) and abs(duration(sp) - dur) < 0.35:
-            print('segment %d already rendered' % i, flush=True)
-            segs.append(sp)
-            t0 += dur
-            i += 1
-            continue
+        if os.path.exists(sp):
+            try:
+                done = abs(duration(sp) - dur) < 0.35
+            except Exception:
+                # A segment cut short by a killed run is not a finished segment. ffprobe cannot
+                # read it, and trusting the file because it exists stopped every resume on the
+                # same truncated file: the Dec 11 Kahf build died four times on _seg03.mp4.
+                print('segment %d is unreadable - rebuilding it' % i, flush=True)
+                done = False
+            if done:
+                print('segment %d already rendered' % i, flush=True)
+                segs.append(sp)
+                t0 += dur
+                i += 1
+                continue
         if budget and time.time() - started > budget:
             print('budget reached after %d segment(s); %d of %.1f s rendered, run again to continue'
                   % (i, t0, T), flush=True)
