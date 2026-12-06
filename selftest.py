@@ -1394,6 +1394,16 @@ def t_quran_text_basmala():
         assert rows[0]['text'].startswith('بِسْمِ'), rows[0]['text']
         raw(9, ['بَرَآءَةٌ مِّنَ ٱللَّهِ'])
         assert Q.build_one(9)['basmala_stripped'] is False
+        m = Q.build_one(112)
+        assert Q.raw_problem('112', m) is None
+        rawp = os.path.join(Q.TXT, '112.json')
+        body = open(rawp, 'rb').read()
+        open(rawp, 'wb').write(body.replace(b'{', b'{ ', 1))
+        assert Q.raw_problem('112', m) == 'changed', 'a re-fetched raw response went unnoticed'
+        open(rawp, 'wb').write(body)
+        assert Q.raw_problem('112', m) is None
+        os.remove(rawp)
+        assert Q.raw_problem('112', m) == 'raw', 'a missing raw response was reported as fine'
         raw(50, ['قٓ وَٱلْقُرْءَانِ ٱلْمَجِيدِ'])
         try:
             Q.build_one(50)
