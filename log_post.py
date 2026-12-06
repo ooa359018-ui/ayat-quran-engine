@@ -119,6 +119,27 @@ def add(args):
     return 0
 
 
+def pause(args):
+    """Record a deliberate pause on a platform, with the reason, so the log stays honest.
+
+    Main, Dec 6: TikTok classes the account as automated, so browser uploads stop for three days.
+    That is a decision, not a failure, and the board must not read it as a missing post or the
+    digest as a broken upload.
+    """
+    rec = {'at': _at(args.get('at')), 'platform': args.get('platform', 'tiktok'),
+           'status': 'paused', 'kind': args.get('kind', 'short')}
+    for k in ('reason', 'slot', 'until'):
+        if args.get(k):
+            rec[k] = args[k]
+    if not rec.get('reason'):
+        print('refusing to record a pause with no reason: a silent skip reads as a failure')
+        return 2
+    with open(LOG, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -132,6 +153,8 @@ def main(argv):
             i += 1
     if cmd == 'add':
         return add(args)
+    if cmd == 'pause':
+        return pause(args)
     if cmd == 'list':
         sel = [r for r in rows()
                if ('day' not in args or r['at'].startswith(args['day']))
