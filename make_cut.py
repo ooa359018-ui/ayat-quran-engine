@@ -111,6 +111,13 @@ if BASIT:
            TAG, str(NC), '--no-basmala']
     print('  ' + ' '.join(cmd[1:]), flush=True)
     r = subprocess.run(cmd, env=env)
+    if r.returncode in (3, 4):
+        # The frame gate stopped the build after the pick. 3 is a refusal (a denied or palette-breaking
+        # clip), 4 is a wait (the pick needs a human look). Neither is a failed render, and saying so
+        # matters: the pick is cached, so the next run resumes instead of picking again.
+        print('the frame gate stopped the cut before the render: %s'
+              % ('refused' if r.returncode == 3 else 'waiting for a look at the pick'), flush=True)
+        raise SystemExit(r.returncode)
     if r.returncode:
         die('the cut build failed')
     cut = os.path.join(D, 'surah%d' % S, TAG, 'small.mp4')
