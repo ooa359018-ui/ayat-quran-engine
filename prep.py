@@ -308,13 +308,19 @@ def pool_line():
     """
     import backgrounds
     per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '3'))
-    per_day = per_video * int(os.environ.get('AYAT_VIDEOS_PER_DAY', '3'))
+    # The noon long asks make_part for six clips, not three, so a day costs twelve clips and not
+    # nine. Counting it as three made the runway read a third longer than it was: the board said
+    # three days left when the pool had two.
+    long_clips = int(os.environ.get('AYAT_LONG_CLIPS', '6'))
+    shorts = int(os.environ.get('AYAT_SHORTS_PER_DAY', '2'))
+    per_day = per_video * shorts + long_clips
     try:
         free = len(backgrounds.free_clips())
     except Exception as exc:                      # a broken pool must not stop a prep run
         return 'pool  ? clips free (could not read pool.json: %s)' % exc, []
     videos, days = free // per_video, free // per_day
-    line = 'pool  %d clips free = %d video(s) = %d day(s) of backgrounds' % (free, videos, days)
+    line = ('pool  %d clips free = %d video(s) = %d day(s) of backgrounds (a day costs %d)'
+            % (free, videos, days, per_day))
     warn = []
     if days < 3:
         warn.append('background pool has %d day(s) left: fetch and vet clips before it runs dry'
