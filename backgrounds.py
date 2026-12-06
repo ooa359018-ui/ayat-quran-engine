@@ -150,6 +150,22 @@ MANUAL_DENY = {
     'coverr-virtual-reality-in-nature',  # rejected on a contact sheet 2026-12-06
     'coverr-vr-experience-in-lush-forest',  # rejected on a contact sheet 2026-12-06
     'coverr-yachts-near-mountains-6947',  # rejected on a contact sheet 2026-12-06
+    'coverr-a-beautiful-sunrise-in-lisbon-4121',  # rejected on a contact sheet 2026-12-06
+    'coverr-a-train-surrounded-by-snow-enters-a-tunnel-5227',  # rejected on a contact sheet 2026-12-06
+    'coverr-children-playing-at-salote-lake-5028',  # rejected on a contact sheet 2026-12-06
+    'coverr-chilling-by-the-river-3632',  # rejected on a contact sheet 2026-12-06
+    'coverr-cozy-beach-outing-on-a-cloudy-day',  # rejected on a contact sheet 2026-12-06
+    'coverr-dnipro-river-view-7367',  # rejected on a contact sheet 2026-12-06
+    'coverr-flags-waving-under-clear-blue-sky',  # rejected on a contact sheet 2026-12-06
+    'coverr-forest-writing-retreat',  # rejected on a contact sheet 2026-12-06
+    'coverr-futuristic-knight-in-snowy-tunnel',  # rejected on a contact sheet 2026-12-06
+    'coverr-hanging-out-by-the-river-9359',  # rejected on a contact sheet 2026-12-06
+    'coverr-heading-into-the-sea-2156',  # rejected on a contact sheet 2026-12-06
+    'coverr-kids-playing-at-salote-lake-in-vilnius-2862',  # rejected on a contact sheet 2026-12-06
+    'coverr-lake-tekapo-in-new-zealand-424',  # rejected on a contact sheet 2026-12-06
+    'coverr-natures-desk-outdoor-writing-session',  # rejected on a contact sheet 2026-12-06
+    'coverr-open-gate-covered-in-snow-7703',  # rejected on a contact sheet 2026-12-06
+    'coverr-riding-the-waves-5758',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
