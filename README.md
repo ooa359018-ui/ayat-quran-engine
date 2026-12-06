@@ -52,12 +52,22 @@ Requires ffmpeg (with libraqm), Python 3, Pillow.
 Shorts at 5:00 and 10:00 Cairo, the long surah at 12:00, Al-Kahf on Fridays. Prep the next day at
 6 PM. Hourly comment pass and digest at :40. Ten-minute improvement cycles in between.
 
+## The comment pass reads the page before it says zero
+A page that did not render is not zero comments (Main, Dec 6). Pipe every platform's comment-page
+text through `python3 comments_check.py --platform youtube --file /tmp/page.txt`. It prints the
+digest line, and exits 3 when the page was a wall, an empty shell or a bot check, so the digest
+says UNREADABLE with the reason instead of a quiet inbox nobody actually read. The post list works
+the same way: `digest_facts.py` counts a row as a post only when it carries a URL, and prints the
+paused or refused markers as NOT POSTED, because a pause marker once read as two uploads.
+
 ## Backgrounds: real footage, no repeats (updated Dec 4)
 Target look (taken from @abo.3aid, the account the user wants us to match): real cinematic
 stock footage (misty forests, autumn leaves, mountains and clouds, golden-hour fields,
 mosque/old-town architecture), muted moody grade, 1-3 big white Arabic words centred.
 Rule from the user: every video must use backgrounds that no earlier video used.
-- `pool.json` lists the hand-vetted Coverr clips (no people, no watermarks).
+- `pool.json` lists the hand-vetted clips from Coverr and Mixkit (no people, no watermarks).
+  Mixkit slugs carry no descriptive words, so for that source the contact sheet is the only
+  people/city check: `python3 vet.py --sheet --limit 12`, then `--keep`/`--reject`.
   `python3 fetch_pool.py` downloads them to `$AYAT_DIR/pool`.
 - `backgrounds.py` picks clips never used before, records them in `backgrounds_used.json`,
   grades them, ping-pongs each clip so loops are smooth and cuts between them.
