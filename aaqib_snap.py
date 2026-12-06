@@ -49,15 +49,11 @@ def main(argv):
     offp = opt('--offsets') or (tim[:-5] + '_offsets.json')
     offs = {}
     if os.path.exists(offp):
-        d = json.load(open(offp, encoding='utf-8'))
-        rows = (d.get('ayah_offsets') or d.get('offsets')) if isinstance(d, dict) else d
-        if rows and 'offset_ms' in rows[0]:
-            offs = {int(o['ayah']): float(o['offset_ms']) / 1000.0 for o in rows}
-        elif rows:
-            offs = {int(o['ayah']): float(o['start']) for o in rows}
-        if not offs:
-            print('aaqib_snap: %s carries no ayah offsets I can read; every start would be read as a '
-                  'chapter time' % offp)
+        import offsets as OFF
+        try:
+            offs = {a: st for a, (st, _) in OFF.read(offp).items()}
+        except (ValueError, KeyError, OSError) as e:
+            print('aaqib_snap: %s' % e)
             return 2
     rms = A.rms_frames(audio)
     sil = A.silence_runs(rms)
