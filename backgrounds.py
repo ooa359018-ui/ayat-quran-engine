@@ -187,11 +187,12 @@ def _disk_used(root=None):
 
 def free_clips():
     used = {u['clip'] for u in _load()['used']} | _disk_used()
+    denied = _denied()
     out = []
     for c in json.load(open(POOL))['clips']:
         if c in used:
             continue
-        if _banned(c) or c in MANUAL_DENY:
+        if _banned(c) or c in MANUAL_DENY or c in denied:
             continue
         out.append(c)
     return out
@@ -217,7 +218,15 @@ def reserve(video_name, n):
     against the owner's rule that every video gets footage no earlier video used. A kill now
     leaves its clips reserved; release() is how a scrapped video gives them back.
     """
-    clips = pick(video_name, n)
+    # A reservation is per video, not per attempt. Re-picking on every attempt gave a killed
+    # build a fresh set of clips each time, so the segment and piece caches (keyed by clip) never
+    # hit, the background never finished, and every retry burned three more clips: five attempts
+    # on one طه short spent fifteen. The clips already recorded for this video are its clips.
+    reg = _load()
+    mine = [u['clip'] for u in reg['used'] if u.get('video') == video_name]
+    if len(mine) >= n:
+        return mine[:n]
+    clips = mine + pick(video_name, n - len(mine))
     commit(clips, video_name)
     return clips
 
@@ -271,6 +280,41 @@ def release(video_name):
     reg['used'] = keep
     _save(reg)
     return dropped
+
+
+DENY = os.path.join(D, 'deny.json')
+
+
+def _denied():
+    """Clips rejected by a gate at build time, not only on a contact sheet.
+
+    The readability gate is the only thing that sees a clip on the real canvas, and when it fails
+    the build used to raise and leave the footage in the pool for the next day. A rejection that
+    does not follow the clip is not a rejection: this file is where a failed render puts it.
+    """
+    try:
+        return {d['clip'] for d in json.load(open(DENY, encoding='utf-8'))}
+    except (OSError, ValueError, KeyError, TypeError):
+        return set()
+
+
+def deny(clips, reason):
+    """Record clips that failed a gate, so no later build picks them again."""
+    rows = []
+    try:
+        rows = json.load(open(DENY, encoding='utf-8'))
+    except (OSError, ValueError):
+        rows = []
+    have = {r['clip'] for r in rows}
+    added = []
+    for c in clips:
+        if c not in have:
+            rows.append({'clip': c, 'reason': reason,
+                         'date': datetime.date.today().isoformat()})
+            added.append(c)
+    if added:
+        json.dump(rows, open(DENY, 'w'), ensure_ascii=False, indent=1)
+    return added
 
 
 # Prepared segments live here: see _segment for why this cache exists.
@@ -440,8 +484,12 @@ def make_background(out, duration, video_name, n_clips=3, grade=True):
         print('  warning: could not write bgcache_log.jsonl: %s' % exc, flush=True)
     lst = f'{tmp}/list.txt'
     open(lst, 'w').write(''.join(f"file '{p}'\n" for p in pieces))
+    # Written through a .part name and renamed: a build killed inside this concat used to leave a
+    # base.mp4 that was newer than the audio and short, which the reuse check then trusted.
+    part = out + '.part.mp4'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
-                    '-c', 'copy', out], check=True)
+                    '-c', 'copy', part], check=True)
+    os.replace(part, out)
     if not (os.path.exists(out) and os.path.getsize(out) > 0):
         release(video_name)
         raise RuntimeError(f'background render produced no file: {out} (clips released)')
