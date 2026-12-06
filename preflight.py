@@ -20,6 +20,26 @@ SHORTFALL_S = 0.5
 BROWSER_MB_CAP = {'tiktok': 25.0}
 
 
+def clean_upload_copy(f, title):
+    """The path to upload: a copy named after the post's own title, or the file itself.
+
+    The TikTok upload page copies the file's name into the caption box, which is how
+    "5-short_v1" ended up in front of an Arabic caption. A slug in the name gets a copy under
+    /tmp/ayat-upload named from the title. Returns f unchanged when the name is already clean or
+    there is no title to name a copy with, so callers can compare the two and only print when
+    they differ.
+    """
+    stem = os.path.splitext(os.path.basename(f))[0]
+    if not title or not re.search(r'[-_]', stem):
+        return f
+    safe = re.sub(r'\s+', ' ', re.sub(r'[\\/:*?"<>|]', ' ', title)).strip()
+    dest = os.path.join('/tmp/ayat-upload', safe + os.path.splitext(f)[1])
+    os.makedirs(os.path.dirname(dest), exist_ok=True)
+    if not os.path.exists(dest) or os.path.getsize(dest) != os.path.getsize(f):
+        shutil.copy2(f, dest)
+    return dest
+
+
 def shortfall(render_s, audio_s):
     """Seconds by which a render falls short of its audio, or 0 when it covers it."""
     try:
@@ -110,21 +130,14 @@ def main(argv):
         bad.append('already posted on ' + args['platform'])
     # The uploaded file's own name is what TikTok drops into the caption box, so a slug in the
     # file name is exactly how "5-short_v1" reached a post. Ship a clean-named copy to upload.
-    clean = f
     stem = os.path.splitext(os.path.basename(f))[0]
-    if re.search(r'[-_]', stem):
-        title = args.get('title')
-        if not title:
-            bad.append('file name carries a slug and there is no --title to name a clean copy')
-        else:
-            safe = re.sub(r'\s+', ' ', re.sub(r'[\\/:*?"<>|]', ' ', title)).strip()
-            dest = os.path.join('/tmp/ayat-upload', safe + os.path.splitext(f)[1])
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            if not os.path.exists(dest) or os.path.getsize(dest) != os.path.getsize(f):
-                shutil.copy2(f, dest)
-            clean = dest
-            print('--- upload name')
-            print('file name carries a slug; upload this copy instead: %s' % dest)
+    slug = bool(re.search(r'[-_]', stem))
+    clean = clean_upload_copy(f, args.get('title'))
+    if clean == f and slug and not args.get('title'):
+        bad.append('file name carries a slug and there is no --title to name a clean copy')
+    elif clean != f:
+        print('--- upload name')
+        print('file name carries a slug; upload this copy instead: %s' % clean)
     if args.get('title'):
         if run('caption', [sys.executable, os.path.join(HERE, 'captions.py'), '--check', args['title']]):
             bad.append('caption check')
