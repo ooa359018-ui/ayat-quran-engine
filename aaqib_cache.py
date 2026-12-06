@@ -120,6 +120,20 @@ def set_entry(n, status, timings=None, gate=None, note=None):
                      ('bar_ms', 'bar', 'passed', 'pass', 'max_drift_ms', 'drift_ms',
                       'joins_ok', 'joins_total', 'probes', 'run_at', 'tool')}
         e['gate'] = {kk: v for kk, v in e['gate'].items() if v is not None}
+        # A snap is an edge correction, and the gate report carries its own account of itself. An
+        # acceptance that leans on a snapped real miss has to say so: without an exception on the
+        # record the chapter goes back for a re-run, whatever the gate's verdict line says.
+        sn = g.get('snap')
+        if sn:
+            if sn.get('over_bound') and not sn.get('exception'):
+                raise SystemExit('%s: the timings carry a snapped move of %s ms, past the %s ms '
+                                 'limit, and no exception is recorded. A re-run is the answer, not '
+                                 'an acceptance' % (k, [o.get('ms') for o in sn['over_bound']],
+                                                    sn.get('moves_max_ms')))
+            if sn.get('exception') and not note:
+                e['note'] = 'accepted on a snap over the limit: %s' % sn['exception']
+            e['snap'] = {kk: sn.get(kk) for kk in
+                         ('count', 'total_words', 'max_move_ms', 'over_bound', 'exception')}
     m[k] = e
     save(m)
     return e
