@@ -222,6 +222,8 @@ MANUAL_DENY = {
     'mixkit-night-40640',  # rejected on a contact sheet 2026-12-06
     'mixkit-night-41375',  # rejected on a contact sheet 2026-12-06
     'mixkit-rain-2846',  # rejected on a contact sheet 2026-12-06
+    'pexels-11081181-high-trees-in-forest-in-winter',  # rejected on a contact sheet 2026-12-06
+    'pexels-14164051-clouds-and-stars-on-night-sky',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
@@ -230,6 +232,48 @@ MANUAL_DENY = {
 def _banned(slug):
     """Words in a clip slug that put it outside the approved look, if any."""
     return sorted(set(slug.lower().split('-')) & BANNED_TOKENS)
+
+
+DENIED_FILE = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'denied.json')
+
+
+def denied_slugs():
+    """Every clip a contact sheet has turned down: the inline set plus the durable file.
+
+    MANUAL_DENY lives in this module, so a reject edits tracked code, and that edit is easy to
+    lose: sync.py --force resets tracked files to origin. On Dec 6 a clip rejected at 10:33 came
+    back on the next sheet at 10:36 for exactly that reason, its deny line never committed. The
+    file below sits outside the repo next to the pool, so no reset can erase it.
+    """
+    out = set(MANUAL_DENY)
+    try:
+        out |= set(json.load(open(DENIED_FILE)).get('slugs') or [])
+    except Exception:
+        pass
+    try:  # clips a build gate already refused: the same file the gate writes
+        out |= {r['clip'] for r in json.load(open(os.path.join(
+            os.environ.get('AYAT_DIR', '/downloads/ayat'), 'deny.json')))
+            if isinstance(r, dict) and r.get('clip')}
+    except Exception:
+        pass
+    return out
+
+
+def deny_durable(slug):
+    """Record a sheet rejection in the durable file. True when it was not already there.
+
+    Not named deny(): that one already exists further down for gate failures, and shadowing it
+    would break every caller that passes (clips, reason).
+    """
+    try:
+        d = json.load(open(DENIED_FILE))
+    except Exception:
+        d = {'slugs': []}
+    if slug in d['slugs']:
+        return False
+    d['slugs'].append(slug)
+    json.dump(d, open(DENIED_FILE, 'w'), indent=1)
+    return True
 
 
 def _load():
