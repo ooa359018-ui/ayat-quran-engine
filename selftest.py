@@ -1776,6 +1776,24 @@ def t_transport_record_refuses_a_bad_record():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree():
+    """make_cut is a script, so it is checked at the source: one plan, and both routes wired.
+
+    The arithmetic was moved into cut_plan so it could be tested without a tree or a render, and a
+    second copy inside make_cut would be the copy that drifts - that is exactly what happened once,
+    when a sync put back the inline version. --basit is the route that matters for the rotation that
+    ships today: without it the cut only exists for aaqib chapters, and a long over the cap on the
+    live tree has no short-form copy.
+    """
+    src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'make_cut.py'),
+               encoding='utf-8').read()
+    assert 'from cut_plan import plan_cut' in src, 'make_cut stopped using the tested plan'
+    assert 'plan_cut(spans' in src, 'make_cut no longer plans through cut_plan'
+    assert "'--basit'" in src, 'make_cut lost the live-tree route'
+    assert 'make_part.py' in src, 'the live-tree route no longer builds through make_part'
+    assert 'BUDGET_BITS' not in src, 'the inline copy of the plan is back in make_cut'
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1848,7 +1866,9 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate),
                  ('an over-cap long needs a real transport result', t_transport_proof_needs_a_real_result),
                  ('the size cap is not waved through', t_the_cap_is_not_waved_through),
-                 ('the transport record refuses a bad record', t_transport_record_refuses_a_bad_record))
+                 ('the transport record refuses a bad record', t_transport_record_refuses_a_bad_record),
+                 ('the cut uses the tested plan and runs on the live tree',
+                  t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
