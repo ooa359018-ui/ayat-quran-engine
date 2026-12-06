@@ -9,6 +9,8 @@
 # per-ayah wavs and a segments file, then let the normal builder and renderer run unchanged.
 import json, os, shutil, subprocess, sys
 
+from quran_text import words_of
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
@@ -72,7 +74,7 @@ if TIMINGS:
     gate_text = os.path.join(M, 'gate_text.json')
     rows = []
     for k in sorted(txt, key=int):
-        ws = txt[k].split()
+        ws = words_of(txt[k])
         if int(k) == 1:
             # Same rule build_surah uses: strip the basmala only when ayah 1 opens with it, or the
             # gate would count four words fewer than the builder renders and refuse a good file.
@@ -121,7 +123,7 @@ else:
     for a in range(1, A1 + 1):
         w = wave.open(os.path.join(M, '%03d.wav' % a))
         dur = w.getnframes() / float(w.getframerate())
-        words = len([x for x in txt[str(a)].split()]) - (4 if a == 1 else 0)
+        words = len(words_of(txt[str(a)])) - (4 if a == 1 else 0)
         segs.append({'surah': S, 'ayah': a, 'segments': [[0, max(words, 1), 0, int(dur * 1000)]],
                      'stats': {'insertions': 0, 'deletions': 0, 'transpositions': 0}})
     json.dump(segs, open(align, 'w'))
