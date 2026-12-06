@@ -98,7 +98,10 @@ def _prep_ready():
 if _prep_ready():
     print('prep cached, rendering only:', P)
 else:
-    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
+    # A short opens on its ayat: the everyayah source has no basmala slice, and a chapter build
+    # on the aaqib path is where the basmala belongs.
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG,
+                    '--no-basmala'], check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 # What this short was built for, beside the file. slot.py checks the caption's ayah range against
