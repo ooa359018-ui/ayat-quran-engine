@@ -1,5 +1,5 @@
 # The day's board: which slots have gone out, which are still missing.
-#   python3 status.py [--day 2026-12-05] [--json]
+#   python3 status.py [--day 2026-12-05] [--json] [--week N]
 # Slots are the owner's schedule in Cairo time (short 5:00, short 10:00, long 12:00). A slot whose
 # time has passed today with no post in posts.jsonl exits 1, so a missed slot shows up in the hourly
 # digest instead of being noticed by the owner first.
@@ -14,6 +14,9 @@ EXPECTED = ('youtube', 'tiktok', 'x', 'threads', 'pinterest')
 # A slot goes out a little early when the render and upload finish ahead of time, so a slot
 # owns posts from LEAD minutes before its start until LEAD before the next slot.
 LEAD = datetime.timedelta(minutes=30)
+# Where the surah folders live. Read from the environment so a test can point the week view at a
+# scratch directory instead of the real library.
+AYAT = os.environ.get('AYAT_DIR', '/downloads/ayat')
 
 
 def board(date):
@@ -46,6 +49,54 @@ def board(date):
     return out
 
 
+def _dur(path):
+    """Duration in seconds of a pack, or None. The week view reads it so a 21 MB file that is
+    actually a truncated render cannot read as ready."""
+    import subprocess
+    r = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                        '-of', 'csv=p=0', path], capture_output=True, text=True)
+    try:
+        return float((r.stdout or '').strip())
+    except ValueError:
+        return None
+
+
+def week(days, today=None):
+    """Readiness for the next N days, one line each: surah, prep, long pack, slot states.
+
+    The hourly digest used to answer "is tomorrow ready" by opening each surah folder by hand, and
+    a missing prep only surfaced when a build failed at 11:25. This is the same answer in one call.
+    """
+    import queue as surah_queue
+    today = today or datetime.date.today()
+    q = surah_queue.load()
+    rows = []
+    for i in range(days):
+        date = today + datetime.timedelta(days=i)
+        e = surah_queue.pick(q, date)
+        row = {'date': date.isoformat(), 'weekday': date.strftime('%a'),
+               'surah': e['n'] if e else None, 'name': e['name'] if e else None,
+               'why': e.get('reason', '') if e else 'rotation exhausted',
+               'prep': '', 'pack': '', 'pack_s': None, 'pack_mb': None,
+               'slots': [s['state'] for s in board(date)]}
+        if e:
+            d = os.path.join(AYAT, 'surah%d' % e['n'])
+            t = os.path.join(d, 't.json')
+            ayahs = len(json.load(open(t, encoding='utf-8'))) if os.path.exists(t) else 0
+            wavs = len([f for f in os.listdir(d) if f.endswith('.wav')]) if os.path.isdir(d) else 0
+            row['prep'] = '%d/%d' % (wavs, ayahs) if ayahs else ('dir' if os.path.isdir(d) else '-')
+            pack = os.path.join(d, 'full', 'upload.mp4')
+            if os.path.exists(pack):
+                secs = _dur(pack)
+                mb = os.path.getsize(pack) / 1e6   # decimal MB, the unit the board and the digests quote
+                row['pack'] = 'READY'
+                row['pack_s'], row['pack_mb'] = secs, mb
+            else:
+                row['pack'] = 'building' if os.path.isdir(os.path.join(d, 'full')) else 'missing'
+        rows.append(row)
+    return rows
+
+
 def main(argv):
     args, i = {}, 1
     while i < len(argv):
@@ -57,6 +108,20 @@ def main(argv):
         else:
             i += 1
     date = datetime.date.fromisoformat(args['day']) if args.get('day') else datetime.date.today()
+    if args.get('week'):
+        n = int(args['week']) if args['week'] is not True else 7
+        rows = week(n, today=date)
+        if args.get('json'):
+            print(json.dumps({'from': date.isoformat(), 'days': rows}, ensure_ascii=False))
+        else:
+            for r in rows:
+                pack = r['pack']
+                if r['pack_s']:
+                    pack += ' %5.1fs %5.1f MB' % (r['pack_s'], r['pack_mb'])
+                print('%s %-3s %-3s %-10s prep %-6s long %-24s slots %s'
+                      % (r['date'], r['weekday'], r['surah'] or '-', r['name'] or '-',
+                         r['prep'], pack, '/'.join(r['slots'])))
+        return 0
     b = board(date)
     if args.get('json'):
         print(json.dumps({'date': date.isoformat(), 'slots': b}, ensure_ascii=False))
