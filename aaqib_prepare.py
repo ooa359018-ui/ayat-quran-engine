@@ -1,7 +1,8 @@
 # Turn a chapter-level recitation plus a timings file into the per-ayah shape the builder eats.
 #
 #   python3 aaqib_prepare.py --surah 112 --audio 112.mp3 --spans 112_ayahs.json \
-#                            [--timings aaqib_112.json] [--out /downloads/ayat/surah112]
+#                            [--timings aaqib_112.json [--offsets aaqib_112_offsets.json]] \
+#                            [--out /downloads/ayat/surah112]
 #
 # build_surah.py wants, in its work dir, one NNN.wav per ayah (16 kHz mono) and a segments JSON in
 # the quran-align shape. Aaqib Azeez gives us one MP3 per chapter, so this is the adapter: it cuts
@@ -17,17 +18,45 @@ def die(msg):
     sys.exit(1)
 
 
-def spans_from_timings(path, surah):
-    data = json.load(open(path, encoding='utf-8'))
-    out = {}
-    for r in data:
-        if r.get('surah') != surah:
-            continue
-        segs = r.get('segments') or []
-        if not segs:
-            continue
-        out[r['ayah']] = (min(s[2] for s in segs) / 1000.0, max(s[3] for s in segs) / 1000.0)
-    return out
+def offsets_from_timings(path, surah, offsets_path=None):
+    """Where to cut the chapter. These come from the ayah offsets, never from the word segments:
+    the segments are milliseconds from the start of each AYAH's audio, which is what build_surah
+    reads, so treating them as chapter time cuts every ayah after the first in the wrong place.
+    That mistake still produced a segments file that looked fine, which is why it is refused here
+    rather than guessed."""
+    offs = None
+    src = offsets_path
+    if not src:
+        side = (path[:-5] + '_offsets.json') if path.endswith('.json') else (path + '_offsets.json')
+        if os.path.exists(side):
+            src = side
+    if src:
+        d = json.load(open(src, encoding='utf-8'))
+        if isinstance(d, dict):
+            if d.get('surah') and int(d['surah']) != surah:
+                die('%s holds surah %s, not %d' % (src, d['surah'], surah))
+            offs = d.get('ayah_offsets')
+        else:
+            offs = d
+    if offs is None:
+        d = json.load(open(path, encoding='utf-8'))
+        if isinstance(d, dict) and d.get('ayah_offsets'):
+            offs = d['ayah_offsets']
+    if not offs:
+        die('no ayah offsets with this timings file. Its word segments are milliseconds from each '
+            "ayah's own start, so they cannot say where to cut the chapter. Pass --offsets <file> "
+            '(colab_align.py writes <out>_offsets.json beside the timings).')
+    spans = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in offs}
+    prev = -1.0
+    for ayah in sorted(spans):
+        st, en = spans[ayah]
+        if en <= st:
+            die('ayah %d has an offset that ends before it starts (%.2f-%.2f)' % (ayah, st, en))
+        if st < prev - 0.001:
+            die('ayah %d starts at %.2f s, before the previous ayah ended at %.2f s'
+                % (ayah, st, prev))
+        prev = en
+    return spans
 
 
 def spans_from_file(path):
@@ -54,7 +83,7 @@ def main(argv):
     out = opt('--out') or os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'),
                                        'surah%d' % surah)
     if opt('--timings'):
-        spans = spans_from_timings(opt('--timings'), surah)
+        spans = offsets_from_timings(opt('--timings'), surah, opt('--offsets'))
     elif opt('--spans'):
         spans = spans_from_file(opt('--spans'))
     else:
