@@ -235,6 +235,22 @@ MANUAL_DENY = {
     'pexels-18762628-quad-bike-ride-desert-safari',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
+    'coverr-from-below-a-tree-4171',                           # readability gate on short-20-1-4
+    'coverr-rain-falling-in-the-forest-9275',                  # readability gate on short-20-1-4
+    'coverr-empty-glade-at-sunset-2574',                       # readability gate on short-20-1-4
+    'coverr-palm-trees-at-twilight-8442',                      # palm trees are on the user's deny list (no palm trees); seen in the full67 background set at 0.6 s
+    'coverr-rain-falling-on-windshield-6625',                  # raindrops on a car windshield: not nature, and blurred past use
+    'coverr-sunrise-on-the-beach-9704',                        # a person walking the beach, boats on the water, two posts in frame
+    'coverr-autumn-forest-9642',                               # a park avenue: post-and-rail fence, mown lawn, reads as a promenade
+    'coverr-beautiful-trees-by-the-ocean-9884',                # aerial over a resort: white buildings, tracks and palms along the shore
+    'coverr-mountain-top-trail-9791',                          # a stone-paved trail with steps: a built path, not untouched nature
+    'coverr-rocky-river-8609',                                 # a paved stone channel, not a rocky river: built apron and cut blocks in frame
+    'coverr-sunset-on-the-coastline-in-salta-argentina-8053',  # a building silhouette on the headland, the largest dark shape in frame
+    'coverr-curious-squirrel-on-rocky-terrain',                # a cut-stone wall with wire netting behind the squirrel
+    'mixkit-beach-2168',                                       # palms across the foreground of a sunset beach
+    'coverr-a-child-looks-in-awe-at-the-luminous-cosmic-sky-above', # a person standing in a painted cosmic sky: not footage, and 4 s long
+    'coverr-candolim-beach-7824',                              # people on the sand and a red beach structure top right
+    'mixkit-island-2888',                                      # a resort island: thatched huts, a pier and umbrellas
 }
 
 
