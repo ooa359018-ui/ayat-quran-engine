@@ -4,14 +4,28 @@
  "longs": "no long videos to TikTok until the recitation source is switched: two were muted for music over the allowed duration and the long Kahf parts would keep being muted",
  "probe": {
   "from": "2026-12-09T09:21",
-  "slots": ["10:00"],
-  "held": ["05:00", "12:00"],
+  "slots": [
+   "10:00"
+  ],
+  "held": [
+   "05:00",
+   "12:00"
+  ],
   "why": "shorts only, one a day, until a post shows it gets any distribution at all",
   "measure": {
-   "views_at": ["6h", "24h"],
+   "views_at": [
+    "6h",
+    "24h"
+   ],
    "search": "does the post appear in TikTok search for its own handle",
    "visibility": "does it land at Everyone straight away, or sit under review again",
    "stop_rule": "still zero views and still invisible: the browser route is finished for this account, and slots stop being spent on it"
   }
+ },
+ "rules": {
+  "one_post_a_day": "one TikTok post a day, no more, until a post shows distribution",
+  "no_long_parts": "no part of a long video goes to TikTok, not even a clip: the longs were muted for music over the allowed duration and the Kahf parts would keep being muted",
+  "vary_template": "near-identical desktop uploads are named as a cause of the automated-account classification, so change the caption layout and the opening frame between posts",
+  "no_audio_changes": "do not change the reciter or the recordings on anything already posted"
  }
 }
