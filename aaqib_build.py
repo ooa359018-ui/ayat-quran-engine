@@ -130,9 +130,18 @@ if TIMINGS:
         cmd += ['--offsets', arg('--offsets')]
 else:
     cmd += ['--spans', SPANS]
-r = subprocess.run(cmd)
-if r.returncode:
-    die('cutting the chapter failed')
+# The cut is a minute and a half on a full chapter and it does not change between a build that
+# died at the render and the build that retries it: skip it when every ayah file is already newer
+# than the source audio. The basmala slice is part of the set, so a tree cut before it existed
+# still gets cut again rather than rendering a chapter that opens at ayah 1.
+_a0 = 0 if WITH_BAS else 1
+_need = [f'{M}/{a:03d}.wav' for a in range(_a0, A1 + 1)]
+if all(os.path.exists(x) and os.path.getmtime(x) > os.path.getmtime(AUDIO) for x in _need):
+    print('  cut cached: %d ayah file(s) newer than the audio' % len(_need))
+else:
+    r = subprocess.run(cmd)
+    if r.returncode:
+        die('cutting the chapter failed')
 
 # 3. Segments. Without word timings, one segment per ayah covering all its words: the builder then
 # spreads the words across the ayah. That is the ayah-level look, and it is stated, not hidden.
