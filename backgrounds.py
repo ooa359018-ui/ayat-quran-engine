@@ -124,6 +124,28 @@ MANUAL_DENY = {
     'coverr-a-trail-in-the-mountains-8373',  # rejected on a contact sheet 2026-12-06
     'coverr-climbing-on-the-rocks-3243',  # rejected on a contact sheet 2026-12-06
     'coverr-examining-a-tree-6207',  # rejected on a contact sheet 2026-12-06
+    'coverr-fishing-in-a-lake-in-new-zealand-1358',  # rejected on a contact sheet 2026-12-06
+    'coverr-green-cabbage-field-near-the-forest-2770',  # rejected on a contact sheet 2026-12-06
+    'coverr-igloo-tents-near-the-mountains-7765',  # rejected on a contact sheet 2026-12-06
+    'coverr-inspecting-a-tree-3701',  # rejected on a contact sheet 2026-12-06
+    'coverr-misty-rocks-in-salta-argentina-9955',  # rejected on a contact sheet 2026-12-06
+    'coverr-river-in-the-ger-s-national-park-8146',  # rejected on a contact sheet 2026-12-06
+    'coverr-river-in-the-mountains-3803',  # rejected on a contact sheet 2026-12-06
+    'coverr-running-down-a-hill-9842',  # rejected on a contact sheet 2026-12-06
+    'coverr-running-up-a-hill-4927',  # rejected on a contact sheet 2026-12-06
+    'coverr-savasana-by-the-sea',  # rejected on a contact sheet 2026-12-06
+    'coverr-seaside-meditation-for-serenity',  # rejected on a contact sheet 2026-12-06
+    'coverr-seaside-morning-run',  # rejected on a contact sheet 2026-12-06
+    'coverr-seating-area-on-top-of-a-hill-6472',  # rejected on a contact sheet 2026-12-06
+    'coverr-serene-beachside-sketching-session',  # rejected on a contact sheet 2026-12-06
+    'coverr-serene-reading-time-by-the-seashore',  # rejected on a contact sheet 2026-12-06
+    'coverr-slow-waves-9578',  # rejected on a contact sheet 2026-12-06
+    'coverr-sunset-over-the-sea-7345',  # rejected on a contact sheet 2026-12-06
+    'coverr-taking-photos-of-mountains-1732',  # rejected on a contact sheet 2026-12-06
+    'coverr-taking-photos-of-the-mountains-6209',  # rejected on a contact sheet 2026-12-06
+    'coverr-the-coast-next-to-mountains-in-sao-vicente-portugal-2357',  # rejected on a contact sheet 2026-12-06
+    'coverr-trail-between-the-green-mountains-in-argentina-2955',  # rejected on a contact sheet 2026-12-06
+    'coverr-trees-near-a-castle-8201',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
