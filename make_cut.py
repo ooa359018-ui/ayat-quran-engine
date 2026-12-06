@@ -17,6 +17,8 @@
 #     apply here unchanged.
 import json, os, subprocess, sys, wave
 
+from cut_plan import plan_cut  # the range and bitrate choice, tested in selftest
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 GAP = 1.0
@@ -46,72 +48,86 @@ AUDIO_BPS = int(arg('--audio-bps') or 96000)
 MIN_VIDEO = int(arg('--min-video-bps') or 600000)
 MAX_VIDEO = int(arg('--max-video-bps') or 3000000)
 NC = arg('--clips') or '3'
+# Two routes. The default reads an aaqib chapter tree (the new recitation, word timings per
+# chapter). --basit reads the live surah tree the noon long is already built from, so the cut
+# is available on the rotation that ships today - the long on that route can exceed the cap
+# too, and the cut is what gives it a short-form copy without shrinking the long.
+BASIT = '--basit' in sys.argv
+DRY = '--dry-run' in sys.argv
 AUDIO = arg('--audio') or os.path.join(D, 'aaqib', '%03d.mp3' % S)
 TIMINGS = arg('--timings') or os.path.join(D, 'aaqib', 'timings', '%03d.json' % S)
 if not S or not SRC:
     die('need --surah and --src (a tag under tests/, or a path to a chapter tree)')
 
-SRC_TREE = SRC if os.path.isdir(SRC) else os.path.join(D, 'tests', SRC)
+if BASIT and SRC in ('.', '', 'live'):
+    SRC_TREE = os.path.join(D, 'surah%d' % S)   # the tree the noon long is built from
+else:
+    SRC_TREE = SRC if os.path.isdir(SRC) else os.path.join(D, 'tests', SRC)
 SM = os.path.join(SRC_TREE, 'surah%d' % S)
 if not os.path.isdir(SM):
     SM = SRC_TREE
 if not os.path.exists(os.path.join(SM, 't.json')):
     die('no t.json in %s: that is not a chapter tree' % SM)
-for p, what in ((AUDIO, 'chapter audio'), (TIMINGS, 'timings file')):
-    if not os.path.exists(p):
-        die('missing %s: %s' % (what, p))
+if not BASIT:
+    for p, what in ((AUDIO, 'chapter audio'), (TIMINGS, 'timings file')):
+        if not os.path.exists(p):
+            die('missing %s: %s' % (what, p))
 
-# The cap is the only thing that decides how long the cut can be. 3% of the budget is muxing and
-# container overhead, which on a three-minute file is a few hundred kilobytes and is not optional.
-BUDGET_BITS = MAX_MB * 1024 * 1024 * 8 * 0.97
-limit = min(TARGET, BUDGET_BITS / (AUDIO_BPS + MIN_VIDEO))
-
-# build_surah trims 0.10 s off the head and 0.25 s off the tail of every ayah and puts GAP between
-# them, so the wav length over-estimates what lands on screen. Use it to choose, then report the
-# built timeline's own total.
-dur = 0.15
+# The range and the bitrate come from cut_plan, which is the same arithmetic this script used to
+# carry inline: it was moved out so it can be tested without a chapter tree or a render, and a second
+# copy here would be the copy that drifts.
+spans = {}
 bas = os.path.join(SM, '000.wav')
 if os.path.exists(bas):
-    dur += max(wav_seconds(bas) - 0.35, 0)
-A1 = 0
-while True:
-    a = A1 + 1
-    p = os.path.join(SM, '%03d.wav' % a)
-    if not os.path.exists(p):
-        break
-    cand = dur + max(wav_seconds(p) - 0.35, 0.05) + (GAP if A1 else 0)
-    if cand > limit and A1 >= 1:
-        break
-    dur, A1 = cand, a
-if A1 < 1:
+    spans[0] = wav_seconds(bas)
+a = 1
+while os.path.exists(os.path.join(SM, '%03d.wav' % a)):
+    spans[a] = wav_seconds(os.path.join(SM, '%03d.wav' % a))
+    a += 1
+if not spans:
     die('no ayah audio in %s' % SM)
-
-video_bps = int((BUDGET_BITS - AUDIO_BPS * dur) / dur)
-video_bps = max(MIN_VIDEO, min(MAX_VIDEO, video_bps // 10000 * 10000))
-print('cut: ayahs 1-%d of %d, about %.0f s (limit %.0f s), video %d bps, audio %d bps, cap %g MB'
-      % (A1, len(json.load(open(os.path.join(SM, 't.json'), encoding='utf-8'))), dur, limit,
-         video_bps, AUDIO_BPS, MAX_MB), flush=True)
-
-# Same text, so the cut cannot say a different verse from the long: copied in, not re-fetched.
-TREE = os.path.join(D, 'tests', TAG)
-CM = os.path.join(TREE, 'surah%d' % S)
-os.makedirs(CM, exist_ok=True)
-if not os.path.exists(os.path.join(CM, 't.json')):
-    with open(os.path.join(SM, 't.json'), encoding='utf-8') as f:
-        open(os.path.join(CM, 't.json'), 'w', encoding='utf-8').write(f.read())
+NAYAHS = len(json.load(open(os.path.join(SM, 't.json'), encoding='utf-8')))
+A1, video_bps, dur, limit = plan_cut(spans, cap_mb=MAX_MB, audio_bps=AUDIO_BPS,
+                                     min_video_bps=MIN_VIDEO, max_video_bps=MAX_VIDEO,
+                                     target_s=TARGET, gap=GAP)
+print('cut: ayahs 1-%d of %d, about %.0f s (limit %.0f s), video %d bps, audio %d bps, cap %g MB, '
+      'route %s' % (A1, NAYAHS, dur, limit, video_bps, AUDIO_BPS, MAX_MB,
+                    'basit' if BASIT else 'aaqib'), flush=True)
+if DRY:
+    print('dry run: plan only, nothing rendered')
+    raise SystemExit(0)
 
 env = dict(os.environ, AYAT_ASPECT='vertical', AYAT_AUDIO_BITRATE='%dk' % (AUDIO_BPS // 1000),
            AYAT_VIDEO_BITRATE='%dk' % (video_bps // 1000), AYAT_NC=NC,
            AYAT_LEAD='0.15', AYAT_SEG='45')
-cmd = [sys.executable, os.path.join(HERE, 'aaqib_build.py'), '--surah', str(S),
-       '--audio', AUDIO, '--timings', TIMINGS, '--ayahs', '1-%d' % A1, '--tag', TAG, '--basmala']
-print('  ' + ' '.join(cmd[1:]), flush=True)
-r = subprocess.run(cmd, env=env)
-if r.returncode:
-    die('the cut build failed')
+if BASIT:
+    # make_part renders straight from {AYAT_DIR}/surahN, which is the tree the noon long is built
+    # from, so the cut speaks the same recitation as the long by construction.
+    cmd = [sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(NAYAHS), '1', str(A1),
+           TAG, str(NC), '--no-basmala']
+    print('  ' + ' '.join(cmd[1:]), flush=True)
+    r = subprocess.run(cmd, env=env)
+    if r.returncode:
+        die('the cut build failed')
+    cut = os.path.join(D, 'surah%d' % S, TAG, 'small.mp4')
+    long_ = os.path.join(D, 'surah%d' % S, 'full', 'upload.mp4')
+else:
+    # Same text, so the cut cannot say a different verse from the long: copied in, not re-fetched.
+    TREE = os.path.join(D, 'tests', TAG)
+    CM = os.path.join(TREE, 'surah%d' % S)
+    os.makedirs(CM, exist_ok=True)
+    if not os.path.exists(os.path.join(CM, 't.json')):
+        with open(os.path.join(SM, 't.json'), encoding='utf-8') as f:
+            open(os.path.join(CM, 't.json'), 'w', encoding='utf-8').write(f.read())
+    cmd = [sys.executable, os.path.join(HERE, 'aaqib_build.py'), '--surah', str(S),
+           '--audio', AUDIO, '--timings', TIMINGS, '--ayahs', '1-%d' % A1, '--tag', TAG, '--basmala']
+    print('  ' + ' '.join(cmd[1:]), flush=True)
+    r = subprocess.run(cmd, env=env)
+    if r.returncode:
+        die('the cut build failed')
+    cut = os.path.join(CM, 'test', 'small.mp4')
+    long_ = os.path.join(SM, 'test', 'small.mp4')
 
-cut = os.path.join(CM, 'test', 'small.mp4')
-long_ = os.path.join(SM, 'test', 'small.mp4')
 if os.path.abspath(cut) == os.path.abspath(long_):
     die('the cut would overwrite the long: %s' % cut)
 if not os.path.exists(cut):
