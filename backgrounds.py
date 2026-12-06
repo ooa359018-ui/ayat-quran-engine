@@ -36,6 +36,9 @@ BANNED_TOKENS = {
     # the guard was running at pick time and the word simply was not in it, which is the quiet
     # way a deny list fails. Every word here is one he named, not a taste call.
     'palm', 'palms', 'resort', 'resorts', 'promenade', 'promenades', 'crop', 'crops',
+    # Found by a pick that got through on Dec 6: a slug that says settlement and a frame full
+    # of houses and terraced fields. The guard knew village and house but not these.
+    'settlement', 'settlements', 'hamlet', 'hamlets', 'terrace', 'terraces',
 }
 
 # Slugs whose names look innocent but whose footage is not the approved look. Each one was
@@ -239,6 +242,7 @@ MANUAL_DENY = {
     'coverr-rain-falling-in-the-forest-9275',                  # readability gate on short-20-1-4
     'coverr-empty-glade-at-sunset-2574',                       # readability gate on short-20-1-4
     'coverr-palm-trees-at-twilight-8442',                      # palm trees are on the user's deny list (no palm trees); seen in the full67 background set at 0.6 s
+    'coverr-settlement-in-the-mountains-1676',                # houses and terraced fields across the valley floor, seen on the cut's own background plate at 10 and 40 s; the token guard knew village and house but not settlement
     'coverr-rain-on-a-red-flower-6463',                        # the only saturated colour in the set: hot red beside dark greens, greys and black water, reads as a stock photo dropped into a recitation; Main, Dec 6
     'coverr-rain-falling-on-windshield-6625',                  # raindrops on a car windshield: not nature, and blurred past use
     'coverr-sunrise-on-the-beach-9704',                        # a person walking the beach, boats on the water, two posts in frame
