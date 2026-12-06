@@ -1,7 +1,7 @@
 # Check a returned word-timing file against the 400 ms bar BEFORE anything renders.
 #
 #   python3 aaqib_accept.py --timings aaqib_67.json --audio 67.mp3 --text 67_text.json \
-#                           [--asr aaqib_67_asr.json] [--bar 400]
+#                           [--offsets aaqib_67_offsets.json] [--asr aaqib_67_asr.json] [--bar 400]
 #
 # Three things are measured, none of them the aligner's own opinion of itself:
 #   1. shape  - every ayah present once, word indices contiguous and covering the text, times
@@ -83,11 +83,34 @@ def words_of(text):
 
 def load_text(path):
     d = json.load(open(path, encoding='utf-8'))
+    if isinstance(d, dict) and d and all(str(k).isdigit() for k in d):
+        return {int(k): words_of(v) for k, v in d.items()}
     rows = d if isinstance(d, list) else d.get('ayahs', [])
     return {r['ayah']: words_of(r['text']) for r in rows}
 
 
-def check_shape(timings, text, surah):
+def join_verdict(e, s, sil, tol, min_pause=MIN_PAUSE):
+    """Why an ayah join fails, or None when it holds. Pure, so selftest can cover it without audio:
+    e is where the last word of the ayah ends, s where the next ayah's first word starts, and sil
+    is the list of quiet runs in the chapter, all in seconds."""
+    if s - e < 0:
+        return 'next ayah starts %.0f ms before this one ends' % ((e - s) * 1000)
+    near = None
+    for (q0, q1) in sil:
+        if q1 - q0 < min_pause:
+            continue
+        d = 0.0 if q0 <= e <= q1 else min(abs(e - q0), abs(e - q1))
+        if near is None or d < near[0]:
+            near = (d, q0, q1)
+    if near is None:
+        return 'no pause of %.0f ms or more anywhere in the chapter' % (min_pause * 1000)
+    if near[0] > tol:
+        return ('last word ends %.0f ms away from the nearest pause (%.2f-%.2f s)'
+                % (near[0] * 1000, near[1], near[2]))
+    return None
+
+
+def check_shape(timings, text, surah, audio_dur=None, offsets=None):
     """Return (problems, ayah_rows). Anything in problems is fatal."""
     bad = []
     if not isinstance(timings, list) or not timings:
@@ -140,6 +163,27 @@ def check_shape(timings, text, surah):
             if s[2] < prev:
                 bad.append('ayah %s segments overlap in time at %r' % (a, s))
             prev = s[3]
+        if min(s[2] for s in segs) < 0:
+            bad.append('ayah %s has a word starting before zero' % a)
+        if offsets and a in offsets:
+            o0, o1 = offsets[a]
+            span = max(s[3] for s in segs) / 1000.0 - min(s[2] for s in segs) / 1000.0
+            if span > (o1 - o0) + 0.5:
+                bad.append('ayah %s spreads words over %.2f s but its offset is only %.2f s long'
+                           % (a, span, o1 - o0))
+        if audio_dur and max(s[3] for s in segs) / 1000.0 > audio_dur + 0.2:
+            bad.append('ayah %s puts a word at %.2f s in an audio file of %.2f s'
+                       % (a, max(s[3] for s in segs) / 1000.0, audio_dur))
+    # The contract build_surah reads: segment times are milliseconds from the start of THIS ayah's
+    # audio. A file carrying chapter times instead still looks well formed and drives a silently
+    # wrong cut, so it is refused here. The tell is the last word of the last ayah sitting at the
+    # end of the chapter rather than at the end of its own ayah, which is what a chapter time does.
+    if audio_dur and len(rows) > 1:
+        last = max((max(s[3] for s in r.get('segments') or [[0, 0, 0, 0]]) for r in rows))
+        if last / 1000.0 > 0.8 * audio_dur:
+            bad.append('the last word ends at %.1f s in a %.1f s chapter, so these are chapter '
+                       "times, not times from each ayah's own start: build_surah would place every "
+                       'word after the first ayah wrongly' % (last / 1000.0, audio_dur))
     return bad, rows
 
 
@@ -169,13 +213,45 @@ def main():
     surah = int(opt('--surah', str(default_surah)))
     text = load_text(textp) if textp else None
 
-    bad, rows = check_shape(data, text, surah)
+    rms0 = rms_frames(audio)
+    audio_dur = len(rms0) * HOP
+    offs = None
+    offp = opt('--offsets')
+    if offp and os.path.exists(offp):
+        d = json.load(open(offp, encoding='utf-8'))
+        rows_o = d.get('ayah_offsets') if isinstance(d, dict) else d
+        offs = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in rows_o}
+        prev = -1.0
+        for ayah in sorted(offs):
+            st, en = offs[ayah]
+            if en <= st or st < prev - 0.001:
+                bad_off = 'ayah %d offset %.2f-%.2f does not follow the one before it' % (ayah, st, en)
+                print('  ! ' + bad_off)
+                break
+            prev = en
+        if offs and max(en for _, en in offs.values()) > audio_dur + 0.5:
+            print('  ! an ayah offset ends at %.1f s in a %.1f s file'
+                  % (max(en for _, en in offs.values()), audio_dur))
+    bad, rows = check_shape(data, text, surah, audio_dur, offs)
     print('SHAPE  %s' % ('clean' if not bad else '%d problem(s)' % len(bad)))
     for b in bad:
         print('  ! ' + b)
 
-    spans = ayah_spans(rows)
-    rms = rms_frames(audio)
+    # Chapter positions for the join test. With offsets, an ayah's words are placed where they
+    # really are in the chapter (offset start plus the ayah-relative time). Without them, the
+    # segments are read as chapter times, which is only right for a file built that way.
+    if offs:
+        spans = {}
+        for r in rows:
+            segs = r.get('segments') or []
+            if not segs or r['ayah'] not in offs:
+                continue
+            o0 = offs[r['ayah']][0]
+            spans[r['ayah']] = (o0 + min(s[2] for s in segs) / 1000.0,
+                                o0 + max(s[3] for s in segs) / 1000.0)
+    else:
+        spans = ayah_spans(rows)
+    rms = rms0
     ons = onsets(rms)
     sil = silence_runs(rms)
     total = len(rms) * HOP
@@ -192,22 +268,7 @@ def main():
         e = spans[a][1]
         s = spans[b][0]
         gap_ms = (s - e) * 1000.0
-        why = None
-        if s - e < 0:
-            why = 'next ayah starts %.0f ms before this one ends' % (-gap_ms)
-        else:
-            near = None
-            for (q0, q1) in sil:
-                if q1 - q0 < MIN_PAUSE:
-                    continue
-                d = 0.0 if q0 <= e <= q1 else min(abs(e - q0), abs(e - q1))
-                if near is None or d < near[0]:
-                    near = (d, q0, q1)
-            if near is None:
-                why = 'no pause of %.0f ms or more anywhere in the chapter' % (MIN_PAUSE * 1000)
-            elif near[0] > tol:
-                why = ('last word ends %.0f ms away from the nearest pause (%.2f-%.2f s)'
-                       % (near[0] * 1000, near[1], near[2]))
+        why = join_verdict(e, s, sil, tol)
         if why:
             join_fail += 1
         joins.append((a, b, e, s, gap_ms, why))
@@ -218,60 +279,54 @@ def main():
             print('  ! join %d->%d: last word ends at %.2f s, next starts at %.2f s, gap %+.0f ms: %s'
                   % (a, b, e, s, gap_ms, why))
 
-    # 3. drift: how late (or early) each word lights up against the audio itself. A word only
-    # counts as measurable when a pause runs right up to it: inside continuous speech there is no
-    # boundary in the signal to measure, and scoring those against the nearest onset would grade
-    # the reciter's phrasing instead of the aligner. Those words are covered by --asr.
+    # 3. words that start while the audio is quiet. A word cannot begin inside a silence: if one
+    # does, the timings and the audio disagree by at least the length of that silence, which is a
+    # real failure and needs no reference to anything else. This is the only pause-based statement
+    # about individual words that is not circular: where a pause ends just before a word, the two
+    # agree by construction and measuring it would only grade the pause detector.
     starts = []
     for r in rows:
+        o0 = offs[r['ayah']][0] if (offs and r['ayah'] in offs) else 0.0
         for s in r.get('segments') or []:
-            starts.append((r['ayah'], s[0], s[2] / 1000.0))
-
-    def drift_of(t):
-        """Milliseconds late (+) or early (-) against the pause that runs into this word."""
-        best = None
-        for (q0, q1) in sil:
-            if q1 - q0 < MIN_PAUSE:
-                continue
-            if q1 <= t + tol and q1 >= t - 1.0:
-                if best is None or q1 > best:
-                    best = q1
-        return None if best is None else (t - best) * 1000.0
-
-    measured = [(a, i, t, drift_of(t)) for (a, i, t) in starts]
-    got = [x for x in measured if x[3] is not None]
-    over = [x for x in got if abs(x[3]) > bar]
-    if got:
-        vals = sorted(abs(x[3]) for x in got)
-        print('DRIFT  %d of %d word starts follow a pause and are measurable: median %.0f ms, '
-              'p95 %.0f ms, max %.0f ms, %d over %d ms'
-              % (len(got), len(starts), vals[len(vals) // 2], vals[int(len(vals) * 0.95)],
-                 vals[-1], len(over), bar))
-        for x in over[:8]:
-            print('  ! ayah %s word %d at %.2f s: %+.0f ms from the pause'
-                  % (x[0], x[1], x[2], x[3]))
-        print('       %d word starts sit inside continuous speech and need --asr to be measured'
-              % (len(starts) - len(got)))
+            starts.append((r['ayah'], s[0], s[2] / 1000.0, s[3] / 1000.0, o0 + s[2] / 1000.0))
+    quiet = [(q0, q1) for (q0, q1) in sil if q1 - q0 >= MIN_PAUSE]
+    inside = []
+    # Inside a silence only counts when the sound comes back more than the bar later: an aligner
+    # boundary a few tens of milliseconds before the energy gate lifts is not a word lighting up
+    # in the wrong place, and the bar is the measure of that.
+    for (a, i, t, t1, tc) in starts:
+        for (q0, q1) in quiet:
+            if q0 < tc < q1 and (q1 - tc) > tol:
+                inside.append((a, i, tc, q0, q1))
+                break
+    if inside:
+        print('QUIET  %d of %d word starts sit inside a silence' % (len(inside), len(starts)))
+        for (a, i, t, q0, q1) in inside[:8]:
+            print('  ! ayah %s word %d starts at %.2f s, inside a silence from %.2f to %.2f s'
+                  % (a, i, t, q0, q1))
+    else:
+        print('QUIET  none of %d word starts sit inside a silence' % len(starts))
 
     asr_fail = 0
+    amap = {}
     if asrp and os.path.exists(asrp):
         asr = json.load(open(asrp, encoding='utf-8'))
-        amap = {}
         for r in (asr if isinstance(asr, list) else []):
             for s in r.get('segments') or []:
                 amap[(r['ayah'], s[0])] = s[2] / 1000.0
-        pairs = [(a, i, t, amap[(a, i)]) for (a, i, t) in starts if (a, i) in amap]
+        pairs = [(a, i, t, amap[(a, i)]) for (a, i, t, t1, tc) in starts if (a, i) in amap]
         if pairs:
             d = sorted(abs(t - u) * 1000.0 for _, _, t, u in pairs)
-            asr_over = [p for p in pairs if abs(p[2] - p[3]) * 1000.0 > bar]
-            asr_fail = len(asr_over)
+            over = [p for p in pairs if abs(p[2] - p[3]) * 1000.0 > bar]
+            asr_fail = len(over)
             print('ASR    %d words compared: median %.0f ms, p95 %.0f ms, max %.0f ms, %d over %d ms'
                   % (len(d), d[len(d) // 2], d[int(len(d) * 0.95)], d[-1], asr_fail, bar))
-            for a, i, t, u in asr_over[:10]:
+            for a, i, t, u in over[:10]:
                 print('  ! ayah %s word %d: aligned %.2f s, recognised %.2f s (%+.0f ms)'
                       % (a, i, t, u, (t - u) * 1000.0))
     else:
-        print('ASR    not supplied, so drift rests on the pauses alone')
+        print('ASR    not supplied, so per-word drift is unmeasured; the joins and the silences '
+              'are the gate')
 
     # the five probes the spec names, answered one by one rather than implied by an average
     probes = []
@@ -290,22 +345,28 @@ def main():
         if segs:
             probes.append(('last word of ayah %d' % last_ayah, segs[-1:]))
     probe_fail = 0
-    dmap = {(a, i): d for (a, i, t, d) in measured}
     if probes:
         print('PROBES')
         for label, items in probes:
-            for a, i, t in items:
-                d = dmap.get((a, i))
-                if d is None:
-                    print('  %-22s word %2d at %7.2f s: inside continuous speech, unmeasurable '
-                          'without --asr' % (label, i, t))
+            for (a, i, t, t1, tc) in items:
+                if (a, i) in amap:
+                    d = (t - amap[(a, i)]) * 1000.0
+                    if abs(d) > bar:
+                        probe_fail += 1
+                    print('  %-22s word %2d at %7.2f s: %+.0f ms against the recogniser%s'
+                          % (label, i, tc, d, '  <-- over the bar' if abs(d) > bar else ''))
                     continue
-                if abs(d) > bar:
+                bad_q = [x for x in inside if x[0] == a and x[1] == i]
+                if bad_q:
                     probe_fail += 1
-                print('  %-22s word %2d at %7.2f s: %+.0f ms from the pause%s'
-                      % (label, i, t, d, '  <-- over the bar' if abs(d) > bar else ''))
+                    print('  %-22s word %2d at %7.2f s: inside a silence  <-- over the bar'
+                          % (label, i, tc))
+                else:
+                    print('  %-22s word %2d at %7.2f s: not in a silence; needs --asr for a '
+                          'drift number' % (label, i, tc))
 
-    ok = (not bad) and join_fail == 0 and probe_fail == 0 and asr_fail == 0
+    ok = (not bad) and join_fail == 0 and probe_fail == 0 and asr_fail == 0 \
+         and not inside
     print('VERDICT %s (audio %.1f s, %d ayahs, %d word starts)'
           % ('PASS' if ok else 'FAIL', total, len(spans), len(starts)))
     return 0 if ok else 1
