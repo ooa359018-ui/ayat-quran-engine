@@ -1,0 +1,107 @@
+# Build one test video from a chapter-level Aaqib Azeez recording, in one command.
+#
+#   python3 aaqib_build.py --surah 112 --audio 112.mp3 --spans 112_spans.json [--tag aaqib112]
+#                          [--ayahs 1-4] [--timings aaqib_112.json]
+#
+# switch_test.py does this for an everyayah reciter: it builds in <AYAT_DIR>/tests/<tag> so the
+# certified queue is never touched. Aaqib has no everyayah directory, so this is the same shape
+# with the audio coming from aaqib_prepare instead: cut the chapter at its ayah spans, write the
+# per-ayah wavs and a segments file, then let the normal builder and renderer run unchanged.
+import json, os, shutil, subprocess, sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+D = os.environ.get('AYAT_DIR', '/downloads/ayat')
+BASMALA = 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ'
+
+
+def arg(name, default=None):
+    a = sys.argv[1:]
+    return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else default
+
+
+def die(msg):
+    print('aaqib_build: ' + msg, file=sys.stderr)
+    raise SystemExit(2)
+
+
+S = int(arg('--surah') or 0)
+AUDIO = arg('--audio') or ''
+SPANS = arg('--spans') or ''
+TIMINGS = arg('--timings') or ''
+TAG = arg('--tag') or ('aaqib%d' % S)
+if not S or not AUDIO:
+    die('need --surah and --audio')
+if not SPANS and not TIMINGS:
+    die('need --spans (from aaqib_align/aaqib_boundaries) or --timings (quran-align shape)')
+
+rng = (arg('--ayahs') or '1-').split('-')
+A0 = int(rng[0] or 1)
+A1 = int(rng[1]) if len(rng) > 1 and rng[1] else None
+
+TREE = os.path.join(D, 'tests', TAG)
+M = os.path.join(TREE, 'surah%d' % S)
+os.makedirs(M, exist_ok=True)
+for name, target in (('pool', os.path.join(D, 'pool')),
+                     ('AmiriQuran.ttf', os.path.join(D, 'AmiriQuran.ttf'))):
+    link = os.path.join(TREE, name)
+    if not os.path.exists(link) and os.path.exists(target):
+        os.symlink(target, link)
+
+# 1. Text. build_surah wants one entry per ayah, and it strips the basmala off ayah 1 itself, so
+# the text here has to carry it for every surah that opens with one.
+text_path = os.path.join(M, 't.json')
+if not os.path.exists(text_path):
+    import urllib.request
+    url = 'https://api.quran.com/api/v4/quran/verses/uthmani?chapter_number=%d' % S
+    raw = urllib.request.urlopen(urllib.request.Request(url, headers={'User-Agent': 'ayat-engine'}),
+                                 timeout=30).read()
+    verses = json.loads(raw)['verses']
+    txt = {str(int(v['verse_key'].split(':')[1])): v['text_uthmani'] for v in verses}
+    if S not in (1, 9) and '1' in txt and not txt['1'].startswith(BASMALA[:6]):
+        txt['1'] = BASMALA + ' ' + txt['1']
+    json.dump(txt, open(text_path, 'w', encoding='utf-8'), ensure_ascii=False)
+    print('  text: %d ayah(s) from quran.com uthmani' % len(txt))
+txt = json.load(open(text_path, encoding='utf-8'))
+A1 = A1 or len(txt)
+
+# 2. Audio: the chapter cut into per-ayah files the builder can read.
+cmd = [sys.executable, os.path.join(HERE, 'aaqib_prepare.py'), '--surah', str(S), '--audio', AUDIO,
+       '--out', M]
+cmd += ['--timings', TIMINGS] if TIMINGS else ['--spans', SPANS]
+r = subprocess.run(cmd)
+if r.returncode:
+    die('cutting the chapter failed')
+
+# 3. Segments. Without word timings, one segment per ayah covering all its words: the builder then
+# spreads the words across the ayah. That is the ayah-level look, and it is stated, not hidden.
+align = os.path.join(TREE, 'aaqib_%d.json' % S)
+if TIMINGS:
+    shutil.copy2(TIMINGS, align)
+else:
+    import wave
+    segs = []
+    for a in range(1, A1 + 1):
+        w = wave.open(os.path.join(M, '%03d.wav' % a))
+        dur = w.getnframes() / float(w.getframerate())
+        words = len([x for x in txt[str(a)].split()]) - (4 if a == 1 else 0)
+        segs.append({'surah': S, 'ayah': a, 'segments': [[0, max(words, 1), 0, int(dur * 1000)]],
+                     'stats': {'insertions': 0, 'deletions': 0, 'transpositions': 0}})
+    json.dump(segs, open(align, 'w'))
+    print('  segments: ayah-level, %d ayah(s) (words spread inside each ayah)' % len(segs))
+
+env = dict(os.environ, AYAT_DIR=TREE, AYAT_AUDIO_DIR='aaqib', AYAT_ALIGN=align,
+           AYAT_SR='16000', AYAT_ASPECT=os.environ.get('AYAT_ASPECT', 'landscape'))
+print('  tree: %s' % TREE)
+r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(A1), '1.0',
+                    str(A0), str(A1), 'test'], env=env)
+if r.returncode:
+    die('prep failed')
+r = subprocess.run([sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(A1), str(A0),
+                    str(A1), 'test'], env=env)
+if r.returncode:
+    die('render failed')
+out = os.path.join(M, 'test', 'small.mp4')
+if not os.path.exists(out):
+    die('render finished but there is no %s' % out)
+print('VIDEO: %s' % out)
+print('  a test tree; nothing in surah%d/ was touched' % S)
