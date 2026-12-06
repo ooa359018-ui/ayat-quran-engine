@@ -42,9 +42,9 @@ def sheet(limit):
     pool = json.load(open(POOL))
     # The slug guard and the eyeball list decide before any download: a clip already rejected
     # (or refused by the name guard) must not come back as a candidate just because it left the pool.
-    from backgrounds import _banned, MANUAL_DENY
+    from backgrounds import _banned, denied_slugs
     cand = [s for s in cand if s not in pool['clips'] and not _banned(s)
-            and s not in MANUAL_DENY][:limit]
+            and s not in denied_slugs()][:limit]
     if not cand:
         print('no new candidates: run fetch_pool.py --discover')
         return 1
@@ -97,8 +97,11 @@ def sheet(limit):
 
 
 def _deny(slug):
-    """Append a rejected clip to backgrounds.MANUAL_DENY so discovery cannot surface it again."""
+    """Record a rejected clip twice: in backgrounds.MANUAL_DENY (the readable record) and in the
+    durable denied.json beside the pool, which a git reset cannot erase."""
     import datetime
+    from backgrounds import deny_durable
+    deny_durable(slug)
     path = os.path.join(HERE, 'backgrounds.py')
     lines = open(path).read().split('\n')
     start = next(i for i, l in enumerate(lines) if l.startswith('MANUAL_DENY = {'))
@@ -123,8 +126,8 @@ def apply(keep, reject):
         s = index.get(str(k))
         if not s:
             print('unknown tile', k); continue
-        from backgrounds import _banned, MANUAL_DENY
-        if _banned(s) or s in MANUAL_DENY:
+        from backgrounds import _banned, denied_slugs
+        if _banned(s) or s in denied_slugs():
             print('refused %s: the guard or MANUAL_DENY already rejected it' % s); continue
         if s in have:
             print('already in pool', s); continue
