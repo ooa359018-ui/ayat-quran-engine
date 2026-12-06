@@ -227,6 +227,21 @@ def t_status_slots():
     assert [s[1] for s in status.SLOTS] == ['short', 'short', 'long'], status.SLOTS
 
 
+def t_clip_url_sources():
+    """Every pool slug downloads from its own source, and the prefix is what decides it.
+
+    A slug that silently fell through to Coverr's pattern would 404 at download time and read as a
+    dead clip rather than a wrong URL, which is why the mapping is pinned per source here.
+    """
+    import backgrounds
+    assert backgrounds.clip_url('coverr-misty-forest-123') == \
+        'https://cdn.coverr.co/videos/coverr-misty-forest-123/1080p.mp4'
+    assert backgrounds.clip_url('mixkit-trees-5040') == \
+        'https://assets.mixkit.co/videos/5040/5040-1080.mp4'
+    assert backgrounds.clip_url('pexels-10550175-fog-over-forest') == \
+        'https://www.pexels.com/download/video/10550175/'
+
+
 def t_background_guard():
     import backgrounds as B
     pool = json.load(open(os.path.join(HERE, 'pool.json')))['clips']
@@ -1242,6 +1257,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('audio floor blocks a long', t_audio_floor_blocks),
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
+                 ('clip url per source', t_clip_url_sources),
                  ('background disk guard', t_background_disk_guard),
                  ('pool runway counts the long', t_pool_runway),
                  ('sync keeps logged posts', t_sync_keeps_posts),
