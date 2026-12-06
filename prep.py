@@ -299,6 +299,27 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     return blockers, line
 
 
+def pause_line():
+    """Platforms we are deliberately not posting to today, so a slot does not look half-done.
+
+    Main, Dec 6: TikTok treats @ayat_tilawa_quran as an automated account, so browser uploads stop
+    for three days. The pause lives in tiktok_pause.json rather than in someone's memory: a slot
+    that reads as "missing tiktok" gets chased, and a pause that gets chased gets undone.
+    """
+    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tiktok_pause.json')
+    if not os.path.exists(path):
+        return None
+    try:
+        d = json.load(open(path, encoding='utf-8'))
+    except Exception as exc:
+        return 'tiktok pause file is unreadable (%s): treat tiktok as paused until it is fixed' % exc
+    until = d.get('until') or ''
+    today = datetime.date.today().isoformat()
+    if until and until[:10] < today:
+        return 'tiktok pause expired on %s: posting may resume' % until[:10]
+    return ('tiktok PAUSED until %s: %s' % (until[:16].replace('T', ' '), d.get('reason', 'no reason recorded')))
+
+
 def pool_line():
     """How many days of backgrounds are left, so a dry pool shows up the night before, not at 5am.
 
@@ -403,6 +424,9 @@ def board(day, media_dir=None, captions_prefix=None):
             bad[slot] = blockers
     pool_text, pool_warn = pool_line()
     print(pool_text)
+    pl = pause_line()
+    if pl:
+        print('pause ' + pl)
     rot_text, rot_warn = rotation_line(day)
     print(rot_text)
     # Two slots shipping the same title is how a copy-paste between caption files reaches the
