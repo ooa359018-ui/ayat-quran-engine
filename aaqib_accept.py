@@ -217,6 +217,13 @@ def main():
     audio_dur = len(rms0) * HOP
     offs = None
     offp = opt('--offsets')
+    # The offsets say where each ayah sits in the chapter, which the ayah-relative segments cannot.
+    # colab_align writes them beside the timings, so look there when the flag is not given: the
+    # same rule aaqib_prepare uses, or the gate and the cut would disagree about where ayah 2 is.
+    if not offp and tim.endswith('.json'):
+        side = tim[:-5] + '_offsets.json'
+        if os.path.exists(side):
+            offp = side
     if offp and os.path.exists(offp):
         d = json.load(open(offp, encoding='utf-8'))
         rows_o = d.get('ayah_offsets') if isinstance(d, dict) else d
