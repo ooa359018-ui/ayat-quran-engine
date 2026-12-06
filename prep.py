@@ -4,8 +4,8 @@
 #
 # A slot fails in the morning in one of four ways, and all four are visible the evening before:
 # the file is missing or truncated, it has the wrong shape for the platform (a Short that is not
-# 1080x1920 never reaches the Shorts feed), it is over the browser upload cap for the long, or the
-# caption it uploads with is missing, empty, or too long for its platform. This checks all four per
+# 1080x1920 never reaches the Shorts feed), it is over the browser upload cap for the long without a
+# proven transport, or the caption it uploads with is missing, empty, or too long for its platform. This checks all four per
 # slot and prints one board, so the 6pm prep ends in READY or a named blocker instead of a morning
 # surprise. Exit 0 = every slot ready. Exit 1 = at least one blocker, listed by slot.
 import datetime, json, os, re, subprocess, sys
@@ -29,6 +29,32 @@ CAPTION_LIMITS = {'title': 100, 'youtube_description': 5000, 'tiktok': 2200, 'x'
 # The browser route caps the upload well below TikTok's own limit; the noon long ships as a second,
 # smaller encode for that reason (see preflight.BROWSER_MB_CAP).
 BROWSER_MB_CAP = 25.0
+# The cap is ours, not YouTube's. The noon long normally ships as a second, packed encode to fit it,
+# but a long meant to go out at full quality has to be allowed over the cap - and only when the
+# in-page chunked transport has actually carried a file that large. The Dec 7 transport test writes
+# this record; until it does, "unproven" is the answer and the slot stays blocked. A plan is not a
+# proof, and a size blocker that reads like ordinary packing is how a decision gets lost.
+TRANSPORT_RESULT = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'),
+                                'transport_result.json')
+
+
+def transport_proof(need_bytes):
+    """Has the chunked transport actually carried a file this large? Returns (ok, detail)."""
+    try:
+        with open(TRANSPORT_RESULT, encoding='utf-8') as fh:
+            r = json.load(fh)
+    except FileNotFoundError:
+        return False, ('the in-page chunked upload is unproven: no result at %s, which the '
+                       'transport test writes' % TRANSPORT_RESULT)
+    except Exception as exc:
+        return False, 'the transport result at %s is unreadable (%s)' % (TRANSPORT_RESULT, exc)
+    got = int(r.get('bytes') or 0)
+    if not r.get('ok'):
+        return False, 'the transport result records a failed upload (%s)' % (r.get('note') or 'no note')
+    if got < need_bytes:
+        return False, ('the transport has carried %.1f MB; this file is %.1f MB'
+                       % (got / 1e6, need_bytes / 1e6))
+    return True, 'the transport carried %.1f MB on %s' % (got / 1e6, r.get('ts') or 'an unrecorded date')
 # A render shorter than the audio sitting next to it was cut off mid-write.
 SHORTFALL_S = 0.5
 AUDIO_NAMES = ('audio.wav', 'audio.m4a', 'audio.mp3', 'audio.opus')
@@ -193,7 +219,13 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
         elif w <= h:
             blockers.append('%sx%s is not landscape 16:9' % (w, h))
         if size_mb > BROWSER_MB_CAP:
-            blockers.append('%.1f MB is over the %.0f MB browser upload cap' % (size_mb, BROWSER_MB_CAP))
+            ok, why = transport_proof(os.path.getsize(video))
+            if ok:
+                notes.append('%.1f MB is over the %.0f MB browser cap and is allowed: %s'
+                             % (size_mb, BROWSER_MB_CAP, why))
+            else:
+                blockers.append('%.1f MB is over the %.0f MB browser upload cap and the big upload '
+                                'is unproven (%s)' % (size_mb, BROWSER_MB_CAP, why))
         if stale_upload(video):
             blockers.append('the browser copy is older than the master it is packed from: '
                             'rebuild it with pack_chunked.py')
