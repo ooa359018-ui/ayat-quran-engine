@@ -1396,6 +1396,66 @@ def t_quran_text_basmala():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_aaqib_audio_licence():
+    # Two things here have to hold or a licence violation ships: a chapter with no licence is
+    # refused, and a recorded licence is re-checked against the archive item it came from rather
+    # than trusted from the manifest. Coverage is reported separately, because a verify that fails
+    # on 100 chapters that were never downloaded is a verify nobody runs.
+    import tempfile, subprocess, json as J
+    d = tempfile.mkdtemp()
+    aud = os.path.join(d, 'aaqib')
+    os.makedirs(aud, exist_ok=True)
+    def run(*a):
+        return subprocess.run([sys.executable, os.path.join(HERE, 'aaqib_audio.py')] + list(a),
+                              env=dict(os.environ, AYAT_DIR=d), capture_output=True, text=True, cwd=HERE)
+    mp3 = os.path.join(aud, '001.mp3')
+    open(mp3, 'wb').write(b'audio')
+    J.dump({'metadata': {'licenseurl': 'https://creativecommons.org/licenses/by-sa/4.0/'}},
+           open(os.path.join(aud, 'meta_item-by-sa.json'), 'w'))
+    import hashlib
+    h = hashlib.sha256(b'audio').hexdigest()
+    plan = {'001': {'surah': 1, 'licence': 'CC-BY-SA-4.0',
+                    'licence_url': 'https://creativecommons.org/licenses/by-sa/4.0/',
+                    'attribution': 'Aaqib Azeez, CC BY-SA 4.0',
+                    'source_identifier': 'item-by-sa', 'source_url': 'https://example/001.mp3',
+                    'path': mp3, 'sha256': h}}
+    J.dump(plan, open(os.path.join(aud, 'manifest.json'), 'w'))
+    r = run('--verify')
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert 'on disk 1 of 1' in r.stdout, r.stdout
+    r = run('--credit', '1')
+    assert 'CC BY-SA 4.0' in r.stdout and 'Aaqib Azeez' in r.stdout, r.stdout
+    # a chapter whose licence was never recorded
+    plan['002'] = {'surah': 2, 'path': mp3, 'sha256': h}
+    J.dump(plan, open(os.path.join(aud, 'manifest.json'), 'w'))
+    r = run('--verify')
+    assert r.returncode != 0 and 'no licence recorded' in r.stdout, r.stdout
+    del plan['002']
+    # a recorded licence that the archive item contradicts
+    plan['001']['licence'] = 'CC0-1.0'
+    J.dump(plan, open(os.path.join(aud, 'manifest.json'), 'w'))
+    r = run('--verify')
+    assert r.returncode != 0 and 'says' in r.stdout, r.stdout
+    plan['001']['licence'] = 'CC-BY-SA-4.0'
+    # a file that changed after it was hashed
+    open(mp3, 'wb').write(b'audio recut')
+    J.dump(plan, open(os.path.join(aud, 'manifest.json'), 'w'))
+    r = run('--verify')
+    assert r.returncode != 0 and 'changed since download' in r.stdout, r.stdout
+    open(mp3, 'wb').write(b'audio')
+    # a plan that is not fully downloaded is fine by default and a failure when asked
+    plan['003'] = {'surah': 3, 'licence': 'CC0-1.0',
+                   'licence_url': 'https://creativecommons.org/publicdomain/zero/1.0/',
+                   'source_identifier': 'item-by-sa', 'source_url': 'https://example/003.mp3'}
+    J.dump(plan, open(os.path.join(aud, 'manifest.json'), 'w'))
+    r = run('--verify')
+    assert r.returncode == 0, r.stdout
+    assert 'on disk 1 of 2' in r.stdout, r.stdout
+    r = run('--verify', '--require-all')
+    assert r.returncode != 0 and 'not downloaded' in r.stdout, r.stdout
+    shutil.rmtree(d, ignore_errors=True)
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1452,7 +1512,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('aaqib ayah join gate', t_aaqib_accept_join),
                  ('aaqib timings shape gate', t_aaqib_accept_shape),
                  ('aaqib cache needs a passing gate', t_aaqib_cache_gate),
-                 ('uthmani text strips the basmala', t_quran_text_basmala)):
+                 ('uthmani text strips the basmala', t_quran_text_basmala),
+                 ('aaqib audio licence is checked, not trusted', t_aaqib_audio_licence)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
