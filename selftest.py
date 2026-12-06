@@ -1511,6 +1511,23 @@ def t_caption_carries_the_licence_credit():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_word_list_folds_waqf_marks():
+    # 67's Uthmani text carries 15 standalone waqf marks (\u06d6-\u06ed) that are not words. Counted
+    # as words they make the gate's text longer than the aligner's list, and check_shape refuses a
+    # good timings file as "words short" in every ayah that has a mark. The builder, the gate's text
+    # loader and the text builder have to fold them the same way.
+    import quran_text as Q, aaqib_accept as A
+    s = ('\u062a\u064e\u0628\u064e\u0670\u0631\u064e\u0643\u064e \u0671\u0644\u064e\u0651\u0630\u0650\u0649 \u06d6 '
+         '\u0628\u0650\u064a\u064e\u062f\u0650\u0647\u0650 \u0671\u0644\u0645\u064f\u0644\u0652\u0643\u064f \u06da '
+         '\u0648\u064e\u0647\u064f\u0648\u064e')
+    want = Q.words_of(s)
+    assert len(want) == 5, want
+    assert want[1].endswith('\u06d6') and want[3].endswith('\u06da'), want
+    assert A.words_of(s) == want, A.words_of(s)
+    # A mark that opens the text has nothing to fold onto and must not become a word of its own.
+    assert Q.words_of('\u06d6 \u0642\u064f\u0644\u0652') == ['\u0642\u064f\u0644\u0652'], Q.words_of('\u06d6 \u0642\u064f\u0644\u0652')
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1569,7 +1586,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('aaqib cache needs a passing gate', t_aaqib_cache_gate),
                  ('uthmani text strips the basmala', t_quran_text_basmala),
                  ('aaqib audio licence is checked, not trusted', t_aaqib_audio_licence),
-                 ('caption carries the licence credit', t_caption_carries_the_licence_credit)):
+                 ('caption carries the licence credit', t_caption_carries_the_licence_credit),
+                 ('waqf marks are not words', t_word_list_folds_waqf_marks)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
