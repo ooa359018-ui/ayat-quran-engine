@@ -160,6 +160,32 @@ def compare_caption(intended, field, where='caption'):
     raise SystemExit(f'caption read-back failed ({where}): field does not match the intended text')
 
 
+if __name__ == '__main__' and sys.argv[1:2] == ['--write-day']:
+    # Write the four caption files a slot checks for, instead of pasting them in by hand.
+    # A day's captions used to be typed into four files with nothing checking them until the
+    # board ran, which is how a caption carrying a file name reached a post.
+    import os
+    a = sys.argv[2:]
+    opt = {k: v for k, v in (x.lstrip('-').split('=', 1) for x in a if x.startswith('--') and '=' in x)}
+    day, name, ayahs = opt.get('day'), opt.get('name'), opt.get('ayahs')
+    if not (day and name and ayahs):
+        raise SystemExit('usage: captions.py --write-day --day=2026-12-11 --name=الكهف --ayahs=1-110 [--prefix=long] [--url=URL]')
+    prefix = opt.get('prefix', 'long')
+    kind = 'short' if prefix.startswith('s') else 'full'
+    out = build(name, ayahs, kind, None, opt.get('url'))
+    d = '/downloads/ayat/captions'
+    os.makedirs(d, exist_ok=True)
+    wrote = []
+    for field, text in out.items():
+        check_caption(text, '%s %s' % (prefix, field))
+        path = '%s_%s_%s.txt' % (os.path.join(d, day), prefix, field)
+        with open(path, 'w', encoding='utf-8') as fh:
+            fh.write(text.strip() + '\n')
+        wrote.append(path)
+    for path in wrote:
+        print(path)
+    sys.exit(0)
+
 if __name__ == '__main__' and sys.argv[1:2] == ['--check']:
     check_caption(sys.argv[2])
     print('caption ok')
