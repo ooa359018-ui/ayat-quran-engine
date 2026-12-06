@@ -121,6 +121,9 @@ if TIMINGS:
 # 2. Audio: the chapter cut into per-ayah files the builder can read.
 cmd = [sys.executable, os.path.join(HERE, 'aaqib_prepare.py'), '--surah', str(S), '--audio', AUDIO,
        '--out', M]
+WITH_BAS = '--basmala' in sys.argv
+if WITH_BAS:
+    cmd += ['--with-basmala']
 if TIMINGS:
     cmd += ['--timings', TIMINGS]
     if arg('--offsets'):
@@ -156,6 +159,7 @@ r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S)
 if r.returncode:
     die('prep failed')
 r = subprocess.run([sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(A1), str(A0),
+                    *( ['--basmala'] if WITH_BAS else ['--no-basmala'] ),
                     str(A1), 'test'], env=env)
 if r.returncode:
     die('render failed')
