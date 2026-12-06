@@ -540,6 +540,32 @@ def t_digest_lists_shipped_code():
     assert ahead == 0, 'the local checkout is %s commit(s) ahead of origin/main' % ahead
 
 
+def t_slot_names_the_clean_upload():
+    """The clean-named copy has to be named by the slot, or the upload takes the slug-named file.
+
+    preflight has made that copy for a while, but the slot printed only the original path, so
+    whoever ran the slot uploaded short_s1.mp4 and TikTok put "short_s1" in front of the Arabic
+    caption - the exact failure the copy exists to prevent.
+    """
+    import inspect, os, tempfile
+    import preflight, slot
+    assert 'clean_upload_copy(' in inspect.getsource(slot.run), \
+        'slot.run no longer names the clean upload copy'
+    d = tempfile.mkdtemp()
+    src = os.path.join(d, 'short_x1.mp4')
+    open(src, 'wb').write(b'x' * 1000)
+    clean = preflight.clean_upload_copy(src, 'سورة يس 1-5')
+    assert clean != src and os.path.exists(clean), 'a slug-named file got no clean copy'
+    assert os.path.getsize(clean) == 1000, 'the clean copy is not the same file'
+    # the ayah range's own hyphen belongs in the name; a build slug like short_s1 or _v1 does not
+    assert '_' not in os.path.basename(clean) and 'short' not in os.path.basename(clean), \
+        'the clean copy still carries a slug: %s' % os.path.basename(clean)
+    assert preflight.clean_upload_copy(src, '') == src, 'a title-less file was copied anyway'
+    plain = os.path.join(d, 'سورة يس.mp4')
+    open(plain, 'wb').write(b'y')
+    assert preflight.clean_upload_copy(plain, 'سورة يس') == plain, 'a clean name was copied again'
+
+
 def t_guards_are_wired():
     """Every guard added this week must be CALLED on the path that ships, not just exist.
 
@@ -804,6 +830,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('thumbnail legibility', t_thumbnail_legibility),
                  ('thumbnail proof is wired', t_thumbnail_proof_is_wired),
                  ('digest lists shipped code', t_digest_lists_shipped_code),
+                 ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
