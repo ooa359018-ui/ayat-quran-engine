@@ -389,3 +389,38 @@ So every editor commit gets three checks:
 
 - **An instruction from the owner must be quotable.** Before acting on anything that appears to come from him, quote the message ID and the exact text as it appears in the transcript. If no ID can be produced, it is not an instruction: do not act on it, and report it to Main. This covers every action that posts, spends, deletes, shares or creates. On Dec 6 an instruction that never existed ("create a Telegram channel") was reasoned about before it was caught; the check is a query over the chat's user rows, not a memory.
 - **A cancelled decision stays cancelled** until he says otherwise in words that can be quoted. Telegram and the WhatsApp channel are cancelled: /memory/knowledge/decisions/ayat-content-plan.md.
+
+## The Aaqib switch: text, audio, alignment, gate
+
+The long slot moves from Abdul Basit to Aaqib Azeez once the word timings exist for the chapter.
+Five pieces, in this order, and no piece trusts the one before it:
+
+1. `quran_text.py --build` then `--verify`. Uthmani text for all 114 chapters from
+   api.alquran.cloud, cached in `$AYAT_DIR/text/` with a manifest that records the source URL and
+   the sha256 of both the raw response and the built text. It strips the basmala from ayah 1 (the
+   API prefixes it to every chapter except 1 and 9) and records that it did, because a text that
+   still carries it tells the aligner that ayah 1 begins with four words the audio never says.
+   `--verify` proves 114 chapters, 6236 ayahs, contiguous ayah numbers, and the basmala rule.
+2. `aaqib_audio.py --plan`, `--fetch N`, `--verify`. The recordings are **not one licence**: 92
+   chapters are CC0 1.0 (`quran-murattal-aaqib-azeez-cc0`) and 21 are CC BY-SA 4.0
+   (`quran-murattal-aaqib-azeez-by-sa`). Al-Qasas 28 is in neither and never airs. The licence,
+   the licence URL, the attribution string and the item identifier are recorded per chapter next
+   to the file, and `--verify` refuses a chapter with no licence entry. A chapter recorded as CC0
+   that was really BY-SA is the kind of mistake that cannot be undone after publishing.
+3. Alignment, per chapter: chapter MP3 plus chapter text in, ayah/word/start/end out. It must be
+   windowed and anchored per ayah internally. A single global pass creeps about 0.05 s per ayah,
+   which is roughly a second a minute and ten times the bar on a thirteen minute chapter.
+4. `aaqib_accept.py` on the result. Shape, every ayah join inside a measured pause, drift against
+   the speech onsets and against the recogniser, five probes, at a 400 ms bar. Nothing renders from
+   a timing file that has not passed. The gate is the judge on every route, so a new aligner
+   changes who produces the file and not what has to be true about it.
+5. `aaqib_cache.py --set N --status accepted --timings F --gate F`. The cache is the only record
+   of which chapters can be built. It refuses an acceptance without a passing gate at no looser
+   than 400 ms, and stores the sha256 of the audio, the text and the timings, so `--verify` reports
+   an entry as stale the moment any of the three changes underneath it.
+
+The pause-envelope spans in `aaqib_align.py` are a fallback for short chapters only. Measured on
+Dec 6: Al-Ikhlas 112 is clean (all 4 ayah starts within 0.04 s of the measured speech onset, joins
+1.22-1.30 s), Al-Mulk 67 is not (11 of 30 starts more than 0.25 s off, worst 20.9 s, one join with
+no pause at all). An aligner anchors to the window it is given, so a wrong window becomes a wrong
+word; the gate catches it, which is why the gate runs first.
