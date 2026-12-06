@@ -1348,6 +1348,16 @@ def t_aaqib_cache_gate():
     assert r.returncode != 0, 'a failing gate report was cached as accepted'
     r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', blank)
     assert r.returncode != 0, 'a gate report with no numbers was accepted'
+    # The timings only describe the audio they were measured on. Once the audio manifest knows
+    # the chapter, a gate report from a different file is refused rather than cached.
+    import hashlib
+    os.makedirs(os.path.join(d, 'aaqib'), exist_ok=True)
+    J.dump({'001': {'surah': 1, 'sha256': hashlib.sha256(open(audio, 'rb').read()).hexdigest(),
+                    'path': audio}}, open(os.path.join(d, 'aaqib', 'manifest.json'), 'w'))
+    other = os.path.join(d, 'other.mp3'); open(other, 'wb').write(b'another recording')
+    wrong = os.path.join(d, 'w.json'); J.dump({'bar_ms': 400, 'passed': True, 'audio': other}, open(wrong, 'w'))
+    r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', wrong)
+    assert r.returncode != 0 and 'do not belong to the file' in (r.stderr + r.stdout), r.stderr + r.stdout
     r = run('--set', '1', '--status', 'accepted', '--timings', tim, '--gate', good)
     assert r.returncode == 0, r.stderr + r.stdout
     r = run('--verify')
