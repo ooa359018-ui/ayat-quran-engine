@@ -1,6 +1,6 @@
 # Browser-upload copy of a long video.
 #
-#   python3 pack_upload.py MASTER.mp4 OUT.mp4 [--target-mb 8] [--max-mb 25] [--width 640] [--height 346]
+#   python3 pack_upload.py MASTER.mp4 OUT.mp4 [--target-mb 22] [--max-mb 25] [--width 768] [--height 432]
 #
 # The noon long ships as a second, smaller encode because the in-page browser upload caps
 # well below TikTok's own limit (preflight.BROWSER_MB_CAP). Until now that encode existed
@@ -10,14 +10,20 @@
 # master it came from - a truncated upload copy plays and looks fine until the last ayah.
 import json, os, subprocess, sys
 
-AUDIO_KBPS = 34          # mono AAC; the recitation is speech and does not need more
-# Main's rule, Dec 5: express the target as a bitrate floor rather than a size. 140 kbps wherever
-# the duration allows it, never below about 90. Measured on Ta-Ha, 640x346 at 300 kbps scores
-# 0.9926 SSIM against 0.9890 at 67 kbps, so past about 140 the bits buy almost nothing and the
-# canvas decides sharpness. If the size cap cannot pay for the floor the cap wins, because losing
-# a slot to a failed upload is worse than soft glyphs, and the packer says so out loud.
-VIDEO_FLOOR_KBPS = 90
+# Main, Dec 6: the recitation is the product and the picture is the wrapper. So the audio rate is
+# chosen FIRST and the canvas and video bitrate give way to it - 96 kbps mono wherever the size cap
+# allows, never below 64. Before this, the packer spent 34 kbps on audio to buy a bigger canvas,
+# which is the trade backwards: the Yasin long went out at 48 kbps to pay for 768x432.
+AUDIO_TARGET_KBPS = 96
+AUDIO_FLOOR_KBPS = 64
+# Main's rule, Dec 5: past about 140 kbps video the bits buy almost nothing and the canvas decides
+# sharpness (Ta-Ha measured 0.9926 SSIM at 300 kbps against 0.9890 at 67). Below the floor the
+# glyphs go soft, so the canvas steps down before the video rate does.
 VIDEO_CEIL_KBPS = 140
+VIDEO_FLOOR_KBPS = 60
+# 16:9 at each step. The old 640x346 was not 16:9 at all (1.85:1), so every pack made with it was
+# slightly squashed; 640x360 is the same width and the right shape.
+SHAPES = ((768, 432), (640, 360), (512, 288))
 
 
 def probe(path):
@@ -37,31 +43,42 @@ def probe(path):
     }
 
 
-def video_kbps(duration_s, target_mb, audio_kbps=AUDIO_KBPS):
-    """Video bitrate that lands the whole file near target_mb, with a floor for legibility.
+def budget(duration_s, target_mb):
+    """(audio_kbps, video_kbps, width, height): the audio is chosen before the picture.
 
-    The target is deliberately smaller than the browser cap: a ten-minute upload through the
-    in-page uploader is the slowest and most fragile step of the noon slot, and 640x346 at
-    this bitrate has carried the recitation cleanly on every long so far.
+    Returns the plan for one pack. The audio rate is decided first and never drops below the floor
+    to pay for a bigger canvas; if the cap cannot cover the audio floor plus a legible video rate,
+    the canvas steps down instead, and pack() says so out loud rather than hiding it.
     """
     if duration_s <= 0:
         raise SystemExit('pack_upload: master has no duration')
     total_kbps = (target_mb * 1024 * 1024 * 8) / duration_s / 1000
-    kbps = int(total_kbps - audio_kbps)
-    if kbps < VIDEO_FLOOR_KBPS:
-        return max(1, kbps)          # the cap wins; the caller warns
-    return min(VIDEO_CEIL_KBPS, kbps)
+    audio = AUDIO_TARGET_KBPS if total_kbps - AUDIO_TARGET_KBPS >= VIDEO_FLOOR_KBPS else AUDIO_FLOOR_KBPS
+    video = int(min(VIDEO_CEIL_KBPS, max(1, total_kbps - audio)))
+    if video >= 90:
+        w, h = SHAPES[0]
+    elif video >= VIDEO_FLOOR_KBPS:
+        w, h = SHAPES[1]
+    else:
+        w, h = SHAPES[2]
+    return audio, video, w, h
 
 
-def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='medium'):
+def pack(src, out, target_mb=8.0, max_mb=25.0, width=None, height=None, preset='medium'):
     info = probe(src)
-    kbps = video_kbps(info['duration'], target_mb)
+    audio_kbps, kbps, plan_w, plan_h = budget(info['duration'], target_mb)
+    width, height = (width or plan_w), (height or plan_h)
     if info['duration'] > 240:
         # One core: a single pass over a long master outlives a tool call and restarts from zero
         # every time it is killed. pack_chunked.py does the same encode in resumable slices.
         print('pack_upload: %.0f s master - a single pass here outlives one tool call on this box; '
               'pack_chunked.py encodes the same file in resumable slices' % info['duration'],
               file=sys.stderr)
+    if audio_kbps < AUDIO_TARGET_KBPS or kbps < VIDEO_FLOOR_KBPS:
+        # The line Main asked for: say when the cap, not the source, decided the numbers.
+        print('pack_upload: the %.0f MB cap forced this pack to %d kbps audio and %d kbps video '
+              'at %dx%d for %.0f s' % (target_mb, audio_kbps, kbps, width, height,
+                                       info['duration']), file=sys.stderr)
     tmp = out + '.part.mp4'
     if os.path.exists(tmp):
         os.remove(tmp)
@@ -70,12 +87,12 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='me
            '-c:v', 'libx264', '-preset', preset,
            '-b:v', '%dk' % kbps, '-maxrate', '%dk' % int(kbps * 1.4),
            '-bufsize', '%dk' % (kbps * 4),
-           # Mono AAC at 34 kbps overshoots the ceiling: the Dec 8 Al-Waqiah copy measured
+           # Mono AAC at this rate can overshoot the ceiling: the Dec 8 Al-Waqiah copy measured
            # +0.7 dBTP against a master that peaks at -4.5, which clips on a phone speaker. The
            # limiter sits before the encoder with 3 dB of headroom so the lossy step has somewhere
            # to overshoot into; it touches nothing below -3 dBFS, so the recitation is unchanged.
            '-af', 'alimiter=limit=0.708:level=0',
-           '-c:a', 'aac', '-b:a', '%dk' % AUDIO_KBPS, '-ac', '1',
+           '-c:a', 'aac', '-b:a', '%dk' % audio_kbps, '-ac', '1',
            '-movflags', '+faststart', tmp]
     subprocess.run(cmd, check=True)
     got = probe(tmp)
@@ -92,7 +109,7 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=640, height=346, preset='me
     os.replace(tmp, out)
     return {'out': out, 'mb': round(got['bytes'] / 1048576.0, 2), 'seconds': round(got['duration'], 2),
             'shape': '%dx%d' % (got['width'], got['height']), 'video_kbps': kbps,
-            'from_mb': round(info['bytes'] / 1048576.0, 1)}
+            'audio_kbps': audio_kbps, 'from_mb': round(info['bytes'] / 1048576.0, 1)}
 
 
 if __name__ == '__main__':
@@ -102,5 +119,6 @@ if __name__ == '__main__':
         raise SystemExit('usage: python3 pack_upload.py MASTER.mp4 OUT.mp4 [--max-mb=25] [--width=640] [--height=346]')
     print(json.dumps(pack(args[0], args[1], float(opt.get('target-mb', 8.0)),
                           float(opt.get('max-mb', 25.0)),
-                          int(opt.get('width', 640)), int(opt.get('height', 346)),
+                          int(opt['width']) if 'width' in opt else None,
+                          int(opt['height']) if 'height' in opt else None,
                           opt.get('preset', 'medium'))))
