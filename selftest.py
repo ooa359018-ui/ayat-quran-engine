@@ -900,6 +900,24 @@ def t_comment_page_is_read_before_it_is_zero():
     assert 'UNREADABLE' in cc.line('youtube', 'unknown')
     assert cc.main(['x', '--platform', 'youtube', '--file', '/dev/null']) == 3, \
         'an empty page was treated as readable'
+    # Each platform says it in its own words, and the digest should use that word.
+    assert cc.classify('No replies yet', 'threads')[0] == 'empty'
+    assert cc.line('threads', 'empty') == 'threads: checked, no replies'
+    assert cc.line('x', 'empty') == 'x: checked, no replies or mentions'
+    # A page that answers "this is not here" is a finding, not a quiet inbox: on Dec 6 the TikTok
+    # video page 404'd while the profile still loaded, and that is the account, not the reader.
+    assert cc.classify("Couldn't find this page", 'tiktok')[0] == 'gone'
+    assert 'gone' in cc.line('tiktok', 'gone', "couldn't find this page")
+    # X's notifications page has no "no notifications" line to find: it renders a timeline that
+    # may hold one unrelated item, so the caller's own markers are the evidence it rendered.
+    assert cc.line('x', 'quiet') == 'x: checked, no replies or mentions (the page rendered)'
+    import tempfile
+    p = tempfile.mktemp()
+    open(p, 'w').write('Notifications\nTimeline\nYour password was reset on your account')
+    assert cc.main(['x', '--platform', 'x', '--file', p, '--rendered', 'Notifications']) == 0
+    assert cc.main(['x', '--platform', 'x', '--file', p]) == 3, \
+        'an unrecognised page became a zero without a marker'
+    os.remove(p)
 
 
 def t_slot_names_the_clean_upload():
