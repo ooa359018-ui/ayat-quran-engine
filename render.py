@@ -14,21 +14,33 @@ from geom import CW, CH, MX, MY  # canvas size follows AYAT_ASPECT
 HERE = os.path.dirname(os.path.abspath(__file__))
 
 
+def lead_fade():
+    """Seconds of fade from black at the head of a render: none.
+
+    A fade from black makes frame 0 pure black, and any platform that takes its poster from the
+    first frame shows a black rectangle where the video is. Measured on a shipped short on Dec 7:
+    the frame at t=0 read 0.0 mean brightness while t=0.2 read 33.3, so the poster on X and the
+    default cover on Pinterest were both black on a video that is fine a fifth of a second in.
+    The hook a short needs is a picture, not a fade. The audio still fades in; only the picture
+    starts on the first real frame.
+    """
+    return 0.0
+
+
 def filter_chain(T, fps=30, fade_out=1.0, fade_in=None):
     F = max(T - fade_out, 0.5)
-    # A Short has about a second to hook, and a quarter second of fade from black spends a fifth
-    # of that on nothing. Vertical gets a 0.12 s fade; the long videos keep the slower 0.25 s.
     if fade_in is None:
-        fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
-            'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
+        fade_in = lead_fade()
     return ("[1:v]format=gray[m];[0:v]format=yuv420p[f];[f][m]alphamerge[fm];"
             "color=black:s=%dx%d:r=%d[bg];"
             "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
             "[2:v]fps=%d,format=yuv420p[tx];"
-            "[a][tx]blend=all_mode=lighten,fade=t=in:st=0:d=%.2f,"
+            "[a][tx]blend=all_mode=lighten%s,"
             "fade=t=out:st=%.3f:d=1,format=yuv420p[v];"
             "[3:a]afade=t=in:d=0.2,afade=t=out:st=%.3f:d=0.9,"
-            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps, fade_in, F, F))
+            "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps,
+                                                  (",fade=t=in:st=0:d=%.2f" % fade_in)
+                                                  if fade_in else "", F, F))
 
 
 def build_cmd(parts, out, T, fps=30, crf=22, bitrate=None, audio_bitrate='128k', channels=2):
@@ -166,8 +178,7 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
     """
     if T <= 1.0:
         raise ValueError(f'refusing to render {T:.2f}s of video')
-    fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
-        'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
+    fade_in = lead_fade()
     norm = normalize_audio(parts, channels=channels)
     # Every knob that changes the pixels or the samples names the segment. This dict is the one
     # place a new knob belongs; segment_stamp() reads it, so the name cannot drift from the encode.
