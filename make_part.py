@@ -10,7 +10,7 @@ SMALL = '--small' in sys.argv
 # has no slice for it and says so rather than letting the builder refuse in the middle of a render.
 BAS = ['--basmala'] if '--basmala' in sys.argv else ['--no-basmala']
 S, N, A0, A1, TAG = int(argv[0]), int(argv[1]), int(argv[2]), int(argv[3]), argv[4]
-NC = int(argv[5]) if len(argv) > 5 else 6
+NC = int(argv[5]) if len(argv) > 5 else int(os.environ.get('AYAT_NC') or 6)
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; P = f'{M}/{TAG}'
 # A full surah is 10-15 minutes of video: prep alone is minutes of frame and audio work, and a
@@ -52,26 +52,25 @@ import render as R
 out = f'{P}/small.mp4'
 
 
-def _landscape(f):
-    """The long's master is 16:9; a portrait file in that slot is a leftover from another build.
+def _right_shape(f):
+    """The master must be the canvas this build was made for.
 
-    Same reason as the short's shape check: a duration match alone would keep a file of the wrong
-    shape, and the browser copy built from it would carry the wrong shape to the platform.
+    A duration match alone keeps a file of the wrong shape, and the copy built from it carries
+    that shape to the platform. It used to test "is it landscape", which was right while this was
+    the long's only renderer; a short cut rendered from the same tree is portrait and would have
+    been re-rendered on every run forever.
     """
+    import geom
     r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
                         'stream=width,height', '-of', 'csv=p=0', f], capture_output=True, text=True)
-    try:
-        w, h = [int(x) for x in (r.stdout or '').strip().split(',')]
-    except ValueError:
-        return False
-    return w > h
+    return (r.stdout or '').strip() == '%d,%d' % (geom.CW, geom.CH)
 
 
 def _finished(path, want):
     """Is that master really finished? A truncated file raises on probe, and a probe that raises
     must not stop the build: it means the file is not the finished article, so render it again."""
     try:
-        return abs(R.duration(path) - want) <= 0.5 and _landscape(path)
+        return abs(R.duration(path) - want) <= 0.5 and _right_shape(path)
     except Exception:
         print('existing master is unreadable - rendering again', flush=True)
         return False
@@ -96,16 +95,23 @@ out = f'{P}/small.mp4'
 # leaves a file that plays and is short. Run the command again to continue where it stopped.
 budget = float(os.environ['AYAT_RENDER_BUDGET']) if os.environ.get('AYAT_RENDER_BUDGET') else None
 seg = float(os.environ.get('AYAT_SEG', '90'))
-if SMALL:
-    res = R.render_split(P, out, T, seg=seg, fps=24, bitrate='190k', audio_bitrate='64k',
-                         channels=1, budget=budget)
+# A short cut rendered from the same tree has to fit a platform cap, so the video bitrate comes
+# from the budget rather than from a quality setting. When no cap is asked for, the encode stays
+# quality-driven exactly as before.
+VIDEO_BR = os.environ.get('AYAT_VIDEO_BITRATE') or ('190k' if SMALL else None)
+AUDIO_BR = os.environ.get('AYAT_AUDIO_BITRATE') or ('64k' if SMALL else '160k')
+VERT = os.environ.get('AYAT_ASPECT', '').strip().lower() in ('vertical', '9:16', 'short', 'shorts', 'v')
+fps = int(os.environ.get('AYAT_FPS') or (30 if VERT else 24))
+_kw = dict(seg=seg, fps=fps, audio_bitrate=AUDIO_BR, channels=1 if SMALL else 2, budget=budget)
+if VIDEO_BR:
+    _kw['bitrate'] = VIDEO_BR
 else:
-    res = R.render_split(P, out, T, seg=seg, fps=24, crf=20, audio_bitrate='160k',
-                         channels=2, budget=budget)
+    _kw['crf'] = 22 if SMALL else 20
+res = R.render_split(P, out, T, **_kw)
 if res is None:
     print('render not finished: run the same command again to continue', flush=True)
     sys.exit(3)
 R.verify(out, T)
 R.gate(out, samples=30)
-print(R.summary(out, T, ids, 24))
+print(R.summary(out, T, ids, fps))
 print(out, round(T, 1), 's', os.path.getsize(out), 'bytes', ids, flush=True)
