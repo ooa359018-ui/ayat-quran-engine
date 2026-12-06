@@ -502,6 +502,18 @@ def main(argv):
     # tomorrow's renders against the wrong surah.
     media_dir = args.get('media-dir') if walk == 1 else None
     captions = args.get('captions') if walk == 1 else None
+    # The pool is checked before any day is walked: a denied slug sitting in it blocks the prep
+    # and is named here, instead of a selftest noticing after a video has been built around it.
+    try:
+        from framecheck import pool_gate
+        pool_bad = pool_gate()
+    except Exception as exc:
+        pool_bad = ['the pool gate could not run: %s' % exc]
+    if pool_bad:
+        print('NOT READY')
+        for b in pool_bad:
+            print('  pool: %s' % b)
+        return 1
     base = datetime.date.fromisoformat(start)
     bad, warns = {}, []
     for k in range(walk):
