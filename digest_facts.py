@@ -14,7 +14,7 @@
 # The CODE section exists because shipped commits kept going unreported: they were in the repo and
 # in nobody's message. It reads origin/main (what is actually published) and names any local commit
 # that has not been pushed, so a digest cannot silently skip a change or credit one that is not up.
-import json, os, subprocess, sys, datetime
+import json, os, re, subprocess, sys, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 POSTS = os.path.join(HERE, 'posts.jsonl')
@@ -67,6 +67,14 @@ def clip_key(row):
 
 
 NOT_A_POST = ('paused', 'failed', 'skipped', 'refused', 'blocked')
+
+
+def studio_id(url):
+    """The video id in a YouTube URL. Views are read from that video's own analytics page, because
+    the content table lists two uploads with the same title and the same length and their columns
+    differ by orders of magnitude. That is how a digest once put a Short's neighbour's number on it."""
+    m = re.search(r'(?:shorts/|youtu\.be/|[?&]v=)([A-Za-z0-9_-]{11})', url or '')
+    return m.group(1) if m else None
 
 
 def is_post(row):
@@ -164,6 +172,11 @@ def main(argv):
                                            r.get('kind', ''), orientation(r), r.get('url', '')))
         if r.get('title'):
             print('        %s' % r['title'])
+        if r.get('platform') == 'youtube':
+            vid = studio_id(r.get('url'))
+            if vid:
+                print('        views: https://studio.youtube.com/video/%s/analytics/tab-overview/period-default'
+                      ' (the number after the Views label, not the table column)' % vid)
     for key, rs in groups.items():
         urls = [r.get('url') for r in rs]
         if len(set(urls)) > 1:
