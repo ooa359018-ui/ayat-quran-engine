@@ -6,6 +6,7 @@
 import datetime, json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_post
+import pause
 
 SLOTS = [('05:00', 'short'), ('10:00', 'short'), ('12:00', 'long')]
 # Every slot is meant to reach all five pages. The digest reads this line, so a slot that went out
@@ -49,12 +50,17 @@ def board(date):
         on_yt = any(r.get('platform') == 'youtube' for r in real)
         state = 'posted' if on_yt else ('partial' if real else
                                         ('MISSED' if now >= start else 'upcoming'))
-        have = [p for p in EXPECTED if any(r.get('platform') == p for r in posts)]
+        # A pause row is a decision, not a post: counting it as coverage made a slot that
+        # posted nowhere read as 1/5.
+        have = [p for p in EXPECTED if any(r.get('platform') == p for r in real)]
         # Main, Dec 6: a platform we are deliberately not posting to is not a missing platform.
-        # TikTok is paused while it treats the account as automated; the log records that as a
-        # pause with its reason, and the board must read it as a decision rather than a gap.
-        paused = [p for p in EXPECTED
-                  if any(r.get('platform') == p and r.get('status') == 'paused' for r in posts)]
+        # Read from the pause terms as well as the log: a slot nobody remembered to write a pause
+        # row for still must not read as a gap, and a pause row for a slot that posted must not
+        # make a complete slot look held.
+        held = pause.held(kind, hhmm, start)
+        paused = [p for p in EXPECTED if p not in have and (
+            p in held or any(r.get('platform') == p and r.get('status') == 'paused'
+                             for r in posts))]
         out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state,
                     'coverage': have, 'paused': paused,
                     'missing': [p for p in EXPECTED if p not in have and p not in paused]})
