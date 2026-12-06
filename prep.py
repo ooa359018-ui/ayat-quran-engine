@@ -314,10 +314,27 @@ def pause_line():
     except Exception as exc:
         return 'tiktok pause file is unreadable (%s): treat tiktok as paused until it is fixed' % exc
     until = d.get('until') or ''
-    today = datetime.date.today().isoformat()
-    if until and until[:10] < today:
-        return 'tiktok pause expired on %s: posting may resume' % until[:10]
-    return ('tiktok PAUSED until %s: %s' % (until[:16].replace('T', ' '), d.get('reason', 'no reason recorded')))
+    probe = d.get('probe') or {}
+    slots = ', '.join(probe.get('slots') or [])
+    held = ' and '.join(probe.get('held') or [])
+    try:
+        end = datetime.datetime.fromisoformat(until) if until else None
+    except ValueError:
+        end = None
+    when = until[:16].replace('T', ' ')
+    if end and datetime.datetime.now() >= end:
+        # The pause is over; the probe's terms are what runs now. Said per slot, because
+        # "tiktok is back" and "the 10:00 short goes to tiktok" are not the same statement.
+        if slots:
+            return ('tiktok PROBE since %s: only the %s short posts; %s stay off, and %s'
+                    % (when, slots, held or 'the other slots',
+                       probe.get('why', 'no reason recorded')))
+        return 'tiktok pause ended %s: posting may resume' % when
+    line = 'tiktok PAUSED until %s: %s' % (when, d.get('reason', 'no reason recorded'))
+    if slots:
+        line += (' | then a probe, not a return to normal: only the %s short posts, %s stay off'
+                 % (slots, held or 'the other slots'))
+    return line
 
 
 def pool_line():
