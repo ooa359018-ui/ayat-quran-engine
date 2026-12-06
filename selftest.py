@@ -358,6 +358,45 @@ def t_status_week():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_background_reserve():
+    """Clips must be held from the moment they are chosen, not from a good render.
+
+    طه and الكهف shipped an identical set of six clips on Dec 6 because the registry was only
+    written at the end of a render, so a killed build reserved nothing. Two reservations in a row
+    must be disjoint, and a released video must put its clips back.
+    """
+    import tempfile, backgrounds
+    d = tempfile.mkdtemp()
+    old_reg, old_pool = backgrounds.REG, backgrounds.POOL
+    backgrounds.REG = os.path.join(d, 'used.json')
+    backgrounds.POOL = os.path.join(d, 'pool.json')
+    try:
+        clips = ['coverr-%s-forest-%d' % (w, i) for i, w in
+                 enumerate(['quiet', 'deep', 'green', 'misty', 'still', 'wide'])]
+        with open(backgrounds.POOL, 'w') as fh:
+            json.dump({'clips': clips}, fh)
+        a = backgrounds.reserve('v1', 3)
+        assert len(a) == 3 and set(a) <= set(clips), a
+        rec = json.load(open(backgrounds.REG))['used']
+        assert {u['clip'] for u in rec} == set(a), rec
+        assert {u['video'] for u in rec} == {'v1'}, rec
+        b = backgrounds.reserve('v2', 3)
+        assert not (set(a) & set(b)), (a, b)
+        assert len(backgrounds.free_clips()) == 0
+        backgrounds.release('v1')
+        assert set(backgrounds.free_clips()) == set(a), backgrounds.free_clips()
+        # Asking for more than is free must refuse instead of handing out a used clip.
+        try:
+            backgrounds.reserve('v3', 4)
+        except RuntimeError as exc:
+            assert 'pool exhausted' in str(exc), exc
+        else:
+            raise AssertionError('reserve handed out a used clip')
+    finally:
+        backgrounds.REG, backgrounds.POOL = old_reg, old_pool
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_piece_cache():
     """A prepared piece must be reused; a stale one must be rebuilt and said out loud.
 
@@ -928,6 +967,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
+                 ('background clips are held at pick', t_background_reserve),
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
