@@ -84,10 +84,16 @@ Target look (taken from @abo.3aid, the account the user wants us to match): real
 stock footage (misty forests, autumn leaves, mountains and clouds, golden-hour fields,
 mosque/old-town architecture), muted moody grade, 1-3 big white Arabic words centred.
 Rule from the user: every video must use backgrounds that no earlier video used.
-- `pool.json` lists the hand-vetted clips from Coverr and Mixkit (no people, no watermarks).
-  Mixkit slugs carry no descriptive words, so for that source the contact sheet is the only
-  people/city check: `python3 vet.py --sheet --limit 12`, then `--keep`/`--reject`.
+- `pool.json` lists the hand-vetted clips from Coverr, Mixkit and Pexels (no people, no
+  watermarks). Mixkit slugs carry no descriptive words, so for that source the contact sheet is
+  the only people/city check: `python3 vet.py --sheet --limit 12`, then `--keep`/`--reject`.
   `python3 fetch_pool.py` downloads them to `$AYAT_DIR/pool`.
+- Discovery, one command per source: `python3 fetch_pool.py --discover` (Coverr, scrapes search
+  pages) and `python3 fetch_mixkit.py` (Mixkit categories). Pexels answers a plain request with a
+  Cloudflare challenge, so its discovery runs in the browser and the search page's
+  `/video/<slug>-<id>/` links are saved to a file and imported with
+  `python3 fetch_pexels.py --import FILE`. All three write the same candidate queue and merge
+  into it rather than overwriting it.
 - `backgrounds.py` picks clips never used before, records them in `backgrounds_used.json`,
   grades them, ping-pongs each clip so loops are smooth and cuts between them.
   It raises an error when the pool runs out, so a repeat can never happen silently: add more
