@@ -22,7 +22,11 @@ UA = {'User-Agent': 'Mozilla/5.0'}
 # The same family as the Coverr queries: calm nature, water, weather, sky. Nothing urban, nothing
 # indoors, nothing with a person doing something in it.
 CATEGORIES = ['nature', 'sea', 'forest', 'mountains', 'sunset', 'snow', 'desert', 'waterfall',
-              'clouds', 'river', 'lake', 'beach', 'sky', 'sunrise', 'fog']
+              'clouds', 'river', 'lake', 'beach', 'sky', 'sunrise', 'fog',
+              # added Dec 6 (second batch): the fifteen above are mined out, so ask for subjects
+              # they never named. Same rule, and the sheet is still the only people/city check.
+              'rain', 'night', 'stars', 'ice', 'cave', 'volcano', 'valley', 'grass', 'trees',
+              'waves', 'coast', 'cliffs', 'underwater', 'island', 'flowers']
 
 
 def page(cat):
