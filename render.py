@@ -7,7 +7,7 @@
 #   gate(out)           -> runs check_readability, raises if the text is unreadable
 #
 # make_short.py and make_part.py both call this, so the two chains cannot drift.
-import json, os, subprocess, sys, time
+import hashlib, json, os, subprocess, sys, time
 
 from geom import CW, CH, MX, MY  # canvas size follows AYAT_ASPECT
 
@@ -119,6 +119,23 @@ def _seg_filter(t_local, fps, fade_in, fade_out_st):
     return chain
 
 
+def base_stamp(parts):
+    """A short stamp naming the background a render is being cut against.
+
+    Segments are reused when the file exists and its duration matches, which is how a rebuild after
+    a background change spliced the previous footage into the front of a new cut: _seg00 and
+    _seg01 on disk had been rendered against a base.mp4 that had since been replaced, and nothing in
+    their names said so. The stamp puts the background's identity in the segment name, so a new
+    base can never inherit an old segment. Size and mtime rather than a content hash: base.mp4 is
+    written once per build and never touched in place, and hashing 60 MB per call is wasted time.
+    """
+    try:
+        st = os.stat(os.path.join(parts, 'base.mp4'))
+    except OSError:
+        return 'nobase'
+    return hashlib.sha1(('%d-%d' % (st.st_size, int(st.st_mtime))).encode()).hexdigest()[:10]
+
+
 def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
                  channels=2, budget=None):
     """Render in segments small enough for a one-call time budget, then join them losslessly.
@@ -137,6 +154,7 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
     fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
         'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
     norm = normalize_audio(parts, channels=channels)
+    stamp = base_stamp(parts)
     v = ['-c:v', 'libx264', '-preset', 'veryfast']
     if bitrate:
         v += ['-b:v', bitrate, '-maxrate', bitrate, '-bufsize', '600k', '-r', str(fps)]
@@ -146,8 +164,8 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
     segs, t0, i = [], 0.0, 0
     while t0 < T - 1e-3:
         dur = min(seg, T - t0)
-        lp = os.path.join(parts, '_seg%02d.txt' % i)
-        sp = os.path.join(parts, '_seg%02d.mp4' % i)
+        lp = os.path.join(parts, '_seg%02d_%s.txt' % (i, stamp))
+        sp = os.path.join(parts, '_seg%02d_%s.mp4' % (i, stamp))
         if os.path.exists(sp):
             try:
                 done = abs(duration(sp) - dur) < 0.35
@@ -196,7 +214,7 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
             pass
     for j in range(len(segs)):
         try:
-            os.remove(os.path.join(parts, '_seg%02d.txt' % j))
+            os.remove(os.path.join(parts, '_seg%02d_%s.txt' % (j, stamp)))
         except OSError:
             pass
     return out
