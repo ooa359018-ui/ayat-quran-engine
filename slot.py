@@ -99,6 +99,16 @@ def run(day, slot):
     title = open(title_path, encoding='utf-8').read().strip() if os.path.exists(title_path) else ''
     blockers, line = prep.check_slot(slot, kind, rel, prefix, media_dir, captions)
     blockers = list(blockers) + range_blockers(video, title)
+    # Main, Dec 6: the audio floor is part of the certification, not a second opinion. The floor
+    # landed in prep's board at 07:25 today and slot.py went on certifying the 47 kbps Yasin long
+    # READY for four hours, so the noon slot would have uploaded a file the evening board refuses.
+    # Anything the board would block must stop the certification too, or "CERTIFIED READY" only
+    # means the checks that existed when the rule was written.
+    if kind == 'long' and os.path.exists(video):
+        _, ak = prep.stream_kbps(video)
+        floor = prep.audio_floor_blocker(kind, ak)
+        if floor:
+            blockers = list(blockers) + [floor]
     print(line)
     base = {'day': day, 'slot': slot, 'kind': kind, 'file': video,
             'surah': why, 'title': title}
@@ -168,6 +178,17 @@ def status(day):
             print('%s  %-5s NO RUN   the slot never certified itself' % (slot, kind))
             continue
         extra = ''
+        # A stored READY row is re-graded against today's rules: the row records what was true when
+        # it was written, and the file may have been packed before a rule existed.
+        stale = None
+        if r.get('status') == 'ready' and kind == 'long':
+            f = r.get('file') or ''
+            if f and os.path.exists(f):
+                _, ak = prep.stream_kbps(f)
+                stale = prep.audio_floor_blocker(kind, ak)
+        if stale:
+            print('%s  %-5s UNDER FLOOR  %s' % (slot, kind, stale[:110]))
+            continue
         if r.get('status') == 'ready':
             # duration and dimensions beside the name, because the 60 s line is a verdict now.
             # Measured from the file when it is still here: a row logged before the numbers were
