@@ -318,6 +318,46 @@ def t_render_vs_audio():
     assert preflight.BROWSER_MB_CAP['tiktok'] == 25.0
 
 
+def t_status_week():
+    """The week view must read a folder, not guess it.
+
+    Three cases: prep counted from the wavs on disk against the ayah count, a build directory
+    with no pack reading "building" rather than "missing", and a real pack reporting its own
+    measured length and size instead of whatever the folder name claims.
+    """
+    import tempfile, queue as surah_queue, status
+    d = tempfile.mkdtemp()
+    old_ayat, old_pick, old_load = status.AYAT, surah_queue.pick, surah_queue.load
+    status.AYAT = d
+    surah_queue.load = lambda: {}
+    surah_queue.pick = lambda _d, _date: {'n': 55, 'name': 'الرحمن', 'reason': 'selftest'}
+    try:
+        sd = os.path.join(d, 'surah55')
+        os.makedirs(os.path.join(sd, 'full'))
+        with open(os.path.join(sd, 't.json'), 'w', encoding='utf-8') as fh:
+            json.dump({'1': 'x', '2': 'y'}, fh)
+        open(os.path.join(sd, '001.wav'), 'wb').write(b'0' * 2000)
+        row = status.week(1, today=datetime.date(2026, 12, 7))[0]
+        assert row['surah'] == 55 and row['name'] == 'الرحمن', row
+        assert row['prep'] == '1/2', row['prep']
+        assert row['pack'] == 'building' and row['pack_s'] is None, row
+        pack = os.path.join(sd, 'full', 'upload.mp4')
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                        'testsrc=duration=1:size=128x72:rate=10', '-c:v', 'libx264',
+                        '-preset', 'veryfast', '-pix_fmt', 'yuv420p', pack], check=True)
+        row = status.week(1, today=datetime.date(2026, 12, 7))[0]
+        assert row['pack'] == 'READY', row
+        assert 0.5 < row['pack_s'] < 2.0, row['pack_s']
+        assert row['pack_mb'] and row['pack_mb'] < 1.0, row['pack_mb']
+        # No prep folder at all must read as absent, not as a zero-ayah ready state.
+        surah_queue.pick = lambda _d, _date: {'n': 99, 'name': 'x', 'reason': 'selftest'}
+        row = status.week(1, today=datetime.date(2026, 12, 7))[0]
+        assert row['prep'] == '-' and row['pack'] == 'missing', row
+    finally:
+        status.AYAT, surah_queue.pick, surah_queue.load = old_ayat, old_pick, old_load
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_piece_cache():
     """A prepared piece must be reused; a stale one must be rebuilt and said out loud.
 
@@ -885,7 +925,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('surah queue', t_queue), ('queue reads the post log', t_queue_log),
                  ('post log shape', t_log), ('log refuses a landscape short', t_log_short_shape),
                  ('platform limits', t_limits), ('loudness judgement', t_audio_notes),
-                 ('status slots', t_status_slots),
+                 ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
                  ('short duration gate', t_short_duration_gate),
