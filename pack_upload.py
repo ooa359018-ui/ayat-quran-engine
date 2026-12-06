@@ -52,7 +52,9 @@ def budget(duration_s, target_mb):
     """
     if duration_s <= 0:
         raise SystemExit('pack_upload: master has no duration')
-    total_kbps = (target_mb * 1024 * 1024 * 8) / duration_s / 1000
+    # Decimal MB, the same unit the board and the browser cap use. This packed to MiB and
+    # reported MiB while slot.py refused the result as 25.3 MB: two units, one cap.
+    total_kbps = (target_mb * 1000000.0 * 8) / duration_s / 1000
     audio = AUDIO_TARGET_KBPS if total_kbps - AUDIO_TARGET_KBPS >= VIDEO_FLOOR_KBPS else AUDIO_FLOOR_KBPS
     video = int(min(VIDEO_CEIL_KBPS, max(1, total_kbps - audio)))
     if video >= 90:
@@ -97,8 +99,8 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=None, height=None, preset='
     subprocess.run(cmd, check=True)
     got = probe(tmp)
     problems = []
-    if got['bytes'] > max_mb * 1024 * 1024:
-        problems.append('%.1f MB is over the %.0f MB cap' % (got['bytes'] / 1048576.0, max_mb))
+    if got['bytes'] > max_mb * 1000000.0:
+        problems.append('%.1f MB is over the %.0f MB cap' % (got['bytes'] / 1e6, max_mb))
     if (got['width'], got['height']) != (width, height):
         problems.append('shape came out %dx%d' % (got['width'], got['height']))
     if got['duration'] < info['duration'] - 0.25:
@@ -107,9 +109,9 @@ def pack(src, out, target_mb=8.0, max_mb=25.0, width=None, height=None, preset='
         os.remove(tmp)
         raise SystemExit('pack_upload: refused - ' + '; '.join(problems))
     os.replace(tmp, out)
-    return {'out': out, 'mb': round(got['bytes'] / 1048576.0, 2), 'seconds': round(got['duration'], 2),
+    return {'out': out, 'mb': round(got['bytes'] / 1e6, 2), 'seconds': round(got['duration'], 2),
             'shape': '%dx%d' % (got['width'], got['height']), 'video_kbps': kbps,
-            'audio_kbps': audio_kbps, 'from_mb': round(info['bytes'] / 1048576.0, 1)}
+            'audio_kbps': audio_kbps, 'from_mb': round(info['bytes'] / 1e6, 1)}
 
 
 if __name__ == '__main__':
