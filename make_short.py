@@ -91,7 +91,8 @@ def _prep_ready():
     except (OSError, ValueError):
         pass
     srcs = [f'{M}/{i:03d}.wav' for i in range(A0, A1 + 1)]
-    newest_src = max([os.path.getmtime(s) for s in srcs if os.path.exists(s)] or [0])
+    newest_src = max([os.path.getmtime(s) for s in srcs if os.path.exists(s)] or [0]
+                     + [os.path.getmtime(os.path.join(HERE, 'build_surah.py'))])
     return all(os.path.getmtime(p) > newest_src for p in need)
 
 
