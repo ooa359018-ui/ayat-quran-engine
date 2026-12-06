@@ -1180,6 +1180,43 @@ def t_prep_pool():
     assert 'clips free' in text2 and isinstance(warn2, list), (text2, warn2)
 
 
+
+def t_aaqib_accept_join():
+    # The ayah-join test is the one that failed on whisper, so it is covered here without audio:
+    # a word that ends inside a measured pause passes, and one that ends in the next ayah's speech,
+    # or an ayah that starts before the one before it ends, is refused.
+    import aaqib_accept as A
+    sil = [(134.47, 136.28), (200.0, 200.5)]
+    assert A.join_verdict(134.475, 136.275, sil, 0.4) is None, \
+        'a word ending inside the pause was refused'
+    assert A.join_verdict(136.97, 137.5, sil, 0.4), 'a word ending past the pause was accepted'
+    assert A.join_verdict(120.0, 121.0, sil, 0.4), 'a word ending in speech was accepted'
+    assert A.join_verdict(136.4, 136.0, sil, 0.4), 'an ayah starting before the last ends was accepted'
+
+
+def t_aaqib_accept_shape():
+    # The shape gate is what stops a well-formed-looking timings file that carries chapter times
+    # instead of ayah-relative ones. That mistake was in aaqib_prepare until Dec 6 and it cut every
+    # ayah after the first in the wrong place while the segments file looked fine.
+    import aaqib_accept as A
+    text = {1: ['a', 'b', 'c'], 2: ['d', 'e']}
+    good = [{'surah': 1, 'ayah': 1,
+             'segments': [[0, 1, 0, 300], [1, 2, 300, 600], [2, 3, 600, 900]]},
+            {'surah': 1, 'ayah': 2, 'segments': [[0, 1, 0, 400], [1, 2, 400, 800]]}]
+    bad, _ = A.check_shape(good, text, 1, audio_dur=30.0)
+    assert not bad, bad
+    bad, _ = A.check_shape([good[0]], text, 1, audio_dur=30.0)
+    assert any('missing' in b for b in bad), bad
+    gap = [{'surah': 1, 'ayah': 1,
+            'segments': [[0, 1, 0, 300], [2, 3, 300, 600], [3, 4, 600, 900]]}, good[1]]
+    bad, _ = A.check_shape(gap, text, 1, audio_dur=30.0)
+    assert any('skip' in b for b in bad), bad
+    chap = [{'surah': 1, 'ayah': 1, 'segments': [[0, 1, 0, 300]]},
+            {'surah': 1, 'ayah': 2, 'segments': [[0, 1, 25000, 25400]]}]
+    bad, _ = A.check_shape(chap, {1: ['a'], 2: ['b']}, 1, audio_dur=30.0)
+    assert any('chapter times' in b for b in bad), bad
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1227,7 +1264,9 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('prep pool warning', t_prep_pool),
                  ('slot runner refuses', t_slot_refuses),
                  ('prep catches a stale browser copy', t_prep_stale_upload),
-                 ('prep slot uses the stale guard', t_prep_uses_stale_upload)):
+                 ('prep slot uses the stale guard', t_prep_uses_stale_upload),
+                 ('aaqib ayah join gate', t_aaqib_accept_join),
+                 ('aaqib timings shape gate', t_aaqib_accept_shape)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
