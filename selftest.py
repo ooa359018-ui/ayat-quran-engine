@@ -1580,6 +1580,31 @@ def t_cache_refuses_a_snapped_real_miss():
         C.CACHE, C.MAN, C.audio_manifest, C.text_path = old
 
 
+def t_offsets_unit_comes_from_the_key():
+    # Two converters, two shapes: {ayah_offsets:[{start,end}]} in seconds and {offsets:[{offset_ms}]}
+    # in milliseconds. Read as seconds, the ms file puts every ayah a thousand times too far into
+    # the chapter and still looks plausible, so the unit comes from the key. This holds both shapes
+    # to the same answer and refuses a file that mixes them.
+    import tempfile, json as J, offsets as OFF
+    d = tempfile.mkdtemp()
+    a = os.path.join(d, 'a.json'); b = os.path.join(d, 'b.json'); c = os.path.join(d, 'c.json')
+    J.dump({'ayah_offsets': [{'ayah': 0, 'start': 0.3, 'end': 6.867},
+                             {'ayah': 1, 'start': 6.867, 'end': 16.797}]}, open(a, 'w'))
+    J.dump({'surah': 67, 'offsets': [{'surah': 67, 'ayah': 0, 'offset_ms': 300},
+                                     {'surah': 67, 'ayah': 1, 'offset_ms': 6867}]}, open(b, 'w'))
+    J.dump({'offsets': [{'ayah': 0, 'offset_ms': 300}, {'ayah': 1, 'start': 6.867}]}, open(c, 'w'))
+    ra, rb = OFF.read(a), OFF.read(b, audio_dur=500.5)
+    assert abs(ra[0][0] - rb[0][0]) < 1e-6, (ra[0], rb[0])
+    assert abs(ra[1][0] - rb[1][0]) < 1e-6, (ra[1], rb[1])
+    assert rb[1][1] == 500.5, rb[1]
+    try:
+        OFF.read(c)
+    except ValueError as e:
+        assert 'mixes' in str(e), e
+    else:
+        raise AssertionError('a file mixing offset_ms and start was read instead of refused')
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1641,7 +1666,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('caption carries the licence credit', t_caption_carries_the_licence_credit),
                  ('waqf marks are not words', t_word_list_folds_waqf_marks),
                  ('the snap rule holds', t_snap_rule_holds_without_audio),
-                 ('a snapped real miss is not accepted', t_cache_refuses_a_snapped_real_miss)):
+                 ('a snapped real miss is not accepted', t_cache_refuses_a_snapped_real_miss),
+                 ('offsets units come from the key', t_offsets_unit_comes_from_the_key)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
