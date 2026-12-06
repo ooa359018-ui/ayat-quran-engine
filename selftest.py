@@ -496,6 +496,32 @@ def t_ship_long_fallback():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_thumbnail_proof_is_wired():
+    """The thumbnail check must be reachable from the shipping CLI, and it must be able to fail.
+
+    The failure it guards is a Studio save that silently did not take: the video is live and every
+    other field is right, so only a comparison against the picture YouTube actually serves catches
+    it. Written against the caller for the same reason as t_guards_are_wired.
+    """
+    import inspect, os, tempfile
+    import verify_post as vp
+    src = inspect.getsource(vp.main)
+    assert 'thumb_problem(' in src, 'verify_post.main no longer checks the public thumbnail'
+    assert "'--thumb'" in src, 'verify_post.main no longer accepts --thumb'
+    assert 'thumbnail mismatch' in src, 'a wrong public thumbnail no longer fails the record'
+    assert vp.thumb_problem.__defaults__[0] == 10.0, 'the thumbnail tolerance moved'
+    # the fingerprint must distinguish two different images, or the check passes everything
+    from PIL import Image
+    a = tempfile.mktemp(suffix='.jpg'); b = tempfile.mktemp(suffix='.jpg')
+    Image.new('L', (1280, 720), 0).save(a)
+    Image.new('L', (1280, 720), 255).save(b)
+    sa, sb = vp._thumb_sig(a), vp._thumb_sig(b)
+    diff = sum(abs(x - y) for x, y in zip(sa, sb)) / float(len(sa))
+    assert diff > 100, 'the thumbnail fingerprint cannot tell black from white (diff %.1f)' % diff
+    for p in (a, b):
+        os.unlink(p)
+
+
 def t_guards_are_wired():
     """Every guard added this week must be CALLED on the path that ships, not just exist.
 
@@ -758,6 +784,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('long needs a thumbnail', t_long_needs_a_thumbnail),
                  ('thumbnail from a still', t_thumbnail_from_a_still_and_mime),
                  ('thumbnail legibility', t_thumbnail_legibility),
+                 ('thumbnail proof is wired', t_thumbnail_proof_is_wired),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
