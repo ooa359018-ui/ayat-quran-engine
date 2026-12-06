@@ -235,30 +235,17 @@ def main():
             offp = side
     if offp and os.path.exists(offp):
         d = json.load(open(offp, encoding='utf-8'))
-        rows_o = d.get('ayah_offsets') or d.get('offsets') if isinstance(d, dict) else d
-        # Two converters, two shapes: one writes start/end in seconds, the other offset_ms in
-        # milliseconds. Reading ms as s would put every ayah a thousand times too far into the
-        # chapter and still look like a plausible file, so the unit is taken from the key, never
-        # guessed from the size of the number.
-        if any('offset_ms' in o for o in rows_o) and any('start' in o for o in rows_o):
-            die('the offsets file mixes offset_ms and start; refusing to guess which one is right')
-        if rows_o and 'offset_ms' in rows_o[0]:
-            starts_ms = sorted((int(o['ayah']), float(o['offset_ms'])) for o in rows_o)
-            offs = {}
-            for i, (a, ms) in enumerate(starts_ms):
-                nxt = starts_ms[i + 1][1] / 1000.0 if i + 1 < len(starts_ms) else audio_dur
-                offs[a] = (ms / 1000.0, nxt)
-        else:
-            offs = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in rows_o}
+        import offsets as OFF
+        offs = OFF.read(offp, audio_dur=audio_dur)
         prev = -1.0
         for ayah in sorted(offs):
             st, en = offs[ayah]
-            if en <= st or st < prev - 0.001:
+            if en is None or en <= st or st < prev - 0.001:
                 bad_off = 'ayah %d offset %.2f-%.2f does not follow the one before it' % (ayah, st, en)
                 print('  ! ' + bad_off)
                 break
             prev = en
-        if offs and max(en for _, en in offs.values()) > audio_dur + 0.5:
+        if offs and max([en for _, en in offs.values() if en is not None] or [0]) > audio_dur + 0.5:
             print('  ! an ayah offset ends at %.1f s in a %.1f s file'
                   % (max(en for _, en in offs.values()), audio_dur))
     bad, rows = check_shape(data, text, surah, audio_dur, offs)
