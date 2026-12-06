@@ -1687,3 +1687,24 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
+
+def t_a_by_sa_chapter_is_refused():
+    """A CC BY-SA chapter must not build at all, and the refusal must name ShareAlike.
+
+    Credit alone is not a licence: ShareAlike attaches to the video built from the audio, and the
+    channel has no delivery route that satisfies it. The guard sits before the cut so a chapter
+    that cannot air never becomes a file that looks ready to upload.
+    """
+    import aaqib_audio
+    assert aaqib_audio.PUBLISHABLE == ('CC0-1.0',), aaqib_audio.PUBLISHABLE
+    m = aaqib_audio.load() or {}
+    bysa = [k for k, v in m.items() if v.get('licence') == 'CC-BY-SA-4.0']
+    cc0 = [k for k, v in m.items() if v.get('licence') == 'CC0-1.0']
+    assert bysa, 'no CC BY-SA chapter in the manifest, so this test proves nothing'
+    aaqib_audio.refuse_unless_publishable(cc0[0])
+    try:
+        aaqib_audio.refuse_unless_publishable(bysa[0])
+    except SystemExit as exc:
+        assert 'ShareAlike' in str(exc) and 'Credit is not a licence' in str(exc), str(exc)
+    else:
+        raise AssertionError('a CC BY-SA chapter was allowed to build')
