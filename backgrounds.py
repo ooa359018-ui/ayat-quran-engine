@@ -242,6 +242,7 @@ MANUAL_DENY = {
     'coverr-rain-falling-in-the-forest-9275',                  # readability gate on short-20-1-4
     'coverr-empty-glade-at-sunset-2574',                       # readability gate on short-20-1-4
     'coverr-palm-trees-at-twilight-8442',                      # palm trees are on the user's deny list (no palm trees); seen in the full67 background set at 0.6 s
+    'coverr-trees-covered-in-moss-7783',                      # two parked cars behind a wire fence, bottom left of the third frame; seen by Main on the cut55 pick sheet 2026-12-06
     'coverr-settlement-in-the-mountains-1676',                # houses and terraced fields across the valley floor, seen on the cut's own background plate at 10 and 40 s; the token guard knew village and house but not settlement
     'coverr-rain-on-a-red-flower-6463',                        # the only saturated colour in the set: hot red beside dark greens, greys and black water, reads as a stock photo dropped into a recitation; Main, Dec 6
     'coverr-rain-falling-on-windshield-6625',                  # raindrops on a car windshield: not nature, and blurred past use
@@ -390,6 +391,19 @@ def reserve(video_name, n):
     # on one طه short spent fifteen. The clips already recorded for this video are its clips.
     reg = _load()
     mine = [u['clip'] for u in reg['used'] if u.get('video') == video_name]
+    # A reservation can outlive the clip: a sheet review denies a clip after it was reserved, and a
+    # sticky reservation then hands the same refused clip back on every attempt, so the gate refuses
+    # forever and the video can never build. A clip that is now denied, banned or missing from the
+    # pool stops being this video's clip, and a replacement is picked in its place.
+    denied = _denied()
+    poisoned = [c for c in mine if c in MANUAL_DENY or c in denied or _banned(c)
+                or c not in set(json.load(open(POOL))['clips'])]
+    if poisoned:
+        print('  reservation dropped %d refused clip(s): %s' % (len(poisoned), ', '.join(poisoned)),
+              flush=True)
+        reg['used'] = [u for u in reg['used'] if u['clip'] not in poisoned]
+        _save(reg)
+        mine = [c for c in mine if c not in poisoned]
     if len(mine) >= n:
         return mine[:n]
     clips = mine + pick(video_name, n - len(mine))
@@ -659,9 +673,15 @@ def _piece(clip, seg, out, share, grade):
     return 'built'
 
 
-def make_background(out, duration, video_name, n_clips=3, grade=True):
-    """Pick unused clips, build one background video of `duration` s at `out`. Returns clip ids."""
-    clips = reserve(video_name, n_clips)
+def make_background(out, duration, video_name, n_clips=3, grade=True, clips=None):
+    """Pick unused clips, build one background video of `duration` s at `out`. Returns clip ids.
+
+    `clips` lets the caller reserve and clear the look gate before this expensive build starts:
+    a build that is killed halfway must not leave a pick nobody has looked at, which is exactly
+    what happened on Dec 6 when the timeout landed inside this function and the gate line was
+    never reached.
+    """
+    clips = list(clips) if clips else reserve(video_name, n_clips)
     tmp = tempfile.mkdtemp()
     share = duration / n_clips
     pieces = []
