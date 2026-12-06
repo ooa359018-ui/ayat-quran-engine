@@ -136,8 +136,25 @@ def _save(reg):
     json.dump(reg, open(REG, 'w'), indent=1)
 
 
+def _disk_used(root=None):
+    """Every clip a build folder on disk claims, whether or not the registry knows the folder.
+
+    reserve() records what it reserved and nothing else, so a folder built before it existed, or
+    one whose entry was lost, leaves its clips looking free. On Dec 6 that handed الحديد a clip
+    الرحمن's short was already using. The folders are the record; the registry is a convenience.
+    """
+    root = root or D
+    out = set()
+    for p in glob.glob(os.path.join(root, 'surah*', '*', 'base_ids.json')):
+        try:
+            out.update(json.load(open(p, encoding='utf-8'))['ids'])
+        except Exception:
+            continue
+    return out
+
+
 def free_clips():
-    used = {u['clip'] for u in _load()['used']}
+    used = {u['clip'] for u in _load()['used']} | _disk_used()
     out = []
     for c in json.load(open(POOL))['clips']:
         if c in used:
