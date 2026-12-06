@@ -74,13 +74,24 @@ if TIMINGS:
     for k in sorted(txt, key=int):
         ws = txt[k].split()
         if int(k) == 1:
-            ws = ws[4:]
+            # Same rule build_surah uses: strip the basmala only when ayah 1 opens with it, or the
+            # gate would count four words fewer than the builder renders and refuse a good file.
+            head = [''.join(c for c in w if c.isalpha()) for w in ws[:4]]
+            bare = [h.replace('ٱ', 'ا').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+                    .replace('ى', 'ي').replace('ة', 'ه') for h in head]
+            if bare == ['بسم', 'الله', 'الرحمن', 'الرحيم']:
+                ws = ws[4:]
         rows.append({'ayah': int(k), 'text': ' '.join(ws)})
     json.dump(rows, open(gate_text, 'w', encoding='utf-8'), ensure_ascii=False)
     cmd = [sys.executable, os.path.join(HERE, 'aaqib_accept.py'), '--timings', TIMINGS,
            '--audio', AUDIO, '--text', gate_text, '--surah', str(S)]
-    if arg('--asr'):
-        cmd += ['--asr', arg('--asr')]
+    asr = arg('--asr')
+    if not asr and TIMINGS.endswith('.json'):
+        side = TIMINGS[:-5] + '_asr.json'
+        if os.path.exists(side):
+            asr = side
+    if asr:
+        cmd += ['--asr', asr]
     r = subprocess.run(cmd)
     if r.returncode:
         die('the timings file did not pass aaqib_accept.py, so nothing was cut or rendered')
