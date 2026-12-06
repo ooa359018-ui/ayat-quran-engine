@@ -44,6 +44,7 @@ else:
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
+from framecheck import gate as frame_gate
 import render as R
 
 # A finished build is finished. Without this, re-running the command on a surah that already
@@ -90,6 +91,10 @@ if _base_ready():
 else:
     ids = make_background(f'{P}/base.mp4', T + 2, f'{TAG}-{S}-{A0}-{A1}', n_clips=NC)
     json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
+# The frame gate runs on the pick before a word is drawn on it: a palette tripwire in code, and a
+# human look recorded per clip. Three clips were denied on Dec 6 after they had already been
+# rendered into a cut, which is why the pick is now a stopping point and not a formality.
+frame_gate(ids, P)
 out = f'{P}/small.mp4'
 # Same resumable chain as the shorts: a 13-minute surah never fits one call, and a killed render
 # leaves a file that plays and is short. Run the command again to continue where it stopped.
