@@ -163,4 +163,14 @@ out = os.path.join(M, 'test', 'small.mp4')
 if not os.path.exists(out):
     die('render finished but there is no %s' % out)
 print('VIDEO: %s' % out)
+# The readability gate runs on what was actually built, never on the plan: a bright background
+# behind white glyphs does not show up in a still nobody samples, and a frame that cannot be read
+# is worse than a chapter that is late. This was a separate manual step until it was measured on a
+# finished eight-minute build and nobody had run it.
+rr = subprocess.run([sys.executable, os.path.join(HERE, 'check_readability.py'), out, '48'],
+                    capture_output=True, text=True)
+line = (rr.stdout or '').strip().splitlines()[-1] if (rr.stdout or '').strip() else ''
+print('  readability: %s' % line)
+if rr.returncode:
+    die('the readability gate failed on %s: %s' % (out, line))
 print('  a test tree; nothing in surah%d/ was touched' % S)
