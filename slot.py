@@ -137,6 +137,11 @@ def status(day):
             if dur:
                 extra = '  %6.1fs %sx%s %5.1f MB  %s' % (
                     dur, w or '?', h or '?', mb or 0, os.path.basename(f))
+                if kind == 'long' and f and os.path.exists(f):
+                    # Main, Dec 6: the digest has to show when the size cap forced the audio down.
+                    vk, ak = prep.stream_kbps(f)
+                    if vk and ak:
+                        extra += '  audio %dk video %dk' % (ak, vk)
             elif f and not os.path.exists(f):
                 extra = '  FILE MISSING: %s' % os.path.basename(f)
             else:
