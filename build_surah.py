@@ -21,7 +21,13 @@ FONT = f'{D}/AmiriQuran.ttf'
 # Optional standing surah label at the top of every frame (AYAT_LABEL='سورة الفجر').
 # Off by default: the look is the approved v2 style, so this stays opt-in until the owner says yes.
 LABEL = os.environ.get('AYAT_LABEL', '').strip()
-ORN = '۝'
+ORN = '\u06dd'          # ARABIC END OF AYAH: Amiri draws the digits that follow it inside the ring
+ARABIC_DIGITS = '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'
+
+
+def arabic_number(n):
+    """The ayah number as Arabic-Indic digits, which is what U+06DD is shaped to enclose."""
+    return ''.join(ARABIC_DIGITS[int(c)] for c in str(n))
 
 
 def die(msg):
@@ -75,7 +81,10 @@ def words(a):
         if any(unicodedata.category(c) == 'Lo' for c in w):
             ws.append(w)
         elif ws:
-            ws[-1] += ' ' + w
+            # No space: with one, Amiri draws a waqf mark as its own glyph at the end of the line
+            # and a lone ornament floats above the text. Joined to the word it belongs to, it sits
+            # where a reader expects it.
+            ws[-1] += w
     if a == 1:
         # Strip the basmala only when ayah 1 actually opens with it. It used to be stripped
         # unconditionally, so a chapter text that does not carry it (a Tanzil file) silently lost
@@ -123,7 +132,9 @@ for a in rng:
             j += 1
         txt = ' '.join(ws[i:j + 1])
         if j == len(ws) - 1:
-            txt += ' ' + ORN
+            # The number goes inside the ring: U+06DD on its own draws an empty ornament, which
+            # reads as a hole where the ayah number belongs.
+            txt += ' ' + ORN + arabic_number(a)
         a0 = base + sg[i][2] / 1000
         a1 = base + sg[j + 1][2] / 1000 if j + 1 < len(ws) else base + sg[j][3] / 1000 + .12
         tl.append((txt, a0, a1)); i = j + 1
