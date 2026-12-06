@@ -394,16 +394,23 @@ def t_short_duration_gate():
 
 
 def t_pack_bitrate_rule():
-    """140 kbps where the duration allows it, never above, and the size cap wins if it must.
+    """140 kbps video where the duration allows it, and the ceiling still holds.
 
-    Main's rule, Dec 5. Measured on Ta-Ha: 640x346 at 300 kbps scores 0.9926 SSIM against 0.9890
-    at 67 kbps, so past the ceiling the bits buy almost nothing.
+    Main's rule, Dec 5: measured on Ta-Ha, 640x346 at 300 kbps scores 0.9926 SSIM against 0.9890
+    at 67 kbps, so past the ceiling the bits buy almost nothing. Since Dec 6 the audio is chosen
+    first (see t_pack_chooses_audio_first), so what the video gets is the cap minus 96 or 64 kbps.
     """
     import pack_upload
-    assert pack_upload.video_kbps(566, 12) == 140, 'a 9-minute file at 12 MB must take the ceiling'
-    assert pack_upload.video_kbps(47, 22) == 140, 'a short file must take the ceiling'
-    assert pack_upload.video_kbps(1822, 22) == 67, 'a 30-minute file must take what the cap pays'
-    assert pack_upload.video_kbps(1020, 22) == 140, 'a 17-minute file at 22 MB fits the ceiling'
+    a, v, w, h = pack_upload.budget(566, 22)
+    assert v == pack_upload.VIDEO_CEIL_KBPS, 'a 9-minute file at 22 MB must take the ceiling'
+    a, v, _, _ = pack_upload.budget(47, 22)
+    assert v == pack_upload.VIDEO_CEIL_KBPS, 'a short file must take the ceiling'
+    a, v, _, _ = pack_upload.budget(1822, 24.5)
+    assert v < pack_upload.VIDEO_FLOOR_KBPS, 'a 30-minute file must take what the cap pays'
+    a, v, w, h = pack_upload.budget(1020, 22)
+    assert a == pack_upload.AUDIO_TARGET_KBPS and v < pack_upload.VIDEO_CEIL_KBPS, (a, v)
+    assert (w, h) == pack_upload.SHAPES[1], \
+        'a 17-minute file must step the canvas down, never the audio'
 
 
 def t_loudness_log_skips_test_fixtures():
@@ -564,6 +571,31 @@ def t_slot_names_the_clean_upload():
     plain = os.path.join(d, 'سورة يس.mp4')
     open(plain, 'wb').write(b'y')
     assert preflight.clean_upload_copy(plain, 'سورة يس') == plain, 'a clean name was copied again'
+
+
+def t_pack_chooses_audio_first():
+    """Main, Dec 6: the recitation is the product and the picture is the wrapper.
+
+    The packer used to spend 34 kbps on audio to buy a bigger canvas, and the Yasin long went out
+    at 48 kbps to pay for 768x432. The audio rate is now chosen first, never below 64 kbps, and the
+    canvas and video bitrate give way instead. The board line must show both numbers, because a
+    pack that bought canvas with the recitation has to be visible as that.
+    """
+    import inspect
+    import pack_upload as pu
+    import prep
+    a, v, w, h = pu.budget(571, 22)
+    assert a == pu.AUDIO_TARGET_KBPS and (w, h) == pu.SHAPES[0], (a, v, w, h)
+    assert pu.VIDEO_FLOOR_KBPS <= v <= pu.VIDEO_CEIL_KBPS, v
+    # a 36-minute Kahf: the cap cannot pay for the good canvas, so the canvas goes, not the audio
+    a2, v2, w2, h2 = pu.budget(2160, 24.5)
+    assert a2 == pu.AUDIO_FLOOR_KBPS, 'the long dropped below the audio floor: %d kbps' % a2
+    assert v2 < pu.VIDEO_FLOOR_KBPS and (w2, h2) == pu.SHAPES[2], (v2, w2, h2)
+    for d in (60, 300, 571, 900, 1822, 3600):
+        got, _, _, _ = pu.budget(d, 24.5)
+        assert got >= pu.AUDIO_FLOOR_KBPS, 'audio fell to %d kbps at %d s' % (got, d)
+    src = inspect.getsource(prep.check_slot)
+    assert 'audio %dk video %dk' in src, 'the board stopped printing the audio and video rates'
 
 
 def t_guards_are_wired():
@@ -831,6 +863,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('thumbnail proof is wired', t_thumbnail_proof_is_wired),
                  ('digest lists shipped code', t_digest_lists_shipped_code),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
+                 ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
