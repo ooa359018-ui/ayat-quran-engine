@@ -21,7 +21,11 @@ from cut_plan import plan_cut  # the range and bitrate choice, tested in selftes
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
-GAP = 1.0
+# The build inserts no silence between ayahs: make_part concatenates the ayah audio as it is.
+# A planning gap of 1.0 made the plan believe 28 ayahs filled 210 s when they filled 168 s, so
+# every cut came out about 34 s short of its target and gave up four ayahs. The number the plan
+# uses has to be the number the build produces, so this is 0 and the dry run is the proof.
+GAP = 0.0
 
 
 def arg(name, default=None):
