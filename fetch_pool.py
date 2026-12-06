@@ -23,7 +23,13 @@ QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain
            # returned were already rejected), so the pool needs searches that surface other clips
            'lake reflection', 'autumn forest', 'moss rocks', 'sea cliffs', 'meadow grass',
            'forest sun rays', 'desert rocks', 'snow mountains', 'island coast', 'rain forest',
-           'cloudy mountains', 'turquoise water', 'golden grass', 'tree canopy', 'stormy sea']
+           'cloudy mountains', 'turquoise water', 'golden grass', 'tree canopy', 'stormy sea',
+           # added Dec 6: the pool is at 33 free clips against 12 used per day, so the searches
+           # need subjects the first twenty-five never asked for. Same rule: nature, nobody in it.
+           'rocky coast', 'green hills', 'misty lake', 'pine trees', 'ocean horizon',
+           'desert sunset', 'river bank', 'clouds over mountains', 'snowy field', 'rainy window',
+           'tropical island', 'cave water', 'autumn leaves', 'sunset clouds', 'mountain peak',
+           'deep forest', 'calm sea', 'water stream', 'grassy field', 'frozen lake']
 GOOD = ('lake', 'mountain', 'forest', 'desert', 'wave', 'river', 'stream', 'cloud', 'star', 'snow',
         'leaf', 'leaves', 'moss', 'waterfall', 'valley', 'sky', 'sunrise', 'sunset', 'fog', 'mist',
         'sea', 'beach', 'cliff', 'field', 'meadow', 'glacier', 'canyon', 'rock', 'tree', 'rain',
