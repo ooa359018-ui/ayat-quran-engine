@@ -83,7 +83,9 @@ def get(s):
     p = f'{D}/{s}.mp4'
     if os.path.exists(p) and os.path.getsize(p) > 100000:
         return s
-    req = urllib.request.Request(f'https://cdn.coverr.co/videos/{s}/1080p.mp4', headers={'User-Agent': 'Mozilla/5.0'})
+    # The pool takes two sources now; the slug says which one this is.
+    from backgrounds import clip_url
+    req = urllib.request.Request(clip_url(s), headers={'User-Agent': 'Mozilla/5.0'})
     open(p, 'wb').write(urllib.request.urlopen(req, timeout=120).read())
     return s
 if __name__ == '__main__':
