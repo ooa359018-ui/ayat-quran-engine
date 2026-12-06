@@ -302,39 +302,11 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
 def pause_line():
     """Platforms we are deliberately not posting to today, so a slot does not look half-done.
 
-    Main, Dec 6: TikTok treats @ayat_tilawa_quran as an automated account, so browser uploads stop
-    for three days. The pause lives in tiktok_pause.json rather than in someone's memory: a slot
-    that reads as "missing tiktok" gets chased, and a pause that gets chased gets undone.
+    The terms live in tiktok_pause.json and are read by pause.line(), which the slot runner and
+    status also call: a pause that only the board knows about is a pause a slot can miss.
     """
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'tiktok_pause.json')
-    if not os.path.exists(path):
-        return None
-    try:
-        d = json.load(open(path, encoding='utf-8'))
-    except Exception as exc:
-        return 'tiktok pause file is unreadable (%s): treat tiktok as paused until it is fixed' % exc
-    until = d.get('until') or ''
-    probe = d.get('probe') or {}
-    slots = ', '.join(probe.get('slots') or [])
-    held = ' and '.join(probe.get('held') or [])
-    try:
-        end = datetime.datetime.fromisoformat(until) if until else None
-    except ValueError:
-        end = None
-    when = until[:16].replace('T', ' ')
-    if end and datetime.datetime.now() >= end:
-        # The pause is over; the probe's terms are what runs now. Said per slot, because
-        # "tiktok is back" and "the 10:00 short goes to tiktok" are not the same statement.
-        if slots:
-            return ('tiktok PROBE since %s: only the %s short posts; %s stay off, and %s'
-                    % (when, slots, held or 'the other slots',
-                       probe.get('why', 'no reason recorded')))
-        return 'tiktok pause ended %s: posting may resume' % when
-    line = 'tiktok PAUSED until %s: %s' % (when, d.get('reason', 'no reason recorded'))
-    if slots:
-        line += (' | then a probe, not a return to normal: only the %s short posts, %s stay off'
-                 % (slots, held or 'the other slots'))
-    return line
+    import pause
+    return pause.line()
 
 
 def pool_line():
