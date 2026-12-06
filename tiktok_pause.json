@@ -1,6 +1,17 @@
 {
- "until": "2026-12-09T23:59",
+ "until": "2026-12-09T09:21",
  "reason": "TikTok classes @ayat_tilawa_quran as an automated account (out of search and out of the For You feed), with the pattern of near-identical desktop uploads from a US datacenter connection named as one cause. Browser uploads stopped for three days from Dec 6 06:21 on Main's instruction.",
  "longs": "no long videos to TikTok until the recitation source is switched: two were muted for music over the allowed duration and the long Kahf parts would keep being muted",
- "shorts_after": "shorts only, once the pause ends"
+ "probe": {
+  "from": "2026-12-09T09:21",
+  "slots": ["10:00"],
+  "held": ["05:00", "12:00"],
+  "why": "shorts only, one a day, until a post shows it gets any distribution at all",
+  "measure": {
+   "views_at": ["6h", "24h"],
+   "search": "does the post appear in TikTok search for its own handle",
+   "visibility": "does it land at Everyone straight away, or sit under review again",
+   "stop_rule": "still zero views and still invisible: the browser route is finished for this account, and slots stop being spent on it"
+  }
+ }
 }
