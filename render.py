@@ -119,21 +119,36 @@ def _seg_filter(t_local, fps, fade_in, fade_out_st):
     return chain
 
 
-def base_stamp(parts):
-    """A short stamp naming the background a render is being cut against.
+def segment_stamp(parts, **encode):
+    """One segment name, built from every parameter that changes the segment's bytes.
 
     Segments are reused when the file exists and its duration matches, which is how a rebuild after
     a background change spliced the previous footage into the front of a new cut: _seg00 and
     _seg01 on disk had been rendered against a base.mp4 that had since been replaced, and nothing in
-    their names said so. The stamp puts the background's identity in the segment name, so a new
-    base can never inherit an old segment. Size and mtime rather than a content hash: base.mp4 is
+    their names said so. Then the same trap fired again on the encode: a master re-rendered at a
+    different bitrate found the old segments, matched their durations, and joined the old rate back
+    in. Four versions of this bug in one evening (the clip reservation, the background, the
+    timeline source, the encode rate) are one bug: a cache key that names the thing that was
+    easiest to reach instead of everything that shaped the work.
+
+    So this is the only place a segment name is made, and it takes the same keyword dict the
+    encoder is driven by. Add a knob to the encode, put it in that dict, and the name follows.
+    Nothing here is chosen by hand, so nothing can be forgotten by hand.
+
+    The background is in the key as its size and mtime rather than a content hash: base.mp4 is
     written once per build and never touched in place, and hashing 60 MB per call is wasted time.
     """
     try:
         st = os.stat(os.path.join(parts, 'base.mp4'))
     except OSError:
         return 'nobase'
-    return hashlib.sha1(('%d-%d' % (st.st_size, int(st.st_mtime))).encode()).hexdigest()[:10]
+    body = json.dumps(encode, sort_keys=True, default=str)
+    return hashlib.sha1(('%d-%d-%s' % (st.st_size, int(st.st_mtime), body)).encode()).hexdigest()[:10]
+
+
+# Kept for callers that only want the background's identity; the name is made above.
+def base_stamp(parts, encode=''):
+    return segment_stamp(parts, background_only=encode)
 
 
 def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bitrate='128k',
@@ -154,7 +169,11 @@ def render_split(parts, out, T, seg=30.0, fps=30, crf=22, bitrate=None, audio_bi
     fade_in = 0.12 if os.environ.get('AYAT_ASPECT', '').strip().lower() in (
         'vertical', '9:16', 'short', 'shorts', 'v') else 0.25
     norm = normalize_audio(parts, channels=channels)
-    stamp = base_stamp(parts)
+    # Every knob that changes the pixels or the samples names the segment. This dict is the one
+    # place a new knob belongs; segment_stamp() reads it, so the name cannot drift from the encode.
+    enc = dict(total=round(T, 3), seg=seg, fps=fps, crf=crf, bitrate=bitrate,
+               audio_bitrate=audio_bitrate, channels=channels, fade_in=fade_in)
+    stamp = segment_stamp(parts, **enc)
     v = ['-c:v', 'libx264', '-preset', 'veryfast']
     if bitrate:
         v += ['-b:v', bitrate, '-maxrate', bitrate, '-bufsize', '600k', '-r', str(fps)]
