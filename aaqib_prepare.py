@@ -82,6 +82,9 @@ def dur(path):
 def main(argv):
     def opt(name, default=None):
         return argv[argv.index(name) + 1] if name in argv else default
+    # --with-basmala is a switch: opt() would read the next argument as its value and a trailing
+    # flag would come back None, which is how the first attempt at this silently cut nothing.
+    WITH_BAS = '--with-basmala' in argv
     surah = int(opt('--surah', 112))
     audio = opt('--audio') or die('--audio is required')
     out = opt('--out') or os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'),
@@ -98,9 +101,9 @@ def main(argv):
     bad = 0
     total = None
     for ayah in sorted(spans):
-        if ayah == 0:
-            # The basmala is inside the chapter audio at the head of ayah 1's slice, not an ayah of
-            # its own to cut; an 000.wav here would be a file no builder reads.
+        if ayah == 0 and not WITH_BAS:
+            # Off by default: the builder only reads an 000.wav when it is asked to show the
+            # basmala as its own entry, and a file nobody reads is a trap for the next reader.
             continue
         st, en = spans[ayah]
         if en is None:
@@ -116,7 +119,7 @@ def main(argv):
             bad += 1
         print('  ayah %-3d %7.2f-%7.2f  wav %6.2fs  expected %6.2fs%s'
               % (ayah, st, en, got, want, flag))
-    cut_n = len([a for a in spans if a != 0])
+    cut_n = len([a for a in spans if a != 0 or WITH_BAS])
     print('%d ayah file(s) in %s%s' % (cut_n, out,
                                        '' if not bad else '  (%d duration mismatch)' % bad))
     return 1 if bad else 0
