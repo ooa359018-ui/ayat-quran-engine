@@ -18,7 +18,7 @@
 # sibling norm.wav unless --audio-master names another file.
 import json, math, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from pack_upload import probe, budget
+from pack_upload import probe, budget, proven_ceiling_bytes
 
 PRESET = 'medium'
 AUDIO_FLOOR_KBPS = 64
@@ -177,8 +177,11 @@ def main(src, out, target_mb=22.0, budget_s=None, nchunks=None, audio_master=Non
     elif got_a < AUDIO_FLOOR_KBPS:
         probs.append('audio came out at %.0f kbps, under the %d kbps floor'
                      % (got_a, AUDIO_FLOOR_KBPS))
-    if got['bytes'] > 25 * 1000000.0:
-        probs.append('%.1f MB is over the 25 MB cap' % (got['bytes'] / 1e6))
+    # The cap is what transport has actually carried, not a typed 25 MB: Main, Dec 6, the proven
+    # ceiling decides, and the target is 80% of it so a bad day does not cost a slot.
+    cap_mb = (proven_ceiling_bytes() or 25000000) / 1e6
+    if got['bytes'] > cap_mb * 1000000.0:
+        probs.append('%.1f MB is over the proven %.1f MB cap' % (got['bytes'] / 1e6, cap_mb))
     if (got_w, got_h) != (w, h):
         probs.append('shape came out %sx%s' % (got_w, got_h))
     if got['duration'] < expect - 0.25:
