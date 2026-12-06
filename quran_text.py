@@ -62,12 +62,24 @@ def build_one(n):
     rows = [{'ayah': i + 1, 'surah': n, 'text': t} for i, t in enumerate(texts)]
     out_p = os.path.join(TXT, '%03d_text.json' % n)
     json.dump(rows, open(out_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    # The basmala is written beside the chapter, not into it, because the audio decides whether
+    # it is there. Aaqib's chapter recordings open with it (112: sound from 1.00 to 6.73 s before
+    # ayah 1 at 7.93 s), so an aligner given the chapter audio and a text without the basmala is
+    # told the first words of ayah 1 are four words earlier than they are. Keeping it in its own
+    # file lets the caller prepend it exactly when the audio carries it.
+    bas_p = os.path.join(TXT, '%03d_basmala.json' % n)
+    if basmala:
+        json.dump({'surah': n, 'text': basmala, 'words': len(basmala.split())},
+                  open(bas_p, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    elif os.path.exists(bas_p):
+        os.remove(bas_p)
     return {
         'surah': n,
         'name': data.get('englishName'),
         'ayahs': len(rows),
         'words': sum(len([w for w in norm(r['text']).split()]) for r in rows),
         'basmala_stripped': bool(basmala),
+        'basmala_file': (os.path.join(TXT, '%03d_basmala.json' % n) if basmala else None),
         'source_url': API % n,
         'source_sha256': sha(raw_p),
         'text_sha256': sha(out_p),
@@ -116,6 +128,13 @@ def verify():
             bad.append('%s: manifest says %d ayahs, file has %d' % (k, man[k]['ayahs'], len(rows)))
         if man[k]['text_sha256'] != sha(p):
             bad.append('%s: text changed since it was built' % k)
+        bp = os.path.join(TXT, '%s_basmala.json' % k)
+        if man[k].get('basmala_file') and not os.path.exists(bp):
+            bad.append('%s: basmala file recorded but missing' % k)
+        if man[k].get('basmala_file'):
+            b = json.load(open(bp, encoding='utf-8'))
+            if len(b['text'].split()) != 4:
+                bad.append('%s: basmala is %d words, expected 4' % (k, len(b['text'].split())))
         if n not in (1, 9) and not man[k]['basmala_stripped']:
             bad.append('%s: basmala not recorded as stripped' % k)
         if n == 9 and man[k]['basmala_stripped']:
