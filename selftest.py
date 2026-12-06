@@ -1697,6 +1697,48 @@ def t_cut_plan_clamps_the_bitrate():
         assert 600000 <= v <= 3000000, (cap, v)
 
 
+def t_transport_proof_needs_a_real_result():
+    """An over-cap long is allowed only by a recorded transport that carried that much.
+
+    The 25 MB cap is ours, not YouTube's, so it must not decide the artifact on its own; but a plan,
+    an intention or a smaller test is not proof either. No record is unproven, a failed record is a
+    refusal, and a record smaller than the file refuses with both numbers said out loud.
+    """
+    import json, shutil, tempfile, prep
+    d = tempfile.mkdtemp()
+    old = prep.TRANSPORT_RESULT
+    try:
+        prep.TRANSPORT_RESULT = os.path.join(d, 'transport_result.json')
+        ok, why = prep.transport_proof(60 * 1000 * 1000)
+        assert not ok and 'unproven' in why, why
+        with open(prep.TRANSPORT_RESULT, 'w', encoding='utf-8') as fh:
+            json.dump({'ok': False, 'bytes': 61800000, 'note': 'the page dropped a slice'}, fh)
+        ok, why = prep.transport_proof(60 * 1000 * 1000)
+        assert not ok and 'failed' in why, why
+        with open(prep.TRANSPORT_RESULT, 'w', encoding='utf-8') as fh:
+            json.dump({'ok': True, 'bytes': 61800000, 'ts': '2026-12-07T10:15:00+02:00'}, fh)
+        ok, why = prep.transport_proof(100 * 1000 * 1000)
+        assert not ok and '61.8' in why, why
+        ok, why = prep.transport_proof(60 * 1000 * 1000)
+        assert ok and '61.8' in why, why
+    finally:
+        prep.TRANSPORT_RESULT = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def t_the_cap_is_not_waved_through():
+    """The long's size check must consult the transport, and say the upload is unproven when it refuses.
+
+    A size blocker that reads like ordinary packing is how a packing decision gets lost: Friday's
+    Kahf long would fail certification and look like a normal cap problem. The blocker has to name
+    the missing proof.
+    """
+    import inspect, prep
+    cs = inspect.getsource(prep.check_slot)
+    assert 'transport_proof(' in cs, 'prep.check_slot no longer asks the transport about an over-cap long'
+    assert 'unproven' in cs, 'the over-cap blocker no longer says the upload is unproven'
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1766,7 +1808,9 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the cut plan never exceeds the cap', t_cut_plan_never_exceeds_the_cap),
                  ('the cut starts at ayah one, whole ayahs only',
                   t_cut_plan_starts_at_ayah_one_and_takes_whole_ayahs),
-                 ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate))
+                 ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate),
+                 ('an over-cap long needs a real transport result', t_transport_proof_needs_a_real_result),
+                 ('the size cap is not waved through', t_the_cap_is_not_waved_through))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
