@@ -1528,6 +1528,58 @@ def t_word_list_folds_waqf_marks():
     assert Q.words_of('\u06d6 \u0642\u064f\u0644\u0652') == ['\u0642\u064f\u0644\u0652'], Q.words_of('\u06d6 \u0642\u064f\u0644\u0652')
 
 
+def t_snap_rule_holds_without_audio():
+    # Main's rule, Dec 6 12:46: a move past 250 ms, or more than 5% of the chapter's words moved,
+    # is a real miss and the chapter goes back for a re-run. This holds the rule itself, so a
+    # future edit cannot quietly widen it by editing a constant nobody tests.
+    import aaqib_snap as N
+    assert N.MOVES_MAX == 0.250 and N.FRACTION_MAX == 0.05, (N.MOVES_MAX, N.FRACTION_MAX)
+    edge = [[1, 0, 6.867, 6.900, 0.033], [3, 12, 45.687, 45.725, 0.038],
+            [4, 0, 52.914, 52.975, 0.061]]
+    over, frac, refuse = N.bounds(edge, 337)
+    assert not over and not refuse and frac < 0.05, (over, frac)
+    miss = edge + [[21, 0, 336.684, 337.125, 0.441]]
+    over, frac, refuse = N.bounds(miss, 337)
+    assert refuse and [m[0] for m in over] == [21], (over, frac)
+    # under the per-move limit but past the fraction limit is still a refusal
+    many = [[a, 0, 0.0, 0.200, 0.200] for a in range(1, 21)]
+    over, frac, refuse = N.bounds(many, 300)
+    assert not over and refuse, (frac, refuse)
+
+
+def t_cache_refuses_a_snapped_real_miss():
+    # The snap's own report rides in the gate report. An acceptance that leans on a snapped real
+    # miss has to carry the owner's exception; without it the cache refuses, whatever the gate said.
+    import tempfile, json as J, aaqib_cache as C
+    d = tempfile.mkdtemp()
+    old = (C.CACHE, C.MAN, C.audio_manifest, C.text_path)
+    C.CACHE = d; C.MAN = os.path.join(d, 'manifest.json')
+    C.audio_manifest = lambda: {}
+    tp = os.path.join(d, '067_text.json'); open(tp, 'w').write('[]')
+    C.text_path = lambda n: tp
+    try:
+        tim = os.path.join(d, 'tim.json'); open(tim, 'w').write('[]')
+        aud = os.path.join(d, 'a.mp3'); open(aud, 'w').write('x')
+        gp = os.path.join(d, 'gate.json')
+        g = {'bar_ms': 400, 'passed': True, 'audio': aud,
+             'snap': {'count': 16, 'total_words': 337, 'max_move_ms': 441, 'moves_max_ms': 250,
+                      'over_bound': [{'ayah': 21, 'word': 0, 'ms': 441}], 'exception': None}}
+        J.dump(g, open(gp, 'w'))
+        try:
+            C.set_entry(67, 'accepted', tim, gp)
+        except SystemExit as e:
+            assert 'exception' in str(e), e
+        else:
+            raise AssertionError('a snapped real miss was accepted with no exception recorded')
+        g['snap']['exception'] = 'owner agreed to accept this chapter'
+        J.dump(g, open(gp, 'w'))
+        e = C.set_entry(67, 'accepted', tim, gp)
+        assert e['snap']['exception'] == g['snap']['exception'], e.get('snap')
+        assert 'snap' in (e.get('note') or '').lower(), e.get('note')
+    finally:
+        C.CACHE, C.MAN, C.audio_manifest, C.text_path = old
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1587,7 +1639,9 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('uthmani text strips the basmala', t_quran_text_basmala),
                  ('aaqib audio licence is checked, not trusted', t_aaqib_audio_licence),
                  ('caption carries the licence credit', t_caption_carries_the_licence_credit),
-                 ('waqf marks are not words', t_word_list_folds_waqf_marks)):
+                 ('waqf marks are not words', t_word_list_folds_waqf_marks),
+                 ('the snap rule holds', t_snap_rule_holds_without_audio),
+                 ('a snapped real miss is not accepted', t_cache_refuses_a_snapped_real_miss)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
