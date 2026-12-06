@@ -287,6 +287,35 @@ def t_pause_is_not_a_gap():
         log_post.LOG = old
 
 
+def t_probe_holds_only_the_probe_slot():
+    """After the pause the terms are a probe: one slot posts, the others stay off.
+
+    Main, Dec 6: from 09:21 on Dec 9 only the 10:00 short goes to TikTok, 05:00 and 12:00 stay
+    off, and longs stay off until the recitation switches. If the board only knew "paused" and
+    "not paused", the 05:00 slot on Dec 9 would post and the probe would measure the wrong thing.
+    """
+    import json, tempfile, pause
+    d = tempfile.mkdtemp()
+    f = os.path.join(d, 'tiktok_pause.json')
+    json.dump({'until': '2026-12-09T09:21', 'reason': 'r', 'longs': 'no longs until switched',
+               'probe': {'slots': ['10:00'], 'held': ['05:00', '12:00'], 'why': 'one a day'}},
+              open(f, 'w'))
+    old = pause.FILE
+    pause.FILE = f
+    try:
+        during = datetime.datetime(2026, 12, 8, 10, 0)
+        assert 'tiktok' in pause.held('short', '10:00', during), 'still paused on Dec 8'
+        assert 'tiktok' in pause.held('long', '12:00', during), 'still paused on Dec 8'
+        after = datetime.datetime(2026, 12, 9, 10, 0)
+        assert pause.held('short', '10:00', after) == {}, 'the probe slot must post'
+        assert 'tiktok' in pause.held('short', '05:00', after), '05:00 stays off in the probe'
+        assert 'tiktok' in pause.held('long', '12:00', after), 'longs stay off in the probe'
+        line = pause.line(after)
+        assert 'PROBE' in line and '10:00' in line, line
+    finally:
+        pause.FILE = old
+
+
 def t_pool_runway():
     """A day costs twelve clips, not nine: the noon long asks for six.
 
@@ -1118,6 +1147,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('pool runway counts the long', t_pool_runway),
                  ('caption needs a title', t_caption_needs_a_title),
                  ('a pause is not a gap', t_pause_is_not_a_gap),
+                 ('probe holds the other slots', t_probe_holds_only_the_probe_slot),
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
                  ('short duration gate', t_short_duration_gate),
