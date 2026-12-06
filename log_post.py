@@ -178,7 +178,7 @@ def main(argv):
             sel = [r for r in rows() if r.get('at', '') >= cutoff]
         print('sweeping %d post(s) from %s; older rows are left alone (--days to widen)' %
               (len(sel), ('day ' + args['day']) if 'day' in args else 'the last %g day(s)' % days))
-        seen, dead = set(), []
+        seen, dead, unproven = set(), [], []
         recent = cutoff
         for r in sel:
             u = r.get('url')
@@ -204,7 +204,12 @@ def main(argv):
             if res.get('detail'):
                 print('    %s' % res['detail'])
             if not res['ok']:
-                dead.append(u)
+                # Unproven is not dead: TikTok's link answers 200 whether or not the video exists,
+                # so it can never be proven this way and must never be reported as live either.
+                (unproven if res.get('state') == 'unproven' else dead).append(u)
+        if unproven:
+            print('%d url(s) UNPROVEN, not live and not dead: %s' % (len(unproven), ', '.join(unproven)))
+            print('    those need a browser look at the profile; a link check cannot settle them')
         print('%d url(s), %d not live or not carrying their caption' % (len(seen), len(dead)))
         return 1 if dead else 0
     if cmd == 'check':
