@@ -118,7 +118,7 @@ def word_frames(path, n=8):
 
 def plan(src, target_mb):
     info = probe(src)
-    a_kbps, v_kbps, w, h = budget(info['duration'], target_mb)
+    a_kbps, v_kbps, w, h = budget(info['duration'], target_mb, info)
     return info, a_kbps, v_kbps, w, h
 
 
