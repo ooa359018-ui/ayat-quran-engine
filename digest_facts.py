@@ -10,6 +10,10 @@
 #
 # It prints only what is on disk. Views and comments come from the browser and are the reader's
 # to attach to the URL printed here, never to a title they recognise.
+#
+# The CODE section exists because shipped commits kept going unreported: they were in the repo and
+# in nobody's message. It reads origin/main (what is actually published) and names any local commit
+# that has not been pushed, so a digest cannot silently skip a change or credit one that is not up.
 import json, os, subprocess, sys, datetime
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -72,6 +76,42 @@ def latest_loudness(path=None):
     return best
 
 
+def commits(hours):
+    """Commits on origin/main inside the window, newest first, plus the count of unpushed local work."""
+    try:
+        out = subprocess.check_output(['git', 'log', 'origin/main', '--since=%d hours ago' % int(hours),
+                                       '--pretty=%h\t%ad\t%s', '--date=format:%H:%M'],
+                                      cwd=HERE, text=True, stderr=subprocess.DEVNULL)
+    except Exception:
+        return None, None
+    rows_ = []
+    for line in out.strip().splitlines():
+        parts = line.split('\t', 2)
+        if len(parts) == 3:
+            rows_.append(tuple(parts))
+    try:
+        ahead = int(subprocess.check_output(['git', 'rev-list', '--count', 'origin/main..HEAD'],
+                                            cwd=HERE, text=True,
+                                            stderr=subprocess.DEVNULL).strip() or 0)
+    except Exception:
+        ahead = None
+    return rows_, ahead
+
+
+def print_code(hours):
+    rows_, ahead = commits(hours)
+    print('CODE (commits on origin/main in the last %g h)' % hours)
+    if rows_ is None:
+        print('  could not read the git log here - say so rather than reporting no commits')
+        return
+    if not rows_:
+        print('  none')
+    for h, t, subj in rows_:
+        print('  %s  %s  %s' % (t, h, subj))
+    if ahead:
+        print('  %d local commit(s) NOT pushed yet: they are not shipped and must not be reported as shipped' % ahead)
+
+
 def since(stamp, hours):
     try:
         t = datetime.datetime.fromisoformat(stamp)
@@ -127,6 +167,7 @@ def main(argv):
             print('  %-9s %6.1f s  %6.1f LUFS  peak %5.1f  %s' %
                   (orientation(r), m.get('dur') or 0, m.get('lufs') or 0, m.get('true_peak') or 0,
                    os.path.basename(f)))
+    print_code(hours)
     d = day or datetime.date.today().isoformat()
     print('SLOTS %s' % d)
     try:
