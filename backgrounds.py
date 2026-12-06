@@ -32,6 +32,10 @@ BANNED_TOKENS = {
     'skyscrapers', 'cars', 'crowd', 'people', 'person', 'village', 'house', 'houses', 'mosque',
     'church', 'temple', 'road', 'roads', 'bridge', 'tower', 'towers', 'cableway', 'guy', 'man',
     'men', 'woman', 'women', 'boat', 'boats',
+    # The rest of the owner's deny list, added after a palm clip reached the full 67 background:
+    # the guard was running at pick time and the word simply was not in it, which is the quiet
+    # way a deny list fails. Every word here is one he named, not a taste call.
+    'palm', 'palms', 'resort', 'resorts', 'promenade', 'promenades', 'crop', 'crops',
 }
 
 # Slugs whose names look innocent but whose footage is not the approved look. Each one was
@@ -305,17 +309,33 @@ def _disk_used(root=None):
     return out
 
 
+REFUSED = []  # (clip, reason) for every pool clip the look rule will not offer
+
+
 def free_clips():
     used = {u['clip'] for u in _load()['used']} | _disk_used()
     denied = _denied()
     out = []
+    del REFUSED[:]
     for c in json.load(open(POOL))['clips']:
         if c in used:
             continue
-        if _banned(c) or c in MANUAL_DENY or c in denied:
-            continue
-        out.append(c)
+        bad = _banned(c)
+        if bad:
+            REFUSED.append((c, 'slug word ' + ','.join(bad)))
+        elif c in MANUAL_DENY:
+            REFUSED.append((c, 'watched frame by frame and rejected'))
+        elif c in denied:
+            REFUSED.append((c, 'denied by a build gate or a sheet review'))
+        else:
+            out.append(c)
     return out
+
+
+def refusal_report():
+    """What the look rule refused, so a thin pool is a number in the build report and not a
+    surprise when six clips come back looking like one forest."""
+    return {'refused': len(REFUSED), 'free': None, 'clips': [{'clip': c, 'reason': r} for c, r in REFUSED]}
 
 
 def pick(video_name, n):
@@ -324,6 +344,10 @@ def pick(video_name, n):
     if len(free) < n:
         raise RuntimeError(f'background pool exhausted: {len(free)} unused clips left, need {n}. '
                            'Add vetted clips to pool.json (see README).')
+    if REFUSED:
+        print('  look rule refused %d unused clip(s); %d free' % (len(REFUSED), len(free)))
+        for c, r in REFUSED[:15]:
+            print('    refused %s: %s' % (c, r))
     # deterministic but spread out: take every k-th unused clip so neighbours differ in scene
     step = max(1, len(free) // n)
     return [free[i * step] for i in range(n)]
