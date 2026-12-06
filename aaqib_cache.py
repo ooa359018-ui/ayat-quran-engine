@@ -136,7 +136,8 @@ def show(n):
 
 def listing():
     m = load()
-    print('surah  status      timings  gate        audio')
+    am = audio_manifest()
+    print('surah  status      timings  gate        audio  licence')
     for n in range(1, 115):
         e = m.get(key(n), {})
         st = e.get('status', '-')
@@ -147,7 +148,8 @@ def listing():
         a = 'yes' if e.get('audio', {}).get('sha256') else '-'
         if st == '-':
             continue
-        print('%5s  %-10s  %-7s  %-10s  %s' % (key(n), st, t, g, a))
+        lic = (am.get(key(n)) or {}).get('licence', '-')
+        print('%5s  %-10s  %-7s  %-10s  %-5s  %s' % (key(n), st, t, g, a, lic))
 
 
 def verify():
