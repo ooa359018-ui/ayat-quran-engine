@@ -131,11 +131,16 @@ def fetch_missing():
             print('FAILED %03d: %s' % (s, ex))
 
 
-def verify():
+def verify(require_all=False):
+    # A verify that fails because 100 chapters have not been downloaded yet is a verify nobody
+    # runs. Coverage is reported; it is only a failure when the caller asks for all of it. What is
+    # always a failure: a chapter that claims to be on disk and is not, a file whose bytes changed,
+    # a licence missing or disagreeing with the archive item it came from.
     m = load()
     if not m:
         raise SystemExit('no plan: run --plan first')
     bad = []
+    on_disk = []
     for n in range(1, 115):
         k = '%03d' % n
         e = m.get(k)
@@ -144,22 +149,56 @@ def verify():
         if not e.get('licence') or e['licence'] not in LICENCE_URL:
             bad.append('%s: no licence recorded' % k)
         p = e.get('path')
-        if not p or not os.path.exists(p):
-            bad.append('%s: planned but not downloaded' % k)
+        if not p:
+            continue
+        if not os.path.exists(p):
+            bad.append('%s: recorded at %s but the file is gone' % (k, p))
             continue
         if sha(p) != e.get('sha256'):
             bad.append('%s: file changed since download' % k)
+            continue
+        on_disk.append(k)
+        ident = e.get('source_identifier')
+        if ident:
+            meta_p = os.path.join(AUD, 'meta_%s.json' % ident)
+            if not os.path.exists(meta_p):
+                bad.append('%s: no cached metadata for %s, licence cannot be re-checked' % (k, ident))
+            else:
+                md = json.load(open(meta_p, encoding='utf-8')).get('metadata', {})
+                want = LICENCE_URL.get(e['licence'])
+                if md.get('licenseurl') and want and md['licenseurl'] != want:
+                    bad.append('%s: recorded %s but %s says %s' % (k, e['licence'], ident, md['licenseurl']))
     covered = sorted(int(k) for k in m)
     missing = [n for n in range(1, 115) if n not in covered]
     cc0 = sum(1 for v in m.values() if v.get('licence') == 'CC0-1.0')
     bysa = sum(1 for v in m.values() if v.get('licence') == 'CC-BY-SA-4.0')
     print('planned %d chapters: %d CC0, %d CC BY-SA' % (len(covered), cc0, bysa))
+    print('on disk %d of %d' % (len(on_disk), len(covered)))
     print('not published anywhere: %s' % (', '.join('%03d' % n for n in missing) or 'none'))
+    if require_all:
+        todo = [k for k in ('%03d' % n for n in covered) if k not in on_disk]
+        if todo:
+            bad.append('--require-all: %d planned chapters are not downloaded (%s%s)'
+                       % (len(todo), ', '.join(todo[:8]), ' ...' if len(todo) > 8 else ''))
     if bad:
         for b in bad:
             print('BAD ' + b)
         raise SystemExit(1)
-    print('every planned chapter is present, hashed and licensed')
+    print('every downloaded chapter is hashed, licensed and agrees with its archive item')
+
+
+def credit(n):
+    """The exact words a caption needs for this chapter, or a plain statement that none are."""
+    m = load()
+    e = m.get('%03d' % int(n))
+    if not e:
+        raise SystemExit('%03d is not in the plan: run --plan first' % int(n))
+    lic = e.get('licence')
+    if lic == 'CC0-1.0':
+        print('no attribution required (%s, %s)' % (lic, e.get('source_url')))
+    else:
+        print(e.get('attribution') or ATTRIBUTION.get(lic, lic))
+        print('licence: %s' % e.get('licence_url'))
 
 
 if __name__ == '__main__':
@@ -171,6 +210,8 @@ if __name__ == '__main__':
     elif '--fetch-missing' in sys.argv:
         fetch_missing()
     elif '--verify' in sys.argv:
-        verify()
+        verify('--require-all' in sys.argv)
+    elif '--credit' in sys.argv:
+        credit(opt('--credit'))
     else:
-        raise SystemExit('usage: --plan | --fetch N | --fetch-missing | --verify')
+        raise SystemExit('usage: --plan | --fetch N | --fetch-missing | --verify [--require-all] | --credit N')
