@@ -195,6 +195,23 @@ def t_audio_notes():
     assert C.audio_notes(late)[0], 'late first word must warn'
 
 
+def t_audio_floor_blocks():
+    """A long under the 64k audio floor must not certify, and the board must call the check.
+
+    Ta-Ha reached a READY row at 34 kbps because the floor was a note. A note is not a rule: this
+    fails if the decision drifts back to one, or if check_slot stops asking.
+    """
+    import inspect, prep
+    assert prep.audio_floor_blocker('long', 34), 'a 34k long must be refused'
+    assert prep.audio_floor_blocker('long', 63), 'a 63k long must be refused'
+    assert not prep.audio_floor_blocker('long', 64), '64k is the floor itself and must pass'
+    assert not prep.audio_floor_blocker('long', 96), '96k must pass'
+    assert not prep.audio_floor_blocker('short', 34), "the floor is Main's rule for the long"
+    assert not prep.audio_floor_blocker('long', None), 'an unreadable rate is not a refusal'
+    src = inspect.getsource(prep.check_slot)
+    assert 'audio_floor_blocker(' in src, 'check_slot stopped calling the audio floor check'
+
+
 def t_status_slots():
     import status
     assert [s[0] for s in status.SLOTS] == ['05:00', '10:00', '12:00'], status.SLOTS
@@ -990,6 +1007,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('surah queue', t_queue), ('queue reads the post log', t_queue_log),
                  ('post log shape', t_log), ('log refuses a landscape short', t_log_short_shape),
                  ('platform limits', t_limits), ('loudness judgement', t_audio_notes),
+                 ('audio floor blocks a long', t_audio_floor_blocks),
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
                  ('background piece cache', t_piece_cache),
