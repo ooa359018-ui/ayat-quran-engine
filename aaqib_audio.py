@@ -187,6 +187,22 @@ def verify(require_all=False):
     print('every downloaded chapter is hashed, licensed and agrees with its archive item')
 
 
+def credit_for(n):
+    """The attribution a caption must carry for this chapter, or None when none is required.
+
+    None means the licence is recorded and requires no credit. A chapter the plan does not know
+    raises instead of returning None, because "no credit needed" and "no licence known" must not
+    look the same to a caller: Al-Qasas 28 is in neither archive, so a caption for it has no
+    licence to satisfy and should never be built in the first place."""
+    e = load().get('%03d' % int(n))
+    if not e:
+        raise SystemExit('%03d has no recorded licence (not published under either archive item); '
+                         'refusing to decide whether a credit is required' % int(n))
+    if e.get('licence') == 'CC0-1.0':
+        return None
+    return e.get('attribution') or ATTRIBUTION.get(e.get('licence'))
+
+
 def credit(n):
     """The exact words a caption needs for this chapter, or a plain statement that none are."""
     m = load()
