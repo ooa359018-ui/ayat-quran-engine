@@ -1794,6 +1794,32 @@ def t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree():
     assert 'BUDGET_BITS' not in src, 'the inline copy of the plan is back in make_cut'
 
 
+def t_the_cut_estimate_matches_the_built_seconds():
+    """The estimate has to track what the builder actually produces, or the range is guesswork.
+
+    It carried a 1 s gap between ayahs that the build never inserts, so a 28-ayah Ar-Rahman cut
+    planned at 199.4 s built at 167.99 s: a fifth of the cap's budget left unused, silently. The
+    first check is the arithmetic (no gap, lead plus the trimmed ayahs); the second is the real
+    measurement, and it only runs where the tree exists.
+    """
+    import inspect, os, wave
+    from cut_plan import plan_cut
+    assert inspect.signature(plan_cut).parameters['gap'].default == 0.0, 'the plan put the gap back'
+    spans = {a: 6.0 for a in range(1, 41)}
+    last, v, dur, limit = plan_cut(spans, cap_mb=25.0, target_s=1000.0)
+    assert last == 40, last
+    assert abs(dur - (0.15 + 40 * 5.65)) < 1e-6, dur
+    d = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'surah55')
+    if not os.path.isdir(d):
+        return
+    def secs(p):
+        with wave.open(p) as w:
+            return w.getnframes() / float(w.getframerate())
+    live = {a: secs(os.path.join(d, '%03d.wav' % a)) for a in range(1, 79)}
+    est28 = 0.15 + sum(max(live[a] - 0.35, 0.05) for a in range(1, 29))
+    assert abs(est28 - 167.99) / 167.99 < 0.05, 'the 28-ayah estimate is %.2f s against a built 167.99' % est28
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1868,7 +1894,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the size cap is not waved through', t_the_cap_is_not_waved_through),
                  ('the transport record refuses a bad record', t_transport_record_refuses_a_bad_record),
                  ('the cut uses the tested plan and runs on the live tree',
-                  t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree))
+                  t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree),
+                 ('the cut estimate matches the built seconds', t_the_cut_estimate_matches_the_built_seconds))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
