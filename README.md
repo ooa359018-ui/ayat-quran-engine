@@ -56,7 +56,11 @@ Shorts at 5:00 and 10:00 Cairo, the long surah at 12:00, Al-Kahf on Fridays. Pre
 A page that did not render is not zero comments (Main, Dec 6). Pipe every platform's comment-page
 text through `python3 comments_check.py --platform youtube --file /tmp/page.txt`. It prints the
 digest line, and exits 3 when the page was a wall, an empty shell or a bot check, so the digest
-says UNREADABLE with the reason instead of a quiet inbox nobody actually read. The post list works
+says UNREADABLE with the reason instead of a quiet inbox nobody actually read. It knows each
+platform's own wording (Threads and X say "No replies yet", not "no comments"), it calls a page
+that answers "this video is not here" GONE rather than quiet, and `--rendered MARKER` lets the
+caller pass a marker it actually saw on the page: without that marker an unrecognised page stays
+UNREADABLE instead of becoming a zero. The post list works
 the same way: `digest_facts.py` counts a row as a post only when it carries a URL, and prints the
 paused or refused markers as NOT POSTED, because a pause marker once read as two uploads.
 
