@@ -79,3 +79,31 @@ Upload from studio.youtube.com home -> Create -> Upload videos. `/videos/upload`
 upload URLs both error. The in-page chunk upload (`chunk_upload.py`) attaches the file. Set title and
 description from the caption files, verify with `captions.py --compare`, set "not made for kids",
 publish public, then `verify_post.py`.
+
+## Uploading a file: the app has to say it took it
+
+**One rule, learned three times on Dec 6-7.** The upload call setting bytes on an input is not an
+upload. A post exists only when the site itself shows the media: its own progress bar, its own
+preview, or the tool's `consumed_by_page: true`. Anything else is a false green, and every platform
+below failed once because we trusted our own return value.
+
+- **The ref has to come from the same step as the upload.** Refs are snapshot-scoped. A ref from an
+  earlier read points at an element the app has already re-rendered away, and the bytes land on
+  something nobody is watching: `uploaded: true`, full byte count, no `consumed_by_page`.
+- **X**: `find "Add media"` then upload immediately; require `consumed_by_page: true`, then the
+  composer's own progress bar and a `<video>` with a non-zero duration.
+- **Instagram**: the input exists and holds the right file (2.37 MB, valid MP4 header), and the app
+  still answers "Files must be 1KB or more" because its change handler ran on an empty file list
+  before the bytes were set. Re-dispatch `input` and `change` on the live input; the composer then
+  advances to Crop. That is the fix, not a workaround: the app must be the one that consumes it.
+- **Pinterest**: the builder mounts only when reached by client-side navigation (profile, "Create a
+  Pin or a board", Pin). Then `find "File Upload"` and upload with the same rules.
+- **Facebook (Business Suite)**: the composer mounts when entered through the page's content manager
+  (`/latest/posts/published_posts/?asset_id=...`, then "Create post"), but it exposes no file input
+  at all, before or after "Add photo/video", and that button opens a native picker the browser cannot
+  fill. As of Dec 7 the composer is reachable and the media step is not.
+
+**Also fixed Dec 7, and it applies to every platform at once**: renders no longer fade in from black
+(`render.lead_fade()` returns 0). Frame 0 used to be pure black, which made the poster on X, the
+default cover on Pinterest and the first frame on Instagram black. Measure it before shipping:
+frame 0 brightness should match the rest of the first second, not zero.
