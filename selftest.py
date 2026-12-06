@@ -234,6 +234,31 @@ def t_background_guard():
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
 
 
+def t_background_disk_guard():
+    """A folder on disk blocks its clips even when the registry never heard of it.
+
+    الحديد picked a clip الرحمن's short already used because that short's folder was never in the
+    registry. The picker now reads the folders too, so a lost registry entry cannot resurrect a clip.
+    """
+    import tempfile, backgrounds
+    d = tempfile.mkdtemp()
+    old = backgrounds.D, backgrounds.REG, backgrounds.POOL
+    backgrounds.D = d
+    backgrounds.REG = os.path.join(d, 'used.json')
+    backgrounds.POOL = os.path.join(d, 'pool.json')
+    try:
+        clips = ['coverr-a-quiet-forest-%d' % i for i in range(4)]
+        json.dump({'clips': clips}, open(backgrounds.POOL, 'w'))
+        os.makedirs(os.path.join(d, 'surah99', 's1'))
+        json.dump({'ids': [clips[0]]}, open(os.path.join(d, 'surah99', 's1', 'base_ids.json'), 'w'))
+        free = backgrounds.free_clips()
+        assert clips[0] not in free, 'a clip a folder on disk claims came back as free'
+        assert len(free) == 3, free
+    finally:
+        backgrounds.D, backgrounds.REG, backgrounds.POOL = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_log_caption():
     import tempfile, log_post, captions
     saved = log_post.LOG
@@ -1011,6 +1036,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('audio floor blocks a long', t_audio_floor_blocks),
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
+                 ('background disk guard', t_background_disk_guard),
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
                  ('short duration gate', t_short_duration_gate),
