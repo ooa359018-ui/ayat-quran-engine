@@ -562,6 +562,11 @@ def t_background_reserve():
     import tempfile, backgrounds
     d = tempfile.mkdtemp()
     old_reg, old_pool = backgrounds.REG, backgrounds.POOL
+    old_ayat = os.environ.get('AYAT_DIR')
+    # The deny files live under AYAT_DIR and are shared with the real build. A test that ran here
+    # wrote its fixture slugs into the real denied.json, and from then on the picker refused them
+    # and this test saw a pool of zero. The test gets its own AYAT_DIR.
+    os.environ['AYAT_DIR'] = d
     backgrounds.REG = os.path.join(d, 'used.json')
     backgrounds.POOL = os.path.join(d, 'pool.json')
     try:
@@ -588,6 +593,10 @@ def t_background_reserve():
             raise AssertionError('reserve handed out a used clip')
     finally:
         backgrounds.REG, backgrounds.POOL = old_reg, old_pool
+        if old_ayat is None:
+            os.environ.pop('AYAT_DIR', None)
+        else:
+            os.environ['AYAT_DIR'] = old_ayat
         shutil.rmtree(d, ignore_errors=True)
 
 
@@ -663,6 +672,60 @@ def t_segments_do_not_cross_a_base_change():
         assert "'_seg%02d_%s.mp4' % (i, stamp)" in src, 'the segment name lost its base stamp'
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def t_every_clip_in_a_set_is_scanned():
+    """The whole set is scanned and the scan is stored with it, not just the pick.
+
+    Main, Dec 6, after a man fishing turned up as clip 5 of the Dec 8 long: "Every clip in a long's
+    set gets a frame scan at 3-4 points before the set is locked, not just the pick, and the scan is
+    stored with the set so nobody has to redo it." The gate has to create that record before it
+    waits for a look, or the next set is looked at one clip at a time again.
+    """
+    import tempfile, json, framecheck, subprocess
+    d = tempfile.mkdtemp()
+    try:
+        clip = os.path.join(d, 'coverr-scan-probe-1.mp4')
+        subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+                        'testsrc=size=320x180:rate=10:duration=6', '-pix_fmt', 'yuv420p', clip],
+                       check=True)
+        old = framecheck._clip_path
+        framecheck._clip_path = lambda s: clip
+        try:
+            rec = framecheck.scan_set(['coverr-scan-probe-1'], d)
+        finally:
+            framecheck._clip_path = old
+        row = rec['clips']['coverr-scan-probe-1']
+        assert len(row['points']) == len(framecheck.SCAN_POINTS) == 4, row
+        assert row['sha1'], 'the scan did not record what it scanned'
+        assert os.path.exists(os.path.join(d, 'frame_scan.json'))
+        assert os.path.exists(os.path.join(d, 'frame_scan.jpg')), 'no sheet for the look'
+        src = open(os.path.join(HERE, 'framecheck.py'), encoding='utf-8').read()
+        gate_body = src[src.index('def gate('):]
+        assert 'scan_set(clips, build_dir)' in gate_body, \
+            'the gate no longer scans the set before it waits for a look'
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def t_the_sets_that_slipped_are_denied():
+    """The three clips Main refused on Dec 6 stay refused, in code and in the pool.
+
+    A man fishing on the rocks (Dec 8, clip 5), a red-lit alpine peak (Dec 8, the second strong
+    colour in the set), and a vessel with a wake trail (Dec 7, clip 5). The third day in a row that
+    a slug lied, which is why the check is on the frames and this test is on the deny.
+    """
+    import backgrounds as B
+    for slug in ('coverr-waves-crashing-on-the-rocks-at-sea-160',
+                 'coverr-panning-shot-of-mountains-1958',
+                 'coverr-waves-crashing-near-the-coast-4158'):
+        assert slug in B.MANUAL_DENY, '%s is not denied in code' % slug
+        assert slug not in json.load(open(os.path.join(HERE, 'pool.json')))['clips'], \
+            '%s is still in the pool' % slug
+    # Main's shape words: a hull, a rod, a wake trail, a lit window
+    for probe in ('coverr-a-fishing-boat-at-dawn-1', 'coverr-yacht-in-the-bay-2',
+                  'coverr-the-old-pier-3'):
+        assert B._banned(probe), 'the token guard let %s through' % probe
 
 
 def t_title_range_guard():
@@ -767,23 +830,32 @@ def t_short_duration_gate():
 
 
 def t_pack_bitrate_rule():
-    """140 kbps video where the duration allows it, and the ceiling still holds.
+    """The proven cap decides the video rate, not a constant someone typed.
 
-    Main's rule, Dec 5: measured on Ta-Ha, 640x346 at 300 kbps scores 0.9926 SSIM against 0.9890
-    at 67 kbps, so past the ceiling the bits buy almost nothing. Since Dec 6 the audio is chosen
-    first (see t_pack_chooses_audio_first), so what the video gets is the cap minus 96 or 64 kbps.
+    Main, Dec 6: VIDEO_CEIL_KBPS was 140, and it meant every long threw away the rest of the size
+    budget. At a 25 MB cap, a 60 MB cap, a 100 MB cap and the 152.5 MB the transport proved,
+    budget() returned the same 768x432 at 140 kbps, so the higher ceiling changed nothing and the
+    Dec 7 and Dec 8 "repacks" would have been byte-identical to the files already certified. This
+    test fails if a ceiling constant comes back or if a bigger cap stops buying a bigger rate.
     """
     import pack_upload
-    a, v, w, h = pack_upload.budget(566, 22)
-    assert v == pack_upload.VIDEO_CEIL_KBPS, 'a 9-minute file at 22 MB must take the ceiling'
-    a, v, _, _ = pack_upload.budget(47, 22)
-    assert v == pack_upload.VIDEO_CEIL_KBPS, 'a short file must take the ceiling'
-    a, v, _, _ = pack_upload.budget(1822, 24.5)
-    assert v < pack_upload.VIDEO_FLOOR_KBPS, 'a 30-minute file must take what the cap pays'
-    a, v, w, h = pack_upload.budget(1020, 22)
-    assert a == pack_upload.AUDIO_TARGET_KBPS and v < pack_upload.VIDEO_CEIL_KBPS, (a, v)
-    assert (w, h) == pack_upload.SHAPES[1], \
-        'a 17-minute file must step the canvas down, never the audio'
+    assert not hasattr(pack_upload, 'VIDEO_CEIL_KBPS'), \
+        'a hard video ceiling is back: the cap is supposed to decide the rate'
+    src = {'duration': 571, 'video_kbps': 745, 'width': 1024, 'height': 576}
+    a, v, w, h = pack_upload.budget(571, 152.5, src)
+    assert a == pack_upload.AUDIO_TARGET_KBPS, a
+    assert v == 745, 'the proven cap should pay the master its own rate, got %d' % v
+    assert (w, h) == (1024, 576), (w, h)
+    small = pack_upload.budget(571, 25, src)
+    big = pack_upload.budget(571, 152.5, src)
+    assert big[1] > small[1], 'a bigger cap stopped buying a bigger video rate: %r %r' % (small, big)
+    # never above the master's own rate: bits the source does not have are wasted
+    a2, v2, _, _ = pack_upload.budget(571, 152.5, {'duration': 571, 'video_kbps': 300,
+                                                   'width': 1024, 'height': 576})
+    assert v2 == 300, v2
+    # a 30-minute file still takes only what the cap pays
+    a3, v3, _, _ = pack_upload.budget(1822, 24.5)
+    assert v3 < pack_upload.VIDEO_FLOOR_KBPS, v3
 
 
 def t_loudness_log_skips_test_fixtures():
@@ -1069,11 +1141,11 @@ def t_pack_chooses_audio_first():
     import prep
     a, v, w, h = pu.budget(571, 22)
     assert a == pu.AUDIO_TARGET_KBPS and (w, h) == pu.SHAPES[0], (a, v, w, h)
-    assert pu.VIDEO_FLOOR_KBPS <= v <= pu.VIDEO_CEIL_KBPS, v
+    assert v > 0, v
     # a 36-minute Kahf: the cap cannot pay for the good canvas, so the canvas goes, not the audio
     a2, v2, w2, h2 = pu.budget(2160, 24.5)
     assert a2 == pu.AUDIO_FLOOR_KBPS, 'the long dropped below the audio floor: %d kbps' % a2
-    assert v2 < pu.VIDEO_FLOOR_KBPS and (w2, h2) == pu.SHAPES[2], (v2, w2, h2)
+    assert v2 < pu.VIDEO_FLOOR_KBPS and (w2, h2) == pu.SHAPES[-1], (v2, w2, h2)
     for d in (60, 300, 571, 900, 1822, 3600):
         got, _, _, _ = pu.budget(d, 24.5)
         assert got >= pu.AUDIO_FLOOR_KBPS, 'audio fell to %d kbps at %d s' % (got, d)
@@ -1984,6 +2056,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a denied clip leaves its reservation', t_reserve_lets_go_of_a_denied_clip),
                  ('the look gates the build', t_gate_runs_before_the_background_build),
                  ('segments follow their background', t_segments_do_not_cross_a_base_change),
+                 ('every clip in a set is scanned', t_every_clip_in_a_set_is_scanned),
+                 ('the sets that slipped are denied', t_the_sets_that_slipped_are_denied),
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
