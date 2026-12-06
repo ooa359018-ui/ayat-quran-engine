@@ -146,6 +146,10 @@ MANUAL_DENY = {
     'coverr-the-coast-next-to-mountains-in-sao-vicente-portugal-2357',  # rejected on a contact sheet 2026-12-06
     'coverr-trail-between-the-green-mountains-in-argentina-2955',  # rejected on a contact sheet 2026-12-06
     'coverr-trees-near-a-castle-8201',  # rejected on a contact sheet 2026-12-06
+    'coverr-villas-by-the-sea-shore-5579',  # rejected on a contact sheet 2026-12-06
+    'coverr-virtual-reality-in-nature',  # rejected on a contact sheet 2026-12-06
+    'coverr-vr-experience-in-lush-forest',  # rejected on a contact sheet 2026-12-06
+    'coverr-yachts-near-mountains-6947',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
