@@ -16,7 +16,7 @@
 # Exit code 0 only when the shape is clean and every join and every measured drift is inside the
 # bar. A word that lights up 400 ms late is a failure here, not a rounding error: do not widen
 # --bar to make a file pass.
-import json, os, subprocess, sys
+import json, os, subprocess, sys, unicodedata
 from array import array
 
 SR = 16000
@@ -78,7 +78,16 @@ def silence_runs(rms, gate=GATE):
 
 
 def words_of(text):
-    return [w for w in (text or '').replace('\n', ' ').split(' ') if w.strip()]
+    # A token with no letter in it is a waqf mark, not a word: fold it onto the word before it, the
+    # same rule build_surah.words and quran_text.words_of use. Kept standalone it makes the text
+    # one word longer than the aligner's list and every count in check_shape is out.
+    out = []
+    for w in (text or '').replace('\n', ' ').split():
+        if any(unicodedata.category(c) == 'Lo' for c in w):
+            out.append(w)
+        elif out:
+            out[-1] += ' ' + w
+    return out
 
 
 def load_text(path):
