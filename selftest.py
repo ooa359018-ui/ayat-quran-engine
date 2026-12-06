@@ -617,6 +617,26 @@ def t_audio_source_must_bring_its_own_timings():
     assert 'AYAT_ALIGN' in out, 'the refusal did not say how to fix it: %s' % out[-200:]
 
 
+def t_switch_test_guards_the_segments():
+    """A test build on another recitation must refuse a segments file that does not cover it.
+
+    The failure it prevents is silent: a segments file from a different reciter, or from another
+    surah, still renders - the words just sit on the wrong milliseconds. switch_test.py is the one
+    path where a new recitation gets tried, so the check has to fire there.
+    """
+    import json, os, subprocess, sys, tempfile
+    d = tempfile.mkdtemp()
+    bad = os.path.join(d, 'bad.json')
+    json.dump([{'surah': 1, 'ayah': 1, 'segments': [[0, 1, 0, 500]]}], open(bad, 'w'))
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'switch_test.py'), '--surah', '55',
+                        '--ayahs', '1-5', '--audio-dir', 'Abdul_Basit_Murattal_192kbps',
+                        '--align', bad, '--tag', 'guardtest'],
+                       cwd=HERE, capture_output=True, text=True)
+    out = (r.stdout or '') + (r.stderr or '')
+    assert r.returncode != 0, 'switch_test accepted a segments file with no ayahs for surah 55'
+    assert 'no ayahs for surah 55' in out, 'the refusal did not name the problem: %s' % out[-200:]
+
+
 def t_guards_are_wired():
     """Every guard added this week must be CALLED on the path that ships, not just exist.
 
@@ -884,6 +904,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
+                 ('switch test guards the segments', t_switch_test_guards_the_segments),
                  ('loudness log skips fixtures', t_loudness_log_skips_test_fixtures),
                  ('caption name slot', t_caption_name),
                  ('tiktok caption is one line', t_tiktok_one_line),
