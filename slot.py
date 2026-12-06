@@ -14,7 +14,7 @@
 # never ran is visible in the digest as a missing row rather than assumed to have worked.
 #
 # Exit 0 = certified READY, safe to upload. Exit 1 = blocked or refused, do not upload.
-import datetime, json, os, subprocess, sys
+import re, datetime, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prep
 from preflight import clean_upload_copy
@@ -45,6 +45,43 @@ def preflight(video, kind, title):
     return ok, out
 
 
+RANGE_RE = re.compile(r'(\d+)\s*-\s*(\d+)')
+
+
+def title_range(title):
+    """The ayah range a title claims, or None when it names the whole surah."""
+    m = RANGE_RE.search(title or '')
+    return (int(m.group(1)), int(m.group(2))) if m else None
+
+
+def build_range(video):
+    """The ayah range the file beside it says it was built for, or None if it was never recorded."""
+    p = os.path.join(os.path.dirname(video), 'build.json')
+    if not os.path.exists(p):
+        return None
+    try:
+        d = json.load(open(p, encoding='utf-8'))
+    except Exception:
+        return None
+    if d.get('a0') and d.get('a1'):
+        return (int(d['a0']), int(d['a1']))
+    return None
+
+
+def range_blockers(video, title):
+    """A title naming ayat the video does not contain must not certify.
+
+    The name is the only thing a viewer sees before pressing play: a 5-8 video titled 9-15 is a
+    wrong claim about the Quran, not a typo. Silent when either side is unknown, because a missing
+    build.json is not evidence of a mismatch.
+    """
+    want, got = build_range(video), title_range(title)
+    if not want or not got or want == got:
+        return []
+    return ['title says ayahs %d-%d but the video was built for %d-%d'
+            % (got[0], got[1], want[0], want[1])]
+
+
 def run(day, slot):
     slots = {s[0]: s for s in prep.SLOTS}
     if slot not in slots:
@@ -58,10 +95,11 @@ def run(day, slot):
         return 1
     captions = '/downloads/ayat/captions/%s' % day
     video = os.path.join(media_dir, rel)
-    blockers, line = prep.check_slot(slot, kind, rel, prefix, media_dir, captions)
-    print(line)
     title_path = '%s_%s_title.txt' % (captions, prefix)
     title = open(title_path, encoding='utf-8').read().strip() if os.path.exists(title_path) else ''
+    blockers, line = prep.check_slot(slot, kind, rel, prefix, media_dir, captions)
+    blockers = list(blockers) + range_blockers(video, title)
+    print(line)
     base = {'day': day, 'slot': slot, 'kind': kind, 'file': video,
             'surah': why, 'title': title}
     if blockers:
