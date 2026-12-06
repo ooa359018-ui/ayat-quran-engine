@@ -1,0 +1,43 @@
+# Aaqib Azeez: word-timing job spec (for the one-off GPU session)
+
+Goal: word-level timings for Aaqib Azeez's CC0 chapter recordings, in the shape this repo already
+consumes, so a chapter drops into the queue with no new pipeline code.
+
+## Inputs we hand over
+- The chapter MP3 from Wikimedia Commons (his category: Recitations of the Qur'an by Aaqib Azeez),
+  CC0. Example: Chapter 67, Al-Mulk (Murattal), 500.5 s, 8.7 MB.
+- The Uthmani text per ayah (Tanzil `quran-uthmani.txt`). Words are the space-separated tokens of
+  that file; muqata'at count as one word.
+- Optional pre-split ayah spans from `aaqib_align.py`. Treat them as a hint, not truth: they were
+  exact on Al-Ikhlas (4 ayahs) but over-split Al-Mulk (47 spans for 30 ayahs), so the aligner must
+  be free to place the ayah boundaries itself.
+
+## Output: one JSON file per chapter, quran-align shape
+    [
+      {"surah": 67, "ayah": 1,
+       "segments": [[0, 1, 250, 1180], [1, 2, 1190, 2260], ...],
+       "stats": {"insertions": 0, "deletions": 0, "transpositions": 0}},
+      ...
+    ]
+
+- `segments[i] = [word_start_index, word_end_index, start_msec, end_msec]`: 0-based word indices,
+  `word_end_index` exclusive; times in ms from the start of the AYAH audio, not the chapter.
+- One entry per ayah, all ayahs of the surah present, sorted.
+- Also return the ayah offsets you used (`{"ayah": 1, "start": 0.25, "end": 5.53}`, seconds) so the
+  chapter can be cut back into per-ayah files.
+
+## Acceptance, measured before the file is handed back
+Surah 67 Al-Mulk, 30 ayahs. Report drift in milliseconds for:
+- five word probes: first word of ayah 1, a middle word of ayah 8, of ayah 15, of ayah 22, and the
+  last word of ayah 30;
+- every one of the 29 ayah joins: the last word's `end_msec` must land inside the measured pause
+  before the next ayah starts.
+Method: decode 16 kHz mono, 25 ms RMS frames, speech gate at 0.02, pauses over 0.12 s (this is
+`aaqib_align.py`; reuse it). Report the actual numbers. The bar is 400 ms; a word that lights up
+400 ms late is a failure, not a rounding error. Do not tune the test to pass.
+
+## What happens on our side when the file lands
+    python3 aaqib_prepare.py --surah 67 --audio 67.mp3 --timings aaqib_67.json
+writes `surah67/NNN.wav` (16 kHz mono, one per ayah) from the ayah offsets, and then
+`AYAT_ALIGN=aaqib_67.json AYAT_AUDIO_DIR=<dir> python3 build_surah.py ...` builds normally. Both
+steps are already tested on Al-Ikhlas: the cut files come out within 0.05 s of their spans.
