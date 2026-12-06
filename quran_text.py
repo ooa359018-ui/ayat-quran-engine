@@ -104,12 +104,25 @@ def build(only=None):
     print('manifest: %s' % man_p)
 
 
+def raw_problem(k, entry):
+    # The provenance is only worth having if it can be re-checked: the raw response is what the
+    # built text came from, and a re-fetch that quietly changed under us would otherwise be
+    # invisible. Absent raw is reported by the caller; a raw file that no longer hashes the same
+    # is a real failure, because the manifest now describes a source we do not have.
+    p = os.path.join(TXT, '%s.json' % k)
+    if not os.path.exists(p):
+        return 'raw'
+    if entry.get('source_sha256') and sha(p) != entry['source_sha256']:
+        return 'changed'
+    return None
+
+
 def verify():
     man_p = os.path.join(TXT, 'manifest.json')
     if not os.path.exists(man_p):
         raise SystemExit('no manifest: run --build first')
     man = json.load(open(man_p, encoding='utf-8'))
-    bad, total, words = [], 0, 0
+    bad, total, words, no_raw = [], 0, 0, []
     for n in range(1, 115):
         k = '%03d' % n
         p = os.path.join(TXT, '%s_text.json' % k)
@@ -128,6 +141,11 @@ def verify():
             bad.append('%s: manifest says %d ayahs, file has %d' % (k, man[k]['ayahs'], len(rows)))
         if man[k]['text_sha256'] != sha(p):
             bad.append('%s: text changed since it was built' % k)
+        rp = raw_problem(k, man[k])
+        if rp == 'changed':
+            bad.append('%s: the raw response no longer hashes what the manifest recorded' % k)
+        elif rp == 'raw':
+            no_raw.append(k)
         bp = os.path.join(TXT, '%s_basmala.json' % k)
         if man[k].get('basmala_file') and not os.path.exists(bp):
             bad.append('%s: basmala file recorded but missing' % k)
@@ -144,6 +162,9 @@ def verify():
     if total != 6236:
         bad.append('total ayahs %d, Hafs count is 6236' % total)
     print('%d chapters, %d ayahs, %d words' % (114, total, words))
+    if no_raw:
+        print('raw response not kept for %d chapters (provenance recorded, source not re-checkable)'
+              % len(no_raw))
     if bad:
         for b in bad:
             print('BAD ' + b)
