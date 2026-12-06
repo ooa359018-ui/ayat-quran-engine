@@ -190,6 +190,11 @@ MANUAL_DENY = {
     'mixkit-nature-41576',  # rejected on a contact sheet 2026-12-06
     'mixkit-river-4682',  # rejected on a contact sheet 2026-12-06
     'mixkit-river-51600',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sea-1191',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sea-1197',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sea-1568',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sea-2168',  # rejected on a contact sheet 2026-12-06
+    'mixkit-snow-3323',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
