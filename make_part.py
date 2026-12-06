@@ -26,7 +26,12 @@ def _prep_ready():
     need = [f'{P}/tl.json', f'{P}/audio.wav', f'{P}/list.txt']
     if not all(os.path.exists(p) for p in need):
         return False
-    newest = _newest_source()
+    newest = max(_newest_source(),
+                 os.path.getmtime(os.path.join(HERE, 'build_surah.py')))
+    # The prep is the text timeline, and build_surah.py is what writes it. Caching on the audio's
+    # mtime alone meant a change to the text side never reached a build: the ayah number inside the
+    # ornament was fixed in build_surah.py on Dec 6 and every long still drew an empty ring from a
+    # timeline made on Dec 5. Anything cached by name carries the identity of what built it.
     return all(os.path.getmtime(p) > newest for p in need)
 
 
