@@ -424,3 +424,30 @@ Dec 6: Al-Ikhlas 112 is clean (all 4 ayah starts within 0.04 s of the measured s
 1.22-1.30 s), Al-Mulk 67 is not (11 of 30 starts more than 0.25 s off, worst 20.9 s, one join with
 no pause at all). An aligner anchors to the window it is given, so a wrong window becomes a wrong
 word; the gate catches it, which is why the gate runs first.
+
+## The snap, and what it may not be used for
+A word start that sits inside a measured pause is a word the aligner placed early. `aaqib_snap.py`
+moves that start to where speech resumes, prints every move with its old and new time, and writes
+`<out>.snap.json` beside the result; `aaqib_accept.py` prints those numbers with its verdict and
+carries them in its `--report`. The snapped file is gated like any other, and the gate's verdict on
+that file is the one that counts.
+
+The limits are a hard refusal, not advice: a single move past 250 ms, or more than 5% of a
+chapter's words moved, means the chapter goes back for a re-run and `aaqib_snap.py` writes nothing.
+An acceptance that leans on such a move anyway needs `--exception "why"`, and the reason travels
+into the gate report and the cache entry so the chapter reads as the exception it is. `aaqib_cache.py`
+refuses the acceptance if that exception is missing. Both limits are held by a selftest.
+
+## Every build ends with the readability gate
+`aaqib_build.py` runs `check_readability.py` on the file it just produced, 48 samples, and refuses
+the build when more than a tenth of them are too bright for white text or when no sampled frame
+carries a word at all. It used to be a manual step, which meant a finished eight-minute build had
+never been through it. White text on dark footage is the easy case; the gate exists for the bright
+frame nobody sampled.
+
+## What a chapter is expected to weigh
+Al-Mulk 67, built from its accepted timings on Dec 6: 487.2 s of video against 500.5 s of source
+audio, 83.6 MB, 1024x576 at 24 fps, 1.37 Mbps total with 151 kbps AAC, -15.5 LUFS integrated, 30
+ayahs in 315 chunks over 337 words, readability 0 of 48 frames bright and 46 of 48 carrying a word.
+The shortfall against the source is the trailing silence of each ayah, which the tight last-word
+ends drop; the render is resumable, so a build that outlives one call picks up where it stopped.
