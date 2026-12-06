@@ -802,6 +802,54 @@ def t_digest_lists_shipped_code():
     assert ahead == 0, 'the local checkout is %s commit(s) ahead of origin/main' % ahead
 
 
+def t_digest_skips_non_posts():
+    """A marker in the post log is not an upload.
+
+    On Dec 6 the digest's post list carried two TikTok uploads at 06:22 that never happened: they
+    were the pause markers for the 10:00 and 12:00 slots. A row counts only with a URL, and what
+    was held on purpose is printed as held rather than dropped, because a silent gap reads as a
+    slot nobody ran.
+    """
+    import inspect
+    import digest_facts as df
+    assert df.is_post({'at': '2026-12-06T04:37:32+02:00', 'platform': 'youtube',
+                       'url': 'https://example.invalid/a'}), 'a row carrying a url is not a post'
+    assert not df.is_post({'at': '2026-12-06T06:22:25+02:00', 'platform': 'tiktok',
+                           'status': 'paused', 'slot': '10:00'}), 'a pause marker counted as a post'
+    assert not df.is_post({'at': '2026-12-06T06:22:25+02:00', 'platform': 'tiktok',
+                           'status': 'paused', 'url': 'https://example.invalid/b'}), \
+        'a paused row counted as a post because it carried a url'
+    assert not df.is_post({'at': '2026-12-06T06:22:25+02:00', 'platform': 'tiktok',
+                           'kind': 'long'}), 'a row with no url counted as a post'
+    src = inspect.getsource(df.main)
+    assert 'is_post(' in src, 'digest_facts.main no longer filters markers out of the post list'
+    assert 'NOT POSTED' in src, 'digest_facts no longer says what was deliberately not posted'
+
+
+def t_comment_page_is_read_before_it_is_zero():
+    """A page that did not render is not zero comments (Main, Dec 6 1:15).
+
+    On Dec 6 the YouTube comments inbox answered "you don't have permission to view this page"
+    and then "Oops, something went wrong", while the dashboard itself was signed in. Either page
+    would have gone into the digest as a quiet inbox. The classifier must call that a wall, call
+    a rendered "No comments yet" a real zero, and refuse to call an empty shell a zero.
+    """
+    import comments_check as cc
+    assert cc.classify('All comments\nPosted by all\nNo comments yet')[0] == 'empty'
+    assert cc.classify("Oops, you don't have permission to view this page")[0] == 'wall'
+    assert cc.classify('Oops, something went wrong.')[0] == 'wall'
+    assert cc.classify('Access Denied') [0] == 'wall'
+    assert cc.classify('Loading...')[0] == 'unknown'
+    assert cc.classify('All\n3 new comments')[0] == 'count'
+    # The wall is checked before the count: an error page that mentions "comments" is not a count.
+    assert cc.classify("Oops, something went wrong\ncomments")[0] == 'wall'
+    assert cc.line('youtube', 'empty') == 'youtube: checked, no comments'
+    assert 'UNREADABLE' in cc.line('youtube', 'wall', 'access denied')
+    assert 'UNREADABLE' in cc.line('youtube', 'unknown')
+    assert cc.main(['x', '--platform', 'youtube', '--file', '/dev/null']) == 3, \
+        'an empty page was treated as readable'
+
+
 def t_slot_names_the_clean_upload():
     """The clean-named copy has to be named by the slot, or the upload takes the slug-named file.
 
@@ -1163,6 +1211,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('thumbnail legibility', t_thumbnail_legibility),
                  ('thumbnail proof is wired', t_thumbnail_proof_is_wired),
                  ('digest lists shipped code', t_digest_lists_shipped_code),
+                 ('digest skips non-posts', t_digest_skips_non_posts),
+                 ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
