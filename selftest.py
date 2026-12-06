@@ -878,6 +878,22 @@ def t_digest_skips_non_posts():
     assert 'NOT POSTED' in src, 'digest_facts no longer says what was deliberately not posted'
 
 
+def t_pack_chunked_shares_the_audio_rule():
+    """The resumable packer must not drift back to its own bitrate maths.
+
+    On Dec 6 pack_chunked.py could not be imported at all (it asked pack_upload for a function
+    that is not there), and its own constants were 34 kbps audio at 640x346 - the exact trade
+    Main reversed, and not even 16:9. Both are pinned here so the long's only usable packer on
+    this box cannot quietly go stale again.
+    """
+    import pack_chunked as pc
+    import pack_upload as pu
+    assert pc.budget is pu.budget, 'pack_chunked must plan through pack_upload.budget'
+    assert pc.AUDIO_FLOOR_KBPS == pu.AUDIO_FLOOR_KBPS
+    assert not hasattr(pc, 'AUDIO_KBPS'), 'the stale 34 kbps constant is back'
+    assert callable(pc.word_frames), 'the wrong-master guard is gone'
+
+
 def t_comment_page_is_read_before_it_is_zero():
     """A page that did not render is not zero comments (Main, Dec 6 1:15).
 
@@ -1323,6 +1339,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('digest lists shipped code', t_digest_lists_shipped_code),
                  ('digest skips non-posts', t_digest_skips_non_posts),
                  ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
+                 ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('pack chooses audio first', t_pack_chooses_audio_first),
                  ('audio source brings its timings', t_audio_source_must_bring_its_own_timings),
