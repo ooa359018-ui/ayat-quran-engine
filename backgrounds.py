@@ -166,6 +166,14 @@ MANUAL_DENY = {
     'coverr-natures-desk-outdoor-writing-session',  # rejected on a contact sheet 2026-12-06
     'coverr-open-gate-covered-in-snow-7703',  # rejected on a contact sheet 2026-12-06
     'coverr-riding-the-waves-5758',  # rejected on a contact sheet 2026-12-06
+    'coverr-sailing-down-the-river-4726',  # rejected on a contact sheet 2026-12-06
+    'coverr-surfers-in-the-sea-7166',  # rejected on a contact sheet 2026-12-06
+    'coverr-swans-at-salote-lake-in-vilnius-505',  # rejected on a contact sheet 2026-12-06
+    'coverr-trees-blowing-in-the-wind-1487',  # rejected on a contact sheet 2026-12-06
+    'mixkit-beach-1191',  # rejected on a contact sheet 2026-12-06
+    'mixkit-beach-51500',  # rejected on a contact sheet 2026-12-06
+    'mixkit-clouds-2168',  # rejected on a contact sheet 2026-12-06
+    'mixkit-clouds-51105',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
@@ -337,6 +345,18 @@ def deny(clips, reason):
 CACHE = os.path.join(D, '.bgcache')
 
 TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
+
+
+def clip_url(slug):
+    """Where a pool slug downloads from. Two free sources now, and the slug says which.
+
+    Mixkit carries the same licence position as Coverr (free for commercial use, no attribution,
+    no watermark), so the pool takes both; the slug's prefix is the only thing that differs.
+    """
+    if slug.startswith('mixkit-'):
+        vid = slug.rsplit('-', 1)[-1]
+        return 'https://assets.mixkit.co/videos/%s/%s-1080.mp4' % (vid, vid)
+    return 'https://cdn.coverr.co/videos/%s/1080p.mp4' % slug
 
 
 def _mean_luma(src):
