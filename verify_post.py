@@ -1,6 +1,6 @@
 # Prove a post is really live, and that it is ours, before it goes in the log or the digest.
 #   python3 verify_post.py URL [URL ...] [--json] [--caption-file FILE] [--no-account]
-#   python3 verify_post.py URL --file UPLOADED_FILE [--live SECONDS]
+#   python3 verify_post.py URL --file UPLOADED_FILE [--live SECONDS] [--thumb THUMB.JPG]
 #       checks the published length against the file we sent, so a truncated upload fails.
 #       --live is the uploaded length as YouTube Studio shows it, for when the player
 #       endpoint answers a bot check to this address; without either, the length is
@@ -13,7 +13,7 @@
 # Every check also confirms the post is on OUR account, because a link to someone else's video
 # looks exactly as healthy as ours.
 # Exit 0 when every URL answered and belonged to the channel, 1 otherwise.
-import json, re, subprocess, sys, time, urllib.request, urllib.error, html as htmllib
+import io, json, re, subprocess, sys, time, urllib.request, urllib.error, html as htmllib
 
 UA = {'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 '
                     '(KHTML, like Gecko) Chrome/120.0 Safari/537.36'}
@@ -201,6 +201,36 @@ def _duration_once(url_vid):
     return None, False
 
 
+def _thumb_sig(src):
+    """A 32x32 grey fingerprint of a thumbnail, from a path or raw image bytes."""
+    from PIL import Image
+    im = Image.open(io.BytesIO(src)) if isinstance(src, (bytes, bytearray)) else Image.open(src)
+    im = im.convert('L').resize((32, 32), Image.LANCZOS)
+    return list(im.tobytes())
+
+
+def thumb_problem(video_id, local_path, tol=10.0):
+    """None when the public thumbnail is the image we set, else why it is not.
+
+    A Studio save that did not take is invisible to every other check here: the video is live,
+    the title is right, the length is right, and the picture is an auto frame. i.ytimg.com serves
+    whatever YouTube is actually showing, so this compares that against the file we uploaded.
+    """
+    code, body, _ = _get('https://i.ytimg.com/vi/%s/maxresdefault.jpg' % video_id)
+    if code != 200 or not body:
+        return 'the public thumbnail could not be read (http %s)' % code
+    try:
+        a = _thumb_sig(body)
+        b = _thumb_sig(local_path)
+    except Exception as e:
+        return 'thumbnail comparison failed: %s' % e
+    diff = sum(abs(x - y) for x, y in zip(a, b)) / float(len(a))
+    if diff > tol:
+        return ('the public thumbnail is not the image we set (mean pixel difference %.1f of 255, '
+                'limit %.1f): the upload did not take' % (diff, tol))
+    return None
+
+
 def file_duration(path):
     """Seconds in a local file, or None when it cannot be read.
 
@@ -245,7 +275,7 @@ def caption_problem(rec, intended):
 def main(argv):
     urls, cap_file, as_json = [], None, '--json' in argv
     expect = '--no-account' not in argv
-    local_file, live_given = None, None
+    local_file, live_given, thumb_file = None, None, None
     i = 1
     while i < len(argv):
         a = argv[i]
@@ -253,6 +283,8 @@ def main(argv):
             cap_file = argv[i + 1]; i += 2; continue
         if a == '--file' and i + 1 < len(argv):
             local_file = argv[i + 1]; i += 2; continue
+        if a == '--thumb' and i + 1 < len(argv):
+            thumb_file = argv[i + 1]; i += 2; continue
         if a == '--live' and i + 1 < len(argv):
             try:
                 live_given = float(argv[i + 1])
@@ -278,6 +310,17 @@ def main(argv):
             if r.get('platform') == 'youtube' and r.get('duration_s') is None:
                 r['duration_s'] = live_given
                 r['duration_source'] = 'given (Studio)'
+    if thumb_file:
+        for r in recs:
+            if r.get('platform') != 'youtube' or not r.get('video_id'):
+                continue
+            p = thumb_problem(r['video_id'], thumb_file)
+            if p:
+                r['ok'] = False
+                r['state'] = 'thumbnail mismatch'
+                r['detail'] = p
+            else:
+                r['thumbnail_ok'] = True
     expected = file_duration(local_file) if local_file else None
     if expected is not None:
         for r in recs:
