@@ -36,8 +36,26 @@ Method: decode 16 kHz mono, 25 ms RMS frames, speech gate at 0.02, pauses over 0
 `aaqib_align.py`; reuse it). Report the actual numbers. The bar is 400 ms; a word that lights up
 400 ms late is a failure, not a rounding error. Do not tune the test to pass.
 
+## The job itself (written and ready: `colab_align.py`)
+    pip install faster-whisper uroman
+    python3 colab_align.py --surah 67 --audio <chapter mp3 or url> --text 67_text.json \
+                           --out aaqib_67.json --asr-out aaqib_67_asr.json
+
+Two models, because one is not enough. Whisper large-v3 proposes where speech is and in what order,
+and on its own it drifts 0.64 to 1.37 s at ayah joins, which is why it is not the answer. MMS_FA
+then places every word inside a window of about 12 s, and the window offset is exact because the
+window is cut at a known sample. The job writes the quran-align file, the ayah offsets, and the
+recogniser's own word times, then runs the acceptance check below and prints PASS or FAIL before it
+exits. On a CPU box, `--selfcheck --asr <whisper words json>` exercises the text handling and the
+window plan without a GPU, which is how the first GPU minute is not spent debugging text matching.
+
 ## What happens on our side when the file lands
+    python3 aaqib_accept.py --timings aaqib_67.json --audio 67.mp3 --text 67_text.json \
+                            --asr aaqib_67_asr.json
+
+This must print PASS first. It checks the shape (every ayah once, word indices contiguous and
+covering the text, times monotonic and non-overlapping), then every ayah join (the last word's end
+must land inside a measured pause, bar 400 ms), then drift per word against the pauses and against
+the recogniser. A FAIL file is not rendered: the numbers go back with the file.
+
     python3 aaqib_prepare.py --surah 67 --audio 67.mp3 --timings aaqib_67.json
-writes `surah67/NNN.wav` (16 kHz mono, one per ayah) from the ayah offsets, and then
-`AYAT_ALIGN=aaqib_67.json AYAT_AUDIO_DIR=<dir> python3 build_surah.py ...` builds normally. Both
-steps are already tested on Al-Ikhlas: the cut files come out within 0.05 s of their spans.
