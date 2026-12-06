@@ -36,6 +36,11 @@ if not S or not AUDIO:
 if not SPANS and not TIMINGS:
     die('need --spans (from aaqib_align/aaqib_boundaries) or --timings (quran-align shape)')
 
+# Before anything is cut: a chapter whose licence cannot air does not get built. The guard is here
+# rather than at upload because a finished file is an invitation to publish it.
+import aaqib_audio
+aaqib_audio.refuse_unless_publishable(S)
+
 rng = (arg('--ayahs') or '1-').split('-')
 A0 = int(rng[0] or 1)
 A1 = int(rng[1]) if len(rng) > 1 and rng[1] else None
@@ -104,7 +109,30 @@ if TIMINGS:
                 ws = ws[4:]
         rows.append({'ayah': int(k), 'text': ' '.join(ws)})
     json.dump(rows, open(gate_text, 'w', encoding='utf-8'), ensure_ascii=False)
-    cmd = [sys.executable, os.path.join(HERE, 'aaqib_accept.py'), '--timings', TIMINGS,
+    # The gate is the decider, so it runs on the inputs, not on a timer: when the timings, the
+    # audio and the text it is handed are byte-identical to the run that passed, running it again
+    # produces the same verdict and costs the whole render budget of a short build. A change to
+    # any of the three re-runs it.
+    import hashlib
+
+    def _sha(path):
+        h = hashlib.sha256()
+        with open(path, 'rb') as fh:
+            for blk in iter(lambda: fh.read(1 << 20), b''):
+                h.update(blk)
+        return h.hexdigest()
+
+    marker = os.path.join(M, 'gate_pass.json')
+    sig = {'timings': _sha(TIMINGS), 'audio': _sha(AUDIO), 'text': _sha(gate_text)}
+    try:
+        was = json.load(open(marker, encoding='utf-8'))
+    except Exception:
+        was = None
+    if was == sig:
+        print('  gate: cached PASS (timings, audio and text unchanged)')
+        cmd = None
+    else:
+        cmd = [sys.executable, os.path.join(HERE, 'aaqib_accept.py'), '--timings', TIMINGS,
            '--audio', AUDIO, '--text', gate_text, '--surah', str(S)]
     asr = arg('--asr')
     if not asr and TIMINGS.endswith('.json'):
@@ -113,10 +141,12 @@ if TIMINGS:
             asr = side
     if asr:
         cmd += ['--asr', asr]
-    r = subprocess.run(cmd)
-    if r.returncode:
-        die('the timings file did not pass aaqib_accept.py, so nothing was cut or rendered')
-    print('  gate: the timings file passed aaqib_accept.py')
+    if cmd:
+        r = subprocess.run(cmd)
+        if r.returncode:
+            die('the timings file did not pass aaqib_accept.py, so nothing was cut or rendered')
+        json.dump(sig, open(marker, 'w'))
+        print('  gate: the timings file passed aaqib_accept.py')
 
 # 2. Audio: the chapter cut into per-ayah files the builder can read.
 cmd = [sys.executable, os.path.join(HERE, 'aaqib_prepare.py'), '--surah', str(S), '--audio', AUDIO,
@@ -163,10 +193,39 @@ else:
 env = dict(os.environ, AYAT_DIR=TREE, AYAT_AUDIO_DIR='aaqib', AYAT_ALIGN=align,
            AYAT_SR='16000', AYAT_ASPECT=os.environ.get('AYAT_ASPECT', 'landscape'))
 print('  tree: %s' % TREE)
-r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(A1), '1.0',
-                    str(A0), str(A1), 'test'], env=env)
-if r.returncode:
-    die('prep failed')
+def _prep_current():
+    """Is the frame prep on disk still the prep for this chapter?
+
+    build_surah has no memory of its own work: it re-renders every frame on every call, which is
+    two to three minutes on a short and the entire budget of one tool call. A build that needs
+    three calls therefore never reached the render at all. The prep is current when the timeline,
+    the audio, the list, the last frame and the segments file are all newer than the source wavs.
+    """
+    P = os.path.join(M, 'test')
+    need = [os.path.join(P, n) for n in ('tl.json', 'audio.wav', 'list.txt')]
+    if not all(os.path.exists(x) for x in need):
+        return False
+    try:
+        n = len(json.load(open(os.path.join(P, 'tl.json')))['tl'])
+    except Exception:
+        return False
+    last = os.path.join(P, 's%04d.png' % (n - 1))
+    if not os.path.exists(last):
+        return False
+    srcs = [os.path.join(M, '%03d.wav' % a) for a in range(0 if WITH_BAS else 1, A1 + 1)]
+    newest = max([os.path.getmtime(x) for x in srcs if os.path.exists(x)] or [0])
+    if os.path.getmtime(align) > newest:
+        return False  # new timings: the words on screen have to be laid out again
+    return all(os.path.getmtime(x) > newest for x in need + [last])
+
+
+if _prep_current():
+    print('  prep cached: frames, audio and timeline newer than the ayah wavs')
+else:
+    r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(A1), '1.0',
+                        str(A0), str(A1), 'test'], env=env)
+    if r.returncode:
+        die('prep failed')
 r = subprocess.run([sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(A1), str(A0),
                     *( ['--basmala'] if WITH_BAS else ['--no-basmala'] ),
                     str(A1), 'test'], env=env)
