@@ -27,6 +27,15 @@ def row_key(row):
     return (row.get('platform'), row.get('url') or row.get('status'), row.get('at'), row.get('slot'))
 
 
+def clips_of(path):
+    """The vetted clip list in a pool.json, or none when it is missing or unreadable."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return list(json.load(fh).get('clips') or [])
+    except (OSError, ValueError):
+        return []
+
+
 def missing_rows(after, keep):
     """The rows of keep that are not in after, in their original order."""
     seen = {row_key(x) for x in after}
@@ -74,6 +83,11 @@ def main(argv):
     # the two 10 AM rows disappeared that way and had to be logged again from the URLs. Carry
     # them through the reset and say so, so the next commit picks them up.
     keep_rows = rows_of('posts.jsonl') if force and any('posts.jsonl' in p for p in differing) else []
+    # pool.json is data too, and the same trap: a batch vetted on a contact sheet lives only in the
+    # working copy until it is committed, and --force takes it back to origin. On Dec 6 ten clips
+    # vetted at 10:36 were wiped by the 10:39 sync. The clip list is a union, so carrying it over
+    # is always safe.
+    keep_clips = clips_of('pool.json') if force and any('pool.json' in p for p in differing) else []
     if differing and not force:
         print('not resetting, these files differ from origin/main:')
         for path in differing:
@@ -95,6 +109,20 @@ def main(argv):
                 fh.write(json.dumps(row, ensure_ascii=False) + '\n')
         print('kept %d logged post row(s) through the reset: commit posts.jsonl'
               % len(added))
+    if keep_clips:
+        now = clips_of('pool.json')
+        have = set(now)
+        new_clips = [c for c in keep_clips if c not in have]
+        if new_clips:
+            try:
+                pool = json.load(open('pool.json', encoding='utf-8'))
+            except (OSError, ValueError):
+                pool = {'source': 'coverr', 'clips': []}
+            pool['clips'] = now + new_clips
+            with open('pool.json', 'w', encoding='utf-8') as fh:
+                json.dump(pool, fh, indent=1)
+                fh.write('\n')
+            print('kept %d vetted clip(s) through the reset: commit pool.json' % len(new_clips))
     return 0
 
 
