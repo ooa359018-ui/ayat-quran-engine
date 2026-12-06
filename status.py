@@ -38,14 +38,26 @@ def board(date):
         else:
             end = start + datetime.timedelta(hours=12)
         lead_start, lead_end = start - LEAD, end - LEAD
+        # A record that names its slot belongs to that slot, whatever its timestamp says: a pause
+        # written at 06:22 for the 10:00 slot otherwise lands in the 05:00 window and makes a
+        # posted slot read as paused.
+        named = [r for r in rows if r.get('slot') == hhmm]
         posts = [r for r in rows if r.get('kind') == kind
-                 and lead_start <= datetime.datetime.fromisoformat(r['at']) < lead_end]
-        on_yt = any(r.get('platform') == 'youtube' for r in posts)
-        state = 'posted' if on_yt else ('partial' if posts else
+                 and not r.get('slot')          # a record that names a slot belongs to that slot
+                 and lead_start <= datetime.datetime.fromisoformat(r['at']) < lead_end] + named
+        real = [r for r in posts if r.get('status') != 'paused']
+        on_yt = any(r.get('platform') == 'youtube' for r in real)
+        state = 'posted' if on_yt else ('partial' if real else
                                         ('MISSED' if now >= start else 'upcoming'))
         have = [p for p in EXPECTED if any(r.get('platform') == p for r in posts)]
+        # Main, Dec 6: a platform we are deliberately not posting to is not a missing platform.
+        # TikTok is paused while it treats the account as automated; the log records that as a
+        # pause with its reason, and the board must read it as a decision rather than a gap.
+        paused = [p for p in EXPECTED
+                  if any(r.get('platform') == p and r.get('status') == 'paused' for r in posts)]
         out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state,
-                    'coverage': have, 'missing': [p for p in EXPECTED if p not in have]})
+                    'coverage': have, 'paused': paused,
+                    'missing': [p for p in EXPECTED if p not in have and p not in paused]})
     return out
 
 
@@ -128,8 +140,11 @@ def main(argv):
     else:
         print(date.isoformat())
         for s in b:
-            detail = '  '.join('%s %s' % (p.get('platform'), p.get('url')) for p in s['posts'][:3])
+            detail = '  '.join('%s %s' % (p.get('platform'), p.get('url'))
+                               for p in [r for r in s['posts'] if r.get('status') != 'paused'][:3])
             cov = '%d/%d' % (len(s['coverage']), len(EXPECTED))
+            if s.get('paused'):
+                cov += ' (paused ' + ', '.join(s['paused']) + ')'
             if s['missing'] and s['state'] != 'upcoming':
                 cov += ' (missing ' + ', '.join(s['missing']) + ')'
             print('%-6s %-6s %-9s %-22s %s' % (s['slot'], s['kind'], s['state'], cov, detail))
