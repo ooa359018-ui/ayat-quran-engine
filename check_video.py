@@ -177,7 +177,7 @@ def main(argv):
         print('MISSING', f); return 1
     info = probe(f)
     dur = float(info['format'].get('duration') or 0)
-    mb = os.path.getsize(f) / 1048576
+    mb = os.path.getsize(f) / 1e6   # decimal MB, like the board and pack_upload
     kinds = [s['codec_type'] for s in info.get('streams', [])]
     vs = next((s for s in info.get('streams', []) if s['codec_type'] == 'video'), {})
     w, h = int(vs.get('width') or 0), int(vs.get('height') or 0)
