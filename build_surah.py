@@ -29,12 +29,23 @@ def die(msg):
     raise SystemExit(2)
 
 
-for p, what in ((f'{M}/t.json', 'surah text'), (f'{D}/Abdul_Basit_Murattal_64kbps.json',
-                'everyayah segment index'), (FONT, 'AmiriQuran.ttf font')):
+# The word timings are a property of the RECITATION, not of the text: each word's millisecond
+# span comes from a segments file recorded against one reciter's audio. Laying one reciter's
+# timings over another reciter's voice drifts inside the first ayah, because the words are placed
+# by clock, not by listening. So the audio source and its segment file are named together, and a
+# non-Abdul-Basit source must bring its own rather than inherit his by default.
+AUDIO_DIR = os.environ.get('AYAT_AUDIO_DIR', 'Abdul_Basit_Murattal_192kbps')
+ALIGN = os.environ.get('AYAT_ALIGN', f'{D}/Abdul_Basit_Murattal_64kbps.json')
+if 'abdul_basit' not in AUDIO_DIR.lower() and not os.environ.get('AYAT_ALIGN'):
+    die('audio source %s is not Abdul Basit, so its word timings cannot come from his segment '
+        'file: set AYAT_ALIGN to the segments JSON recorded against %s' % (AUDIO_DIR, AUDIO_DIR))
+
+for p, what in ((f'{M}/t.json', 'surah text'), (ALIGN, 'everyayah segment index'),
+                (FONT, 'AmiriQuran.ttf font')):
     if not os.path.exists(p):
         die(f'missing {what}: {p}')
 t = json.load(open(f'{M}/t.json'))
-al = json.load(open(f'{D}/Abdul_Basit_Murattal_64kbps.json'))
+al = json.load(open(ALIGN))
 seg = {r['ayah']: r['segments'] for r in al if r['surah'] == S}
 rng = range(A0, A1 + 1)
 miss_t = [a for a in rng if str(a) not in t]
@@ -182,5 +193,6 @@ ImageDraw.Draw(m).rounded_rectangle([0, 0, MW - 1, MH - 1], radius=RADIUS, fill=
 m.save(f'{PM}/mask.png')
 json.dump({'total': total, 'tl': tl}, open(f'{PM}/tl.json', 'w'), ensure_ascii=False)
 print(json.dumps({'surah': S, 'ayahs': [A0, A1], 'total_s': round(total, 2),
-                  'screens': len(tl), 'dir': PM}, ensure_ascii=False))
+                  'screens': len(tl), 'dir': PM, 'audio': AUDIO_DIR,
+                  'align': os.path.basename(ALIGN)}, ensure_ascii=False))
 print('prepped')
