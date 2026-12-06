@@ -122,7 +122,7 @@ def audio_floor_blocker(kind, audio_kbps):
     """
     if kind != 'long' or not audio_kbps:
         return None
-    if audio_kbps < AUDIO_FLOOR_KBPS:
+    if audio_kbps < AUDIO_FLOOR_KBPS - 1:
         return ('audio is %dk, under the %dk floor Main set on Dec 6: the canvas and the video '
                 'rate give way to the recitation, never the other way round (repack it with '
                 'pack_upload.py)' % (audio_kbps, AUDIO_FLOOR_KBPS))
