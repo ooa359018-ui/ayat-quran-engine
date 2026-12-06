@@ -1825,6 +1825,67 @@ def t_the_cut_estimate_matches_the_built_seconds():
     assert abs(est28 - 167.99) / 167.99 < 0.05, 'the 28-ayah estimate is %.2f s against a built 167.99' % est28
 
 
+def t_pool_gate_names_a_denied_slug():
+    """A denied slug in the pool blocks the prep and is named, rather than found by a selftest.
+
+    Dec 6: the red flower and the mountain settlement were denied in code and still offered by the
+    pool, and the guard only noticed when something was picked and rendered around them.
+    """
+    import json, os, tempfile
+    import framecheck
+    tmp = tempfile.mkdtemp()
+    old = framecheck.POOL
+    try:
+        framecheck.POOL = os.path.join(tmp, 'pool.json')
+        json.dump({'clips': [{'slug': 'coverr-palm-trees-at-twilight-8442'},
+                             {'slug': 'mixkit-island-38873'}]},
+                  open(framecheck.POOL, 'w'))
+        bad = framecheck.pool_gate()
+        assert bad and 'coverr-palm-trees-at-twilight-8442' in bad[0], bad
+        json.dump({'clips': [{'slug': 'coverr-palm-trees-at-twilight-8442'},
+                             {'slug': 'coverr-some-settlement-1'}]},
+                  open(framecheck.POOL, 'w'))
+        bad = framecheck.pool_gate()
+        assert any('settlement' in b for b in bad), bad
+        json.dump({'clips': [{'slug': 'mixkit-island-38873'}]}, open(framecheck.POOL, 'w'))
+        assert framecheck.pool_gate() == [], framecheck.pool_gate()
+    finally:
+        framecheck.POOL = old
+
+
+def t_the_palette_tripwire_flags_a_red_block():
+    """Two synthetic clips: a grey one must pass, a saturated red one must be refused."""
+    import os, subprocess, tempfile
+    import framecheck
+    tmp = tempfile.mkdtemp()
+    grey, red = os.path.join(tmp, 'grey.mp4'), os.path.join(tmp, 'red.mp4')
+    for out, colour in ((grey, 'gray'), (red, 'red')):
+        r = subprocess.run(['ffmpeg', '-v', 'error', '-f', 'lavfi', '-i',
+                            'color=c=%s:s=64x64:d=2' % colour, '-pix_fmt', 'yuv420p', '-y', out],
+                           capture_output=True)
+        assert r.returncode == 0, r.stderr[-300:]
+    broken, detail = framecheck.palette_break(red)
+    assert broken is True, detail
+    broken, detail = framecheck.palette_break(grey)
+    assert broken is False, detail
+
+
+def t_the_pick_is_gated_before_the_render():
+    """The gate is only a gate if the path that renders calls it, and the prep calls the pool check.
+
+    Same lesson as make_cut's gap: a check that exists in a module and is never called from the
+    shipping path is a comment.
+    """
+    here = os.path.dirname(os.path.abspath(__file__))
+    mp = open(os.path.join(here, 'make_part.py'), encoding='utf-8').read()
+    assert 'from framecheck import gate' in mp, 'make_part stopped importing the frame gate'
+    assert 'frame_gate(ids' in mp, 'make_part builds a background and never gates the pick'
+    pr = open(os.path.join(here, 'prep.py'), encoding='utf-8').read()
+    assert 'pool_gate()' in pr, 'prep no longer checks the pool before the board'
+    fc = open(os.path.join(here, 'framecheck.py'), encoding='utf-8').read()
+    assert 'denied in code since it was picked' in fc, 'the gate trusts a cached pick'
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1900,7 +1961,10 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the transport record refuses a bad record', t_transport_record_refuses_a_bad_record),
                  ('the cut uses the tested plan and runs on the live tree',
                   t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree),
-                 ('the cut estimate matches the built seconds', t_the_cut_estimate_matches_the_built_seconds))
+                 ('the cut estimate matches the built seconds', t_the_cut_estimate_matches_the_built_seconds),
+                 ('the pool gate names a denied slug', t_pool_gate_names_a_denied_slug),
+                 ('the palette tripwire flags a red block', t_the_palette_tripwire_flags_a_red_block),
+                 ('the pick is gated before the render', t_the_pick_is_gated_before_the_render))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
