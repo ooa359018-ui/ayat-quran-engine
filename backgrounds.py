@@ -239,6 +239,7 @@ MANUAL_DENY = {
     'coverr-rain-falling-in-the-forest-9275',                  # readability gate on short-20-1-4
     'coverr-empty-glade-at-sunset-2574',                       # readability gate on short-20-1-4
     'coverr-palm-trees-at-twilight-8442',                      # palm trees are on the user's deny list (no palm trees); seen in the full67 background set at 0.6 s
+    'coverr-rain-on-a-red-flower-6463',                        # the only saturated colour in the set: hot red beside dark greens, greys and black water, reads as a stock photo dropped into a recitation; Main, Dec 6
     'coverr-rain-falling-on-windshield-6625',                  # raindrops on a car windshield: not nature, and blurred past use
     'coverr-sunrise-on-the-beach-9704',                        # a person walking the beach, boats on the water, two posts in frame
     'coverr-autumn-forest-9642',                               # a park avenue: post-and-rail fence, mown lawn, reads as a promenade
