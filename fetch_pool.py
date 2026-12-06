@@ -28,6 +28,11 @@ QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain
            # need subjects the first twenty-five never asked for. Same rule: nature, nobody in it.
            'rocky coast', 'green hills', 'misty lake', 'pine trees', 'ocean horizon',
            'desert sunset', 'river bank', 'clouds over mountains', 'snowy field', 'rainy window',
+           # added Dec 6 (later): the forty queries above now return nothing that is not already
+           # known, so discovery writes zero candidates. These ask for subjects none of them named.
+           'bamboo forest', 'glacier ice', 'salt flat', 'canyon river', 'fjord',
+           'hot spring steam', 'ice cave', 'snowy pine forest', 'mountain stream rocks',
+           'sunrise over fog', 'winter lake', 'coastal fog',
            'tropical island', 'cave water', 'autumn leaves', 'sunset clouds', 'mountain peak',
            'deep forest', 'calm sea', 'water stream', 'grassy field', 'frozen lake']
 GOOD = ('lake', 'mountain', 'forest', 'desert', 'wave', 'river', 'stream', 'cloud', 'star', 'snow',
