@@ -104,6 +104,30 @@ def stale_upload(video):
     return os.path.getmtime(master) > os.path.getmtime(video) + 5
 
 
+def stream_kbps(path):
+    """(video_kbps, audio_kbps) as actually encoded, or (None, None) when it cannot be read.
+
+    Main, Dec 6: the recitation is the product, so the board has to show when the size cap forced
+    the audio down. Reading the file beats trusting the packer's own arithmetic.
+    """
+    try:
+        out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'stream=codec_type,bit_rate',
+                              '-of', 'csv=p=0', path],
+                             capture_output=True, text=True, timeout=30).stdout
+    except Exception:
+        return None, None
+    v = a = None
+    for line in (out or '').splitlines():
+        parts = [p.strip() for p in line.split(',')]
+        if len(parts) < 2 or not parts[1].isdigit():
+            continue
+        if parts[0] == 'video':
+            v = int(parts[1]) // 1000
+        elif parts[0] == 'audio':
+            a = int(parts[1]) // 1000
+    return v, a
+
+
 def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     """One slot's blockers and the line that reports it."""
     video = os.path.join(media_dir, rel)
@@ -176,6 +200,14 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
             notes.append('%.1f min, short for the noon slot' % (dur / 60.0))
     if dur and not info['audio']:
         blockers.append('no audio stream: the file would go out silent')
+    if dur and kind == 'long':
+        # Both numbers on the board line, so a pack that bought canvas with the recitation shows up
+        # as that rather than as a good-looking row.
+        vk, ak = stream_kbps(video)
+        if vk and ak:
+            notes.append('audio %dk video %dk' % (ak, vk))
+            if ak < 64:
+                notes.append('audio is under the 64k floor Main set on Dec 6')
     audio = find_audio(video)
     if audio:
         ad = probe(audio)['duration']
