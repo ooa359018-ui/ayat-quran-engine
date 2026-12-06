@@ -39,6 +39,10 @@ BANNED_TOKENS = {
     # Found by a pick that got through on Dec 6: a slug that says settlement and a frame full
     # of houses and terraced fields. The guard knew village and house but not these.
     'settlement', 'settlements', 'hamlet', 'hamlets', 'terrace', 'terraces',
+    # Main, Dec 6: a hull, a rod, a wake trail. The slug cannot see the picture, but when
+    # the slug does name one of these there is no reason to spend a look on it.
+    'boat', 'boats', 'yacht', 'yachts', 'ship', 'ships', 'sailing', 'sailboat',
+    'fisherman', 'fishing', 'angler', 'pier', 'dock', 'harbor', 'harbour',
 }
 
 # Slugs whose names look innocent but whose footage is not the approved look. Each one was
@@ -242,6 +246,9 @@ MANUAL_DENY = {
     'coverr-rain-falling-in-the-forest-9275',                  # readability gate on short-20-1-4
     'coverr-empty-glade-at-sunset-2574',                       # readability gate on short-20-1-4
     'coverr-palm-trees-at-twilight-8442',                      # palm trees are on the user's deny list (no palm trees); seen in the full67 background set at 0.6 s
+    'coverr-waves-crashing-on-the-rocks-at-sea-160',          # a man standing on the rocks with a fishing rod, middle of frame, about 90 s of the Dec 8 long; seen by Main on the Dec 8 frame scan 2026-12-06
+    'coverr-panning-shot-of-mountains-1958',                  # red-lit alpine peaks, the second strong colour in the Dec 8 set after the orange-red autumn leaves; Main refused the palette break 2026-12-06
+    'coverr-waves-crashing-near-the-coast-4158',              # a vessel at upper left with a white wake trail fanning out behind it, in the Dec 7 long; Main brightened the frame and read it as a boat 2026-12-06
     'coverr-trees-covered-in-moss-7783',                      # two parked cars behind a wire fence, bottom left of the third frame; seen by Main on the cut55 pick sheet 2026-12-06
     'coverr-settlement-in-the-mountains-1676',                # houses and terraced fields across the valley floor, seen on the cut's own background plate at 10 and 40 s; the token guard knew village and house but not settlement
     'coverr-rain-on-a-red-flower-6463',                        # the only saturated colour in the set: hot red beside dark greens, greys and black water, reads as a stock photo dropped into a recitation; Main, Dec 6
@@ -337,7 +344,10 @@ REFUSED = []  # (clip, reason) for every pool clip the look rule will not offer
 
 def free_clips():
     used = {u['clip'] for u in _load()['used']} | _disk_used()
-    denied = _denied()
+    # denied_slugs(), not _denied(): the durable file is where deny_durable() puts a pick the gate
+    # refused, and reading only deny.json meant the picker handed the same refused clip back on
+    # every attempt - eight times in a row on the Dec 8 re-pick, then it gave up.
+    denied = denied_slugs()
     out = []
     del REFUSED[:]
     for c in json.load(open(POOL))['clips']:
@@ -376,6 +386,40 @@ def pick(video_name, n):
     return [free[i * step] for i in range(n)]
 
 
+def _refusal(clip):
+    """The gate's own refusal for a clip, or None. Imported lazily: framecheck imports this module.
+
+    A missing file is not a refusal here: the picker only needs to know whether a clip is denied,
+    banned or a palette break, and a pool entry with no downloaded file yet is caught by the gate
+    at build time with the path in the message.
+    """
+    try:
+        import framecheck
+        why = framecheck.refusal(clip)
+    except Exception:
+        return None
+    return None if (why or '').startswith('no file at') else why
+
+
+# Main, Dec 6, as a rule and not a one-off: "a long's set is wide establishing nature only. No
+# macro, no close-up on a flat field, no frame where a large pale or bright area would sit under the
+# text, and at most one warm clip per set. Cool and muted is the house look; the words are the
+# colour." Two of those are measurable and enforced here; the other two are the human look.
+BRIGHT_SHARE_LIMIT = 0.30     # this much of the frame above 0.82 luma is a pale field under white text
+WARM_SHARE_LIMIT = 0.22       # this much warm, saturated colour is a warm clip
+WARM_PER_SET = 1
+GLARE_SHARE_LIMIT = 0.10      # this much near-white in the lower two thirds is a blown highlight
+
+
+def _look(clip):
+    """(bright, warm, glare) shares for a clip, or (None, None, None) if unmeasurable."""
+    try:
+        import framecheck
+        return framecheck.look_stats(clip)
+    except Exception:
+        return None, None, None
+
+
 def reserve(video_name, n):
     """Pick n unused clips and record them at once, before anything renders.
 
@@ -396,8 +440,18 @@ def reserve(video_name, n):
     # forever and the video can never build. A clip that is now denied, banned or missing from the
     # pool stops being this video's clip, and a replacement is picked in its place.
     denied = _denied()
+    pool_now = set(json.load(open(POOL))['clips'])
     poisoned = [c for c in mine if c in MANUAL_DENY or c in denied or _banned(c)
-                or c not in set(json.load(open(POOL))['clips'])]
+                or c not in pool_now]
+    # The palette tripwire too. A replacement picked in a hurry tripped it (34% of a frame red),
+    # and because the reservation was sticky the build looped between picking it and refusing it.
+    for c in mine:
+        if c in poisoned:
+            continue
+        why = _refusal(c)
+        if why:
+            print('  reservation drops %s: %s' % (c, why), flush=True)
+            poisoned.append(c)
     if poisoned:
         print('  reservation dropped %d refused clip(s): %s' % (len(poisoned), ', '.join(poisoned)),
               flush=True)
@@ -406,7 +460,56 @@ def reserve(video_name, n):
         mine = [c for c in mine if c not in poisoned]
     if len(mine) >= n:
         return mine[:n]
-    clips = mine + pick(video_name, n - len(mine))
+    # A fresh pick is checked before it is handed back, for the same reason a stale reservation is:
+    # the gate refuses a palette break, and a clip that is picked, refused, and picked again is a
+    # video that never builds. A refused pick is recorded as denied so no later pick sees it.
+    need, got = n - len(mine), []
+    warm = [c for c in mine if (_look(c)[1] or 0) > WARM_SHARE_LIMIT]
+    tried = set(mine)
+    for _ in range(8):
+        try:
+            batch = pick(video_name, need - len(got))
+        except RuntimeError as exc:
+            # The pool ran dry mid-pick. The message the picker raised is the useful one, so it is
+            # re-raised with what this reservation managed to hold rather than swallowed.
+            raise RuntimeError('%s (reserved %d of %d)' % (exc, len(got), need))
+        for c in batch:
+            if c in tried:
+                continue
+            tried.add(c)
+            why = _refusal(c)
+            if why:
+                print('  pick refused %s: %s' % (c, why), flush=True)
+                deny_durable(c)
+                continue
+            bright, w, glare = _look(c)
+            if bright is not None and bright > BRIGHT_SHARE_LIMIT:
+                # A pale, flat field is the worst thing to set white Amiri on, and that is a
+                # property of the clip, not of the set, so it is refused for good.
+                print('  pick refused %s: %.0f%% of the frame is a pale field under the text'
+                      % (c, bright * 100), flush=True)
+                deny_durable(c)
+                continue
+            if glare is not None and glare > GLARE_SHARE_LIMIT:
+                # Main, Dec 6: "a large area near clipping white in the lower two thirds is a
+                # refusal, same class as the pale field." Sun glare across water is the case.
+                print('  pick refused %s: %.0f%% of the lower frame is blown white'
+                      % (c, glare * 100), flush=True)
+                deny_durable(c)
+                continue
+            if w is not None and w > WARM_SHARE_LIMIT:
+                if len(warm) >= WARM_PER_SET:
+                    print('  pick refused %s: %.0f%% warm, and the set already has %s'
+                          % (c, w * 100, warm[0]), flush=True)
+                    continue
+                warm.append(c)
+            got.append(c)
+        if len(got) >= need:
+            break
+    if len(got) < need:
+        raise RuntimeError('background pool has no %d usable clips left: %d of %d picked clean'
+                           % (need, len(got), need))
+    clips = mine + got
     commit(clips, video_name)
     return clips
 
