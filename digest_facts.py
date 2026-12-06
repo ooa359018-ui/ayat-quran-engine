@@ -66,6 +66,21 @@ def clip_key(row):
             (row.get('title') or '').replace(LAND, '').strip())
 
 
+NOT_A_POST = ('paused', 'failed', 'skipped', 'refused', 'blocked')
+
+
+def is_post(row):
+    """A row in the log is a post only when it carries a URL.
+
+    The log also carries markers for what was deliberately not posted: a paused platform, a slot
+    that refused to run. On Dec 6 those two TikTok pause markers printed as uploads at 06:22 that
+    never happened, which is exactly the kind of line a digest must not carry.
+    """
+    if (row.get('status') or '') in NOT_A_POST:
+        return False
+    return bool((row.get('url') or '').strip())
+
+
 def latest_loudness(path=None):
     """One row per file: the last measurement wins, because the log records a re-measure."""
     best = {}
@@ -135,9 +150,11 @@ def main(argv):
                 pass
             i += 2; continue
         i += 1
-    sel = [r for r in rows(POSTS)
-           if (r.get('at', '').startswith(day) if day else since(r.get('at', ''), hours))]
-    sel.sort(key=lambda r: r.get('at', ''))
+    sel_all = [r for r in rows(POSTS)
+               if (r.get('at', '').startswith(day) if day else since(r.get('at', ''), hours))]
+    sel_all.sort(key=lambda r: r.get('at', ''))
+    sel = [r for r in sel_all if is_post(r)]
+    held = [r for r in sel_all if not is_post(r)]
     print('POSTS %s (%d)' % (('on ' + day) if day else ('in the last %g h' % hours), len(sel)))
     groups = {}
     for r in sel:
@@ -154,6 +171,17 @@ def main(argv):
                   (key[0], key[1]))
             for r in rs:
                 print('        %-9s %s' % (orientation(r), r.get('url')))
+    if held:
+        # Say what was deliberately not posted instead of dropping it: a silent gap reads as a
+        # slot nobody ran, which is a different and worse thing than a slot held on purpose.
+        print('NOT POSTED (%d) - markers in the log, not uploads' % len(held))
+        for r in held:
+            print('  %s  %-9s %-5s %-8s %s' % (r.get('at', '')[11:16], r.get('platform', '?'),
+                                               r.get('kind', ''), r.get('status', ''),
+                                               r.get('slot') or r.get('url', '')))
+            why = (r.get('reason') or '').strip()
+            if why:
+                print('        %s' % (why if len(why) <= 150 else why[:150] + '...'))
     loud = latest_loudness()
     if sel:
         print('LOUDNESS (one measurement per file)')
