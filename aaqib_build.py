@@ -64,10 +64,37 @@ if not os.path.exists(text_path):
 txt = json.load(open(text_path, encoding='utf-8'))
 A1 = A1 or len(txt)
 
+# 2. Gate. A timings file that has not passed the acceptance check is not rendered: a word that
+# lights up 400 ms late is worse than a different reciter, so this refuses rather than warns. The
+# text handed to the gate drops the basmala off ayah 1, exactly as build_surah's own words() does,
+# or every count on ayah 1 would be four words out.
+if TIMINGS:
+    gate_text = os.path.join(M, 'gate_text.json')
+    rows = []
+    for k in sorted(txt, key=int):
+        ws = txt[k].split()
+        if int(k) == 1:
+            ws = ws[4:]
+        rows.append({'ayah': int(k), 'text': ' '.join(ws)})
+    json.dump(rows, open(gate_text, 'w', encoding='utf-8'), ensure_ascii=False)
+    cmd = [sys.executable, os.path.join(HERE, 'aaqib_accept.py'), '--timings', TIMINGS,
+           '--audio', AUDIO, '--text', gate_text, '--surah', str(S)]
+    if arg('--asr'):
+        cmd += ['--asr', arg('--asr')]
+    r = subprocess.run(cmd)
+    if r.returncode:
+        die('the timings file did not pass aaqib_accept.py, so nothing was cut or rendered')
+    print('  gate: the timings file passed aaqib_accept.py')
+
 # 2. Audio: the chapter cut into per-ayah files the builder can read.
 cmd = [sys.executable, os.path.join(HERE, 'aaqib_prepare.py'), '--surah', str(S), '--audio', AUDIO,
        '--out', M]
-cmd += ['--timings', TIMINGS] if TIMINGS else ['--spans', SPANS]
+if TIMINGS:
+    cmd += ['--timings', TIMINGS]
+    if arg('--offsets'):
+        cmd += ['--offsets', arg('--offsets')]
+else:
+    cmd += ['--spans', SPANS]
 r = subprocess.run(cmd)
 if r.returncode:
     die('cutting the chapter failed')
