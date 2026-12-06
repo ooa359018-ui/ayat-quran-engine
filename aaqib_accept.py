@@ -16,7 +16,7 @@
 # Exit code 0 only when the shape is clean and every join and every measured drift is inside the
 # bar. A word that lights up 400 ms late is a failure here, not a rounding error: do not widen
 # --bar to make a file pass.
-import json, os, subprocess, sys, unicodedata
+import datetime, json, os, subprocess, sys, unicodedata
 from array import array
 
 SR = 16000
@@ -235,8 +235,21 @@ def main():
             offp = side
     if offp and os.path.exists(offp):
         d = json.load(open(offp, encoding='utf-8'))
-        rows_o = d.get('ayah_offsets') if isinstance(d, dict) else d
-        offs = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in rows_o}
+        rows_o = d.get('ayah_offsets') or d.get('offsets') if isinstance(d, dict) else d
+        # Two converters, two shapes: one writes start/end in seconds, the other offset_ms in
+        # milliseconds. Reading ms as s would put every ayah a thousand times too far into the
+        # chapter and still look like a plausible file, so the unit is taken from the key, never
+        # guessed from the size of the number.
+        if any('offset_ms' in o for o in rows_o) and any('start' in o for o in rows_o):
+            die('the offsets file mixes offset_ms and start; refusing to guess which one is right')
+        if rows_o and 'offset_ms' in rows_o[0]:
+            starts_ms = sorted((int(o['ayah']), float(o['offset_ms'])) for o in rows_o)
+            offs = {}
+            for i, (a, ms) in enumerate(starts_ms):
+                nxt = starts_ms[i + 1][1] / 1000.0 if i + 1 < len(starts_ms) else audio_dur
+                offs[a] = (ms / 1000.0, nxt)
+        else:
+            offs = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in rows_o}
         prev = -1.0
         for ayah in sorted(offs):
             st, en = offs[ayah]
@@ -333,6 +346,8 @@ def main():
         pairs = [(a, i, t, amap[(a, i)]) for (a, i, t, t1, tc) in starts if (a, i) in amap]
         if pairs:
             d = sorted(abs(t - u) * 1000.0 for _, _, t, u in pairs)
+            drift = {'median_ms': int(d[len(d) // 2]), 'p95_ms': int(d[int(len(d) * 0.95)]),
+                     'max_ms': int(d[-1]), 'over_bar': asr_fail}
             over = [p for p in pairs if abs(p[2] - p[3]) * 1000.0 > bar]
             asr_fail = len(over)
             print('ASR    %d words compared: median %.0f ms, p95 %.0f ms, max %.0f ms, %d over %d ms'
@@ -341,6 +356,7 @@ def main():
                 print('  ! ayah %s word %d: aligned %.2f s, recognised %.2f s (%+.0f ms)'
                       % (a, i, t, u, (t - u) * 1000.0))
     else:
+        drift = None
         print('ASR    not supplied, so per-word drift is unmeasured; the joins and the silences '
               'are the gate')
 
@@ -385,6 +401,28 @@ def main():
          and not inside
     print('VERDICT %s (audio %.1f s, %d ayahs, %d word starts)'
           % ('PASS' if ok else 'FAIL', total, len(spans), len(starts)))
+
+    # The report aaqib_cache.py reads. Without it an acceptance had nothing to point at: the gate
+    # printed its verdict and the cache waited for a JSON nobody wrote, so no chapter could ever
+    # be accepted through the front door.
+    rep = {'tool': 'aaqib_accept',
+           'run_at': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+           'bar_ms': bar, 'passed': bool(ok), 'audio': os.path.abspath(audio),
+           'audio_dur': round(total, 3), 'ayahs': len(spans), 'words': len(starts),
+           'joins_ok': len(joins) - join_fail, 'joins_total': len(joins),
+           'quiet_bad': len(inside), 'shape_problems': len(bad), 'asr_fail': asr_fail,
+           'drift': drift, 'text': os.path.abspath(textp) if textp else None}
+    snapf = tim[:-5] + '.snap.json' if tim.endswith('.json') else None
+    if snapf and os.path.exists(snapf):
+        rep['snap'] = json.load(open(snapf, encoding='utf-8'))
+        sn = rep['snap']
+        print('SNAP   %d of %d word start(s) moved, largest %d ms%s'
+              % (sn.get('count', 0), sn.get('total_words', 0), sn.get('max_move_ms', 0),
+                 '' if not sn.get('exception') else '  (exception: %s)' % str(sn['exception'])[:90]))
+    rp = opt('--report')
+    if rp:
+        json.dump(rep, open(rp, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+        print('REPORT %s' % rp)
     return 0 if ok else 1
 
 
