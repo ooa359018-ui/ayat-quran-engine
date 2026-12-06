@@ -591,6 +591,80 @@ def t_background_reserve():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_reserve_lets_go_of_a_denied_clip():
+    """A clip denied after it was reserved must not be handed back for ever.
+
+    Main refused coverr-trees-covered-in-moss-7783 on the cut55 sheet after that cut had already
+    reserved it. The reservation kept returning it, the gate kept refusing it, and the video could
+    not build at all. The reservation has to drop a refused clip and pick a replacement, and the
+    rest of the reservation has to survive.
+    """
+    import tempfile, backgrounds
+    d = tempfile.mkdtemp()
+    old_reg, old_pool, old_deny = backgrounds.REG, backgrounds.POOL, backgrounds.MANUAL_DENY
+    backgrounds.REG = os.path.join(d, 'used.json')
+    backgrounds.POOL = os.path.join(d, 'pool.json')
+    try:
+        clips = ['coverr-%s-forest-%d' % (w, i) for i, w in
+                 enumerate(['quiet', 'deep', 'green', 'misty', 'still', 'wide'])]
+        with open(backgrounds.POOL, 'w') as fh:
+            json.dump({'clips': clips}, fh)
+        first = backgrounds.reserve('cut55-55-1-32', 3)
+        assert len(first) == 3, first
+        backgrounds.MANUAL_DENY = set(old_deny) | {first[1]}
+        again = backgrounds.reserve('cut55-55-1-32', 3)
+        assert first[1] not in again, again
+        assert len(again) == 3 and len(set(again)) == 3, again
+        assert set(first) - {first[1]} <= set(again), (first, again)
+        rec = json.load(open(backgrounds.REG))['used']
+        assert first[1] not in {u['clip'] for u in rec}, rec
+    finally:
+        backgrounds.REG, backgrounds.POOL, backgrounds.MANUAL_DENY = old_reg, old_pool, old_deny
+        shutil.rmtree(d, ignore_errors=True)
+
+
+def t_gate_runs_before_the_background_build():
+    """The look must gate the build, not follow it.
+
+    On Dec 6 the 115 s timeout landed inside make_background, so the run died before the gate line
+    and left a pick on disk that nothing had looked at; the next run rendered from that cached base
+    as if it had passed. The failure was an order of statements, so this is a source check: in
+    make_part the frame gate is called before the background build, and the build is handed the
+    ids that were gated instead of picking its own.
+    """
+    src = open(os.path.join(HERE, 'make_part.py'), encoding='utf-8').read()
+    build = src.index('ids = make_background(')
+    gated = src.index('frame_gate(ids, P)')
+    assert gated < build, 'the frame gate runs after the background build again'
+    assert 'clips=ids' in src[build:build + 240], 'the build picks its own clips, ungated'
+
+
+def t_segments_do_not_cross_a_base_change():
+    """A segment rendered against the old background must not be reused on the new one.
+
+    The Ar-Rahman cut rebuilt its background tonight and then printed "segment 0 already rendered"
+    for two segments made 90 minutes earlier against a base.mp4 that no longer existed, so the
+    finished cut would have opened on the previous footage, which included a denied clip. The
+    segment name now carries a stamp of the base; this fails if that stamp stops being used.
+    """
+    import tempfile, render
+    d = tempfile.mkdtemp()
+    try:
+        base = os.path.join(d, 'base.mp4')
+        with open(base, 'wb') as fh:
+            fh.write(b'x' * 10)
+        a = render.base_stamp(d)
+        with open(base, 'wb') as fh:
+            fh.write(b'x' * 20)
+        b = render.base_stamp(d)
+        assert a != b, 'the stamp ignored a changed background'
+        assert render.base_stamp(os.path.join(d, 'nowhere')) == 'nobase'
+        src = open(os.path.join(HERE, 'render.py'), encoding='utf-8').read()
+        assert "'_seg%02d_%s.mp4' % (i, stamp)" in src, 'the segment name lost its base stamp'
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
+
 def t_title_range_guard():
     """A title naming ayat the video does not contain must not certify.
 
@@ -1907,6 +1981,9 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('probe holds the other slots', t_probe_holds_only_the_probe_slot),
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
+                 ('a denied clip leaves its reservation', t_reserve_lets_go_of_a_denied_clip),
+                 ('the look gates the build', t_gate_runs_before_the_background_build),
+                 ('segments follow their background', t_segments_do_not_cross_a_base_change),
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
