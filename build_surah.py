@@ -59,6 +59,16 @@ if miss_s:
     die(f'no segment timing for ayahs {miss_s}')
 
 
+BASMALA = ('بسم', 'الله', 'الرحمن', 'الرحيم')
+
+
+def bare(w):
+    """Letters only, no diacritics, so the basmala matches however it is written."""
+    w = ''.join(c for c in w if unicodedata.category(c) == 'Lo')
+    w = w.replace('ٱ', 'ا').replace('أ', 'ا').replace('إ', 'ا').replace('آ', 'ا')
+    return w.replace('ى', 'ي').replace('ة', 'ه')
+
+
 def words(a):
     ws = []
     for w in t[str(a)].split():
@@ -67,7 +77,14 @@ def words(a):
         elif ws:
             ws[-1] += ' ' + w
     if a == 1:
-        ws = ws[4:]
+        # Strip the basmala only when ayah 1 actually opens with it. It used to be stripped
+        # unconditionally, so a chapter text that does not carry it (a Tanzil file) silently lost
+        # its first four words and the render still looked fine, just short.
+        head = tuple(bare(w) for w in ws[:4])
+        if head == BASMALA:
+            ws = ws[4:]
+        elif head and head[0].startswith('بسم'):
+            die('ayah 1 starts with a basmala that is not the four words this strips: %r' % (ws[:4],))
     return ws
 
 
