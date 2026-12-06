@@ -195,6 +195,33 @@ MANUAL_DENY = {
     'mixkit-sea-1568',  # rejected on a contact sheet 2026-12-06
     'mixkit-sea-2168',  # rejected on a contact sheet 2026-12-06
     'mixkit-snow-3323',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sunrise-4831',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sunset-1191',  # rejected on a contact sheet 2026-12-06
+    'mixkit-sunset-2168',  # rejected on a contact sheet 2026-12-06
+    'coverr-birds-in-the-sky-219',  # rejected on a contact sheet 2026-12-06
+    'coverr-childs-picnic-break-in-the-forest',  # rejected on a contact sheet 2026-12-06
+    'coverr-ferris-wheel-and-the-blue-sky-1234',  # rejected on a contact sheet 2026-12-06
+    'coverr-misty-mountains-in-salta-argentina-8076',  # rejected on a contact sheet 2026-12-06
+    'coverr-paddle-ball-on-the-beach-4969',  # rejected on a contact sheet 2026-12-06
+    'coverr-paddling-over-the-waves-9118',  # rejected on a contact sheet 2026-12-06
+    'coverr-picking-up-a-stone-from-the-beach-917',  # rejected on a contact sheet 2026-12-06
+    'coverr-playing-beach-paddleball-385',  # rejected on a contact sheet 2026-12-06
+    'coverr-rusty-metal-by-the-beach-6651',  # rejected on a contact sheet 2026-12-06
+    'coverr-solitude-in-nature-forest-picnic',  # rejected on a contact sheet 2026-12-06
+    'coverr-spinning-on-the-beach-2672',  # rejected on a contact sheet 2026-12-06
+    'coverr-surfer-zips-up-wetsuit-on-beach',  # rejected on a contact sheet 2026-12-06
+    'coverr-the-vessel-sky-view-5546',  # rejected on a contact sheet 2026-12-06
+    'coverr-united-states-flag-in-the-sky-1325',  # rejected on a contact sheet 2026-12-06
+    'coverr-villas-by-the-sea-7295',  # rejected on a contact sheet 2026-12-06
+    'mixkit-coast-44499',  # rejected on a contact sheet 2026-12-06
+    'mixkit-coast-50273',  # rejected on a contact sheet 2026-12-06
+    'mixkit-flowers-1168',  # rejected on a contact sheet 2026-12-06
+    'mixkit-flowers-4881',  # rejected on a contact sheet 2026-12-06
+    'mixkit-grass-1891',  # rejected on a contact sheet 2026-12-06
+    'mixkit-island-38853',  # rejected on a contact sheet 2026-12-06
+    'mixkit-night-40640',  # rejected on a contact sheet 2026-12-06
+    'mixkit-night-41375',  # rejected on a contact sheet 2026-12-06
+    'mixkit-rain-2846',  # rejected on a contact sheet 2026-12-06
     # (reached the Yasin long on Dec 5 and was swapped out before its slot; the railing is
     #  man-made and the look is nature only, which no slug token can see)
 }
