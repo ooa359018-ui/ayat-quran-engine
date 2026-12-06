@@ -51,14 +51,21 @@ def line(now=None):
     if end and now >= end:
         # Said per slot: "tiktok is back" and "the 10:00 short goes to tiktok" are not the same.
         if slots:
-            return ('tiktok PROBE since %s: only the %s short posts; %s stay off, and %s'
-                    % (_fmt(until), slots, held or 'the other slots',
-                       probe.get('why', 'no reason recorded')))
+            out = ('tiktok PROBE since %s: only the %s short posts; %s stay off, and %s'
+                   % (_fmt(until), slots, held or 'the other slots',
+                      probe.get('why', 'no reason recorded')))
+            rules = d.get('rules') or {}
+            if rules.get('vary_template'):
+                out += ' | vary the template: %s' % rules['vary_template']
+            return out
         return 'tiktok pause ended %s: posting may resume' % _fmt(until)
     out = 'tiktok PAUSED until %s: %s' % (_fmt(until), d.get('reason', 'no reason recorded'))
     if slots:
         out += (' | then a probe, not a return to normal: only the %s short posts, %s stay off'
                 % (slots, held or 'the other slots'))
+        rules = d.get('rules') or {}
+        if rules.get('vary_template'):
+            out += ' | and vary the template: %s' % rules['vary_template']
     return out
 
 
