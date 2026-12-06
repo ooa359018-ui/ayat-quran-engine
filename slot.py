@@ -17,6 +17,7 @@
 import datetime, json, os, subprocess, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import prep
+from preflight import clean_upload_copy
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, 'slots_log.jsonl')
@@ -87,6 +88,12 @@ def run(day, slot):
              w=info.get('width'), h=info.get('height'),
              mb=round(os.path.getsize(video) / 1e6, 1) if os.path.exists(video) else None))
     print('upload: %s' % video)
+    # The uploaded file's name is what TikTok drops into the caption box. preflight makes the
+    # clean copy, but a copy nobody names is a copy nobody uploads: this is the line the slot
+    # reads, so the certification and the upload path cannot disagree.
+    clean = clean_upload_copy(video, title)
+    if clean != video:
+        print('upload name (TikTok takes the file name into the caption box): %s' % clean)
     print('captions: %s_%s_{title,youtube_description,tiktok,x}.txt' % (captions, prefix))
     return 0
 
