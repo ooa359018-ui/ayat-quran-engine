@@ -90,6 +90,12 @@ else:
     subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
+# What this short was built for, beside the file. slot.py checks the caption's ayah range against
+# it, so a title written for a different range (the Dec 7 05:00 title read 9-15 for a 5-8 video)
+# fails certification instead of going out with the wrong ayat in the name.
+json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG},
+          open(f'{P}/build.json', 'w'), ensure_ascii=False)
+
 from backgrounds import make_background
 import render as R
 # Cutting the background is 40-70 s of ffmpeg, and a retry used to spend its whole window on it
