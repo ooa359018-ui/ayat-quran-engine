@@ -18,44 +18,48 @@ def die(msg):
     sys.exit(1)
 
 
+def probe_duration(path):
+    """The chapter's own length, for the last ayah when its offset carries no end."""
+    out = subprocess.run(['ffprobe', '-v', 'error', '-show_entries', 'format=duration',
+                          '-of', 'default=nw=1:nk=1', path], capture_output=True, text=True)
+    try:
+        return float((out.stdout or '').strip())
+    except ValueError:
+        die('cannot read the duration of %s' % path)
+
+
 def offsets_from_timings(path, surah, offsets_path=None):
     """Where to cut the chapter. These come from the ayah offsets, never from the word segments:
     the segments are milliseconds from the start of each AYAH's audio, which is what build_surah
     reads, so treating them as chapter time cuts every ayah after the first in the wrong place.
     That mistake still produced a segments file that looked fine, which is why it is refused here
     rather than guessed."""
-    offs = None
+    import offsets as OFF
     src = offsets_path
     if not src:
         side = (path[:-5] + '_offsets.json') if path.endswith('.json') else (path + '_offsets.json')
         if os.path.exists(side):
             src = side
-    if src:
+    if not src:
+        src = path            # the timings file itself may carry them
+    try:
         d = json.load(open(src, encoding='utf-8'))
-        if isinstance(d, dict):
-            if d.get('surah') and int(d['surah']) != surah:
-                die('%s holds surah %s, not %d' % (src, d['surah'], surah))
-            offs = d.get('ayah_offsets')
-        else:
-            offs = d
-    if offs is None:
-        d = json.load(open(path, encoding='utf-8'))
-        if isinstance(d, dict) and d.get('ayah_offsets'):
-            offs = d['ayah_offsets']
-    if not offs:
+        if isinstance(d, dict) and d.get('surah') and int(d['surah']) != surah:
+            die('%s holds surah %s, not %d' % (src, d['surah'], surah))
+        spans = OFF.read(src)
+    except (ValueError, KeyError, OSError):
         die('no ayah offsets with this timings file. Its word segments are milliseconds from each '
             "ayah's own start, so they cannot say where to cut the chapter. Pass --offsets <file> "
             '(colab_align.py writes <out>_offsets.json beside the timings).')
-    spans = {int(o['ayah']): (float(o['start']), float(o['end'])) for o in offs}
     prev = -1.0
     for ayah in sorted(spans):
         st, en = spans[ayah]
-        if en <= st:
+        if en is not None and en <= st:
             die('ayah %d has an offset that ends before it starts (%.2f-%.2f)' % (ayah, st, en))
         if st < prev - 0.001:
             die('ayah %d starts at %.2f s, before the previous ayah ended at %.2f s'
                 % (ayah, st, prev))
-        prev = en
+        prev = en if en is not None else st
     return spans
 
 
@@ -92,8 +96,17 @@ def main(argv):
         die('no ayah spans for surah %d' % surah)
     os.makedirs(out, exist_ok=True)
     bad = 0
+    total = None
     for ayah in sorted(spans):
+        if ayah == 0:
+            # The basmala is inside the chapter audio at the head of ayah 1's slice, not an ayah of
+            # its own to cut; an 000.wav here would be a file no builder reads.
+            continue
         st, en = spans[ayah]
+        if en is None:
+            if total is None:
+                total = probe_duration(audio)
+            en = total
         dest = os.path.join(out, '%03d.wav' % ayah)
         cut(audio, st, en, dest)
         got = dur(dest)
@@ -103,7 +116,8 @@ def main(argv):
             bad += 1
         print('  ayah %-3d %7.2f-%7.2f  wav %6.2fs  expected %6.2fs%s'
               % (ayah, st, en, got, want, flag))
-    print('%d ayah file(s) in %s%s' % (len(spans), out,
+    cut_n = len([a for a in spans if a != 0])
+    print('%d ayah file(s) in %s%s' % (cut_n, out,
                                        '' if not bad else '  (%d duration mismatch)' % bad))
     return 1 if bad else 0
 
