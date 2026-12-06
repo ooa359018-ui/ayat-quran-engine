@@ -50,6 +50,38 @@ def align(ref, hyp):
     return list(reversed(out))
 
 
+def refine_join(text, hyp, words, a_idx, mid0, half=10.0, ctx=6):
+    """Re-place one join using only the words around it.
+
+    The global pass left three joins outside a pause on Al-Mulk, one by 4.7 s because a repeated
+    phrase matched in the wrong ayah. A forward-pointer window made that worse (25 of 29 wrong), so
+    this anchors on the global boundary instead: the last few words of one ayah and the first few
+    of the next, matched only against recognised words within ten seconds of that boundary. If the
+    local match is thin, the global answer stands.
+    """
+    a = text[a_idx]
+    b = text[a_idx + 1]
+    ra = [norm(w) for w in a['text'].split()][-ctx:]
+    rb = [norm(w) for w in b['text'].split()][:ctx]
+    ref = ra + rb
+    if not ra or not rb:
+        return None
+    win = [(i, w) for i, w in enumerate(words) if mid0 - half <= (w[1] + w[2]) / 2.0 <= mid0 + half]
+    if len(win) < 4:
+        return None
+    hyp_w = [norm(w[0]) for _, w in win]
+    pairs = align(ref, hyp_w)
+    left = [j for i, j in pairs if i < len(ra)]
+    right = [j for i, j in pairs if i >= len(ra)]
+    if len(left) < 2 or len(right) < 2:
+        return None
+    end_left = win[max(left)][1][2]
+    start_right = win[min(right)][1][1]
+    if start_right < end_left - 0.01:
+        return None
+    return (end_left, start_right)
+
+
 def main(argv):
     def opt(k, d=None):
         return argv[argv.index(k) + 1] if k in argv else d
@@ -101,6 +133,10 @@ def main(argv):
         pauses.append((s, e))
     gaps = [(pauses[i][1], pauses[i + 1][0]) for i in range(len(pauses) - 1)]
 
+    speech_s = sum(e - s for s, e in A.runs(A.frames(audio)))
+    total_words = sum(len([w for w in a['text'].split() if norm(w)]) for a in text)
+    MEDIAN_WPS = [total_words / speech_s if speech_s > 1 else 2.0]
+    bounds = {}
     bad = 0
     for a in sorted(last)[:-1]:
         if a not in last or (a + 1) not in first:
@@ -108,9 +144,27 @@ def main(argv):
         end_t = times[last[a]][1]
         next_t = times[first[a + 1]][0]
         mid = (end_t + next_t) / 2.0
+        if '--refine' in argv:
+            r = refine_join(text, hyp, words, list(sorted(last)).index(a), mid)
+            if r:
+                end_t, next_t = r
+                mid = (end_t + next_t) / 2.0
+        # Snap to the pause when one is close: the ASR word edges carry their own error, the
+        # measured silence does not. Beyond two seconds the estimate itself is suspect, so the
+        # join is flagged instead of dragged onto the nearest gap.
+        # Snap to the pause when one is close: the ASR word edges carry their own error, the
+        # measured silence does not. Beyond two seconds the estimate itself is suspect, so the
+        # join is flagged instead of dragged onto the nearest gap. A pace-based pick was tried
+        # here and dropped: it fixed nothing and moved three good joins onto breath pauses,
+        # because a 0.17 s micro-gap can look plausible for one ayah on its own.
+        snap = [g for g in gaps if min(abs(mid - g[0]), abs(mid - g[1])) <= 2.0]
+        if snap and '--no-snap' not in argv:
+            g = min(snap, key=lambda g: min(abs(mid - g[0]), abs(mid - g[1])))
+            mid = (g[0] + g[1]) / 2.0
         inside = [g for g in gaps if g[0] - 0.15 <= mid <= g[1] + 0.15]
         if inside:
             g = inside[0]
+            bounds[a] = mid
             print('  join %2d->%2d  last %6.2f  next %6.2f  mid %6.2f  pause %6.2f-%6.2f  OK'
                   % (a, a + 1, end_t, next_t, mid, g[0], g[1]))
         else:
@@ -120,6 +174,19 @@ def main(argv):
                   'OFF BY %.2fs' % (a, a + 1, end_t, next_t, mid, near[0], near[1], d))
             bad += 1
     print('%d join(s) outside a pause' % bad)
+    if '--out' in argv:
+        ayahs = sorted(last)
+        spans = []
+        for i, a in enumerate(ayahs):
+            st = times[first[a]][0]
+            en = bounds.get(a, times[last[a]][1])
+            if i + 1 < len(ayahs):
+                st = max(st, spans[-1]['end'] if spans else 0.0)
+            spans.append({'ayah': a, 'start': round(st, 3), 'end': round(en, 3)})
+        dest = argv[argv.index('--out') + 1]
+        json.dump({'surah': text[0].get('surah', 0), 'basmala': None, 'ayahs': spans},
+                  open(dest, 'w'), indent=1)
+        print('wrote %d ayah span(s) to %s' % (len(spans), dest))
     return 0
 
 
