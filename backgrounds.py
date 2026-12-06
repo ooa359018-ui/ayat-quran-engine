@@ -41,6 +41,7 @@ BANNED_TOKENS = {
 # Slugs whose names look innocent but whose footage is not the approved look. Each one was
 # watched frame by frame and rejected: the token guard cannot see a cliff path full of walkers.
 MANUAL_DENY = {
+    'coverr-party-at-the-lake-590',               # a motorboat at the mooring and swimmers in the water, in frame throughout
     'coverr-a-tide-of-foamy-waves-4378',          # cliff path crowded with people, headland building
     'coverr-storm-in-vilnius-lithuania-5273',     # city skyline silhouette under the storm
     'coverr-cableway-and-forest-in-the-mountains-817',  # cable car, pylons and wires
@@ -580,7 +581,13 @@ def _piece(clip, seg, out, share, grade):
             print('piece cache adopted: %s -> %s (%.1f s)'
                   % (os.path.basename(cand), os.path.basename(cache), got), flush=True)
             return 'adopted'
-    chunk = 60.0
+    # One chunk has to finish inside one tool call or nothing accumulates: a chunk killed
+    # half-encoded is re-encoded from zero next time, so a piece whose single chunk ran longer
+    # than the call could never be built at all - which is exactly what happened to the first
+    # 62 s vertical cut, five calls in a row with no file to show for it. Ten seconds of a
+    # 1080x1920 canvas encodes in about twenty; the chunks are concatenated, so the piece is the
+    # same file either way.
+    chunk = 10.0 if H > W else 60.0
     chunks, t, i = [], 0.0, 0
     while t < share - 0.01:
         n = min(chunk, share - t)
@@ -592,10 +599,27 @@ def _piece(clip, seg, out, share, grade):
                 os.remove(ch)
         if not (os.path.exists(ch) and os.path.getsize(ch) > 10000):
             tmp = ch + '.part.mp4'
-            subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
-                            '-t', f'{n:.3f}', '-c:v', 'libx264', '-preset', 'veryfast',
-                            '-crf', '20', '-pix_fmt', 'yuv420p', tmp], check=True)
-            os.replace(tmp, ch)
+            for attempt in (1, 2):
+                # Frame count, not seconds: -t on a stream-looped input rounds to a frame
+                # boundary on every chunk, and seven chunks of ten seconds lost 1.7 s of a 62 s
+                # piece that way - enough for the piece to be refused. An exact number of frames
+                # per chunk makes the concatenated piece exact.
+                frames = int(round(n * 30))
+                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
+                                '-frames:v', str(frames), '-r', '30',
+                                '-c:v', 'libx264', '-preset', 'veryfast',
+                                '-crf', '20', '-pix_fmt', 'yuv420p', tmp], check=True)
+                try:
+                    os.replace(tmp, ch)
+                    break
+                except FileNotFoundError:
+                    # Another process using the same cache moved the .part out from under this
+                    # one, which happens when a killed build leaves an orphan still encoding.
+                    # One retry, then fail loudly rather than leave a piece that is quietly short.
+                    if attempt == 2:
+                        raise RuntimeError('chunk %s never appeared; another build may be '
+                                           'writing this cache' % os.path.basename(ch))
+                    print('  chunk %s vanished, re-encoding once' % os.path.basename(ch), flush=True)
         chunks.append(ch)
         t += n
         i += 1
