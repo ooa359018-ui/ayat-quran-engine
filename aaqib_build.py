@@ -73,6 +73,25 @@ A1 = A1 or len(txt)
 if TIMINGS:
     gate_text = os.path.join(M, 'gate_text.json')
     rows = []
+    # A timings file whose first entry is the basmala as ayah 0 needs the gate's text to carry it
+    # too, or check_shape refuses every ayah after it as "in the file but not in the text". The
+    # words come from the basmala record the text cache already keeps, and the count is proved
+    # against the timings before it is handed over.
+    a0n = 0
+    for r in json.load(open(TIMINGS, encoding='utf-8')):
+        if int(r.get('ayah', 1)) == 0:
+            a0n = len(r.get('segments') or []) or a0n
+    if a0n:
+        # The text cache is the source of the basmala, not the render tree: the tree holds only
+        # what build_surah reads, and the basmala is deliberately kept out of the ayah text.
+        bp = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'text',
+                          '%03d_basmala.json' % S)
+        if not os.path.exists(bp):
+            die('the timings start with the basmala as ayah 0 but there is no %s' % bp)
+        bw = words_of(json.load(open(bp, encoding='utf-8'))['text'])
+        if len(bw) != a0n:
+            die('the basmala text has %d words but the timings give it %d' % (len(bw), a0n))
+        rows.append({'ayah': 0, 'text': ' '.join(bw)})
     for k in sorted(txt, key=int):
         ws = words_of(txt[k])
         if int(k) == 1:
