@@ -15,7 +15,7 @@
 # Everything here fails loudly rather than quietly: a chunk MMS_FA cannot align is reported and
 # its words are filled from whisper and counted, and the job prints the join/drift summary at the
 # end so a bad file is visible before it is handed back. The bar is 400 ms. Do not tune it to pass.
-import json, os, re, subprocess, sys, urllib.request
+import json, os, re, subprocess, sys, unicodedata, urllib.request
 
 SR = 16000
 CHUNK = 12.0        # target window length for one forced-alignment pass, in seconds
@@ -51,13 +51,29 @@ def norm(w):
     return w
 
 
+def words_of(text):
+    """The word list, with a waqf mark folded onto the word before it instead of counted as a word.
+
+    Inline rather than imported because this file is uploaded to a runtime on its own. The rule is
+    quran_text.words_of's and build_surah.words's: a token with no letter in it is a reading mark.
+    Counted as a word it makes the aligner's list longer than the gate's text, and every ayah that
+    carries a mark is then refused for being words short. Al-Mulk 67 has 15 of them; the first run
+    on it came back with 337 words where the chapter has 333."""
+    out = []
+    for w in (text or '').replace('\n', ' ').split():
+        if any(unicodedata.category(c) == 'Lo' for c in w):
+            out.append(w)
+        elif out:
+            out[-1] += ' ' + w
+    return out
+
+
 def load_text(path):
     d = json.load(open(path, encoding='utf-8'))
     rows = d if isinstance(d, list) else d.get('ayahs', [])
     out = []
     for r in rows:
-        ws = [w for w in r['text'].replace('\n', ' ').split(' ') if w.strip()]
-        out.append((r['ayah'], ws))
+        out.append((r['ayah'], words_of(r['text'])))
     return out
 
 
