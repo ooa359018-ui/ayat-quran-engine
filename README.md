@@ -64,7 +64,12 @@ paused or refused markers as NOT POSTED, because a pause marker once read as two
 Aaqib Azeez is the only reciter found with a stated CC0, commercial, no-attribution grant, and his
 recordings are one MP3 per chapter on Wikimedia Commons, with no word timings anywhere. Two roads,
 and both stay open:
-- Ayah-level, ready now: `python3 aaqib_align.py --audio 112.mp3 --surah 112 --out 112_ayahs.json`
+- Ayah-level, checked end to end on Al-Mulk: `aaqib_boundaries.py` places the joins from ASR words
+  matched to the Uthmani text, `aaqib_prepare.py` cuts one file per ayah, `aaqib_verify.py`
+  transcribes each cut against its ayah, and `aaqib_fix.py` repairs any span the verifier fails by
+  trying the pauses around it and keeping the cut that scores best. Al-Mulk finished at 30 of 30
+  ayahs verified, ayah 8 repaired from 0.31 to 1.00.
+- The pause-only version, for a short regular chapter: `python3 aaqib_align.py --audio 112.mp3 --surah 112 --out 112_ayahs.json`
   splits a chapter on the energy envelope. His murattal pauses about 1.2 s at every ayah join, so
   the spans are stable across a pause rule from 0.35 s to 1.0 s, and each span transcribes back as
   exactly its ayah. It needs no model and about a second of CPU. Different look from word-by-word,
