@@ -401,6 +401,13 @@ def clip_url(slug):
     Mixkit carries the same licence position as Coverr (free for commercial use, no attribution,
     no watermark), so the pool takes both; the slug's prefix is the only thing that differs.
     """
+    if slug.startswith('pexels-'):
+        # pexels-<id>-<descriptive-slug>: the id is what the download route needs, and the words
+        # are kept so a rejected clip can be identified later. That route answers 302 to the
+        # original file on videos.pexels.com; Pexels' licence is free for commercial use with no
+        # attribution required, the same position as Coverr and Mixkit.
+        vid = slug[len('pexels-'):].split('-', 1)[0]
+        return 'https://www.pexels.com/download/video/%s/' % vid
     if slug.startswith('mixkit-'):
         vid = slug.rsplit('-', 1)[-1]
         return 'https://assets.mixkit.co/videos/%s/%s-1080.mp4' % (vid, vid)
