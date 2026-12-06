@@ -35,6 +35,27 @@ def check_caption(text, where='caption'):
         raise SystemExit(
             f'caption check failed ({where}): hashtag repeated {dupes[0]!r} '
             '(the field stored the tag block more than once)')
+    # Main, Dec 6: two Dec 5 posts went out with hashtags only and no title, and the Dec 4 12:05
+    # caption came out duplicated and garbled. A tag block is not a caption: the title is the part
+    # a viewer reads, and it has to be there in words, not only in tags.
+    body = _MARKS.sub('', re.sub(r'#[^\s#]+', ' ', text))
+    words = [w for w in re.split(r'[^\w\u0600-\u06FF]+', body) if w]
+    if len(' '.join(words)) < 8:
+        raise SystemExit(
+            f'caption check failed ({where}): no title, the caption is only hashtags or '
+            'punctuation (%r)' % (text.strip()[:60],))
+    # The same block twice is the duplicate that shipped on Dec 4, whether it repeats as two
+    # identical lines or as the whole text written out twice.
+    lines = [l.strip() for l in text.strip().split('\n') if l.strip()]
+    twice = [l for l in lines if len(l) > 5 and lines.count(l) > 1]
+    if twice:
+        raise SystemExit(
+            f'caption check failed ({where}): the line {twice[0][:40]!r} appears more than once')
+    flat = ' '.join(text.split())
+    half = len(flat) // 2
+    if half > 10 and flat[:half].strip() == flat[half:].strip():
+        raise SystemExit(
+            f'caption check failed ({where}): the whole caption is written twice')
     return text
 
 # Every name.txt in a surah folder holds the display form, 'سُورَةُ الرَّحۡمَٰن', so the
