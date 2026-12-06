@@ -72,7 +72,7 @@ r = subprocess.run([sys.executable, os.path.join(HERE, 'fetch_surah.py'), str(S)
 if r.returncode:
     die('fetch failed for %s (does that reciter exist on everyayah?)' % AUDIO)
 r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(A1), '1.0',
-                    str(A0), str(A1), 'test'], env=env)
+                    str(A0), str(A1), 'test', '--no-basmala'], env=env)
 if r.returncode:
     die('prep failed, see the build_surah output above')
 r = subprocess.run([sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(A1), str(A0), str(A1),
