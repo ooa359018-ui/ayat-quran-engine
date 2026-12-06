@@ -9,6 +9,9 @@ from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 S = int(sys.argv[1]); N = int(sys.argv[2])
 GAP = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
 A0 = int(sys.argv[4]) if len(sys.argv) > 4 else 1
+# A chapter build opens with the basmala; a fragment build (a short, a part cut from another
+# reciter's per-ayah files) has no basmala slice to open with and says so out loud.
+NO_BASMALA = '--no-basmala' in sys.argv
 A1 = int(sys.argv[5]) if len(sys.argv) > 5 else N
 TAG = sys.argv[6] if len(sys.argv) > 6 else ''
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
@@ -75,7 +78,7 @@ def bare(w):
     return w.replace('ى', 'ي').replace('ة', 'ه')
 
 
-def words(a):
+def tokenize(a):
     ws = []
     for w in t[str(a)].split():
         if any(unicodedata.category(c) == 'Lo' for c in w):
@@ -85,6 +88,11 @@ def words(a):
             # and a lone ornament floats above the text. Joined to the word it belongs to, it sits
             # where a reader expects it.
             ws[-1] += w
+    return ws
+
+
+def words(a):
+    ws = tokenize(a)
     if a == 1:
         # Strip the basmala only when ayah 1 actually opens with it. It used to be stripped
         # unconditionally, so a chapter text that does not carry it (a Tanzil file) silently lost
@@ -103,9 +111,30 @@ LEAD = float(os.environ.get('AYAT_LEAD', '0.15'))
 pieces = [np.zeros(int(LEAD * SR), dtype=np.int16)]
 tl = []
 T = LEAD
-for a in rng:
+# The basmala is its own entry when the timings and the cut carry it. The reciter says it before
+# ayah 1, and a chapter that starts at tabaraka has dropped six and a half seconds of the
+# recitation. One screen of its four words, and no ayah number: it is not an ayah.
+# A build that opens the chapter cannot open it without the basmala: the reciter says it, so
+# shipping a chapter that starts at the first ayah drops six and a half seconds of the recitation
+# and looks like a normal video while doing it. Missing slice or missing words is a refusal, not a
+# silent skip. --allow-no-basmala is for a deliberate fragment (--ayahs 3-4), never for a chapter.
+have_bas = A0 == 1 and not NO_BASMALA
+if have_bas:
+    if 0 not in seg:
+        die('no basmala span in %s: cut it with aaqib_prepare --with-basmala' % ALIGN)
+    if not os.path.exists(f'{M}/000.wav'):
+        die('no 000.wav in %s: the basmala slice is missing' % M)
+    _raw = tokenize(1)
+    if len(_raw) < 4 or tuple(bare(w) for w in _raw[:4]) != BASMALA:
+        die('ayah 1 does not open with the four basmala words: %r' % (_raw[:4],))
+    BASMALA_WORDS = _raw[:4]
+else:
+    BASMALA_WORDS = []
+entries = ([0] if have_bas else []) + list(rng)
+
+for a in entries:
     sg = seg[a]
-    ws = words(a)
+    ws = BASMALA_WORDS if a == 0 else words(a)
     if not ws:
         die(f'ayah {a} produced no words')
     if len(ws) != len(sg):  # alignment mismatch: spread words over the ayah span by length
@@ -131,9 +160,9 @@ for a in rng:
         while sg[j][3] / 1000 - sg[i][2] / 1000 < .45 and j + 1 < len(ws) and len((' '.join(ws[i:j + 2]))) < 34:
             j += 1
         txt = ' '.join(ws[i:j + 1])
-        if j == len(ws) - 1:
+        if j == len(ws) - 1 and a != 0:
             # The number goes inside the ring: U+06DD on its own draws an empty ornament, which
-            # reads as a hole where the ayah number belongs.
+            # reads as a hole where the ayah number belongs. The basmala gets no ring at all.
             txt += ' ' + ORN + arabic_number(a)
         a0 = base + sg[i][2] / 1000
         a1 = base + sg[j + 1][2] / 1000 if j + 1 < len(ws) else base + sg[j][3] / 1000 + .12
