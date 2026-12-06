@@ -64,8 +64,17 @@ def _landscape(f):
     return w > h
 
 
-if (os.path.exists(out) and not os.environ.get('AYAT_FORCE')
-        and abs(R.duration(out) - T) <= 0.5 and _landscape(out)):
+def _finished(path, want):
+    """Is that master really finished? A truncated file raises on probe, and a probe that raises
+    must not stop the build: it means the file is not the finished article, so render it again."""
+    try:
+        return abs(R.duration(path) - want) <= 0.5 and _landscape(path)
+    except Exception:
+        print('existing master is unreadable - rendering again', flush=True)
+        return False
+
+
+if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _finished(out, T)):
     ids0 = []
     if os.path.exists(f'{P}/base_ids.json'):
         ids0 = json.load(open(f'{P}/base_ids.json'))['ids']
