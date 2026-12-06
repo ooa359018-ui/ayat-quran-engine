@@ -1476,6 +1476,41 @@ def t_aaqib_audio_licence():
     shutil.rmtree(d, ignore_errors=True)
 
 
+def t_caption_carries_the_licence_credit():
+    # A share-alike recording that ships without its credit is a licence breach, and the failure
+    # is silent: the post looks perfect. The credit is passed in rather than looked up inside the
+    # builder, and an unknown chapter refuses to answer instead of quietly saying "no credit".
+    import tempfile, json as J, captions, aaqib_audio
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'manifest.json')
+    J.dump({'001': {'surah': 1, 'licence': 'CC0-1.0'},
+            '002': {'surah': 2, 'licence': 'CC-BY-SA-4.0',
+                    'attribution': 'Aaqib Azeez, CC BY-SA 4.0'}}, open(p, 'w'))
+    old = aaqib_audio.MAN
+    aaqib_audio.MAN = p
+    try:
+        assert aaqib_audio.credit_for(1) is None, 'a CC0 chapter asked for a credit'
+        credit = aaqib_audio.credit_for(2)
+        assert credit == 'Aaqib Azeez, CC BY-SA 4.0', credit
+        try:
+            aaqib_audio.credit_for(3)
+        except SystemExit:
+            pass
+        else:
+            raise AssertionError('a chapter with no recorded licence was treated as credit-free')
+        plain = captions.build('يس', '36', 'full')
+        credited = captions.build('يس', '36', 'full', credit=credit)
+        assert credit not in plain['youtube_description'], 'a credit appeared from nowhere'
+        assert credit in credited['youtube_description'], 'the credit is missing from the description'
+        assert credit in credited['x'], 'the credit is missing from the X caption'
+        assert plain['title'] == credited['title'], 'the credit changed the title'
+        assert '\n' not in credited['tiktok'], 'the TikTok caption is no longer one line'
+        assert captions.X_MAX is None or len(credited['x']) <= captions.X_MAX, len(credited['x'])
+    finally:
+        aaqib_audio.MAN = old
+        shutil.rmtree(d, ignore_errors=True)
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1533,7 +1568,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('aaqib timings shape gate', t_aaqib_accept_shape),
                  ('aaqib cache needs a passing gate', t_aaqib_cache_gate),
                  ('uthmani text strips the basmala', t_quran_text_basmala),
-                 ('aaqib audio licence is checked, not trusted', t_aaqib_audio_licence)):
+                 ('aaqib audio licence is checked, not trusted', t_aaqib_audio_licence),
+                 ('caption carries the licence credit', t_caption_carries_the_licence_credit)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
