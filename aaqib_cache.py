@@ -37,6 +37,13 @@ def sha(p):
     return h.hexdigest()
 
 
+def audio_manifest():
+    p = os.path.join(D, 'aaqib', 'manifest.json')
+    if not os.path.exists(p):
+        return {}
+    return json.load(open(p, encoding='utf-8'))
+
+
 def load():
     if os.path.exists(MAN):
         return json.load(open(MAN, encoding='utf-8'))
@@ -95,6 +102,20 @@ def set_entry(n, status, timings=None, gate=None, note=None):
         e['text'] = {'path': text_path(n), 'sha256': sha(text_path(n))}
         if not e['text']['sha256']:
             raise SystemExit('no text cache for surah %s: run quran_text.py --build --surah %s' % (k, n))
+        # The timings are only good for the audio they were measured on. If the audio manifest
+        # knows this chapter, the gate must have been run on that exact file, or the acceptance is
+        # about a different recording than the one that will be built.
+        am = audio_manifest()
+        known = (am.get(key(n)) or {}).get('sha256')
+        if known:
+            if e['audio']['sha256'] != known:
+                raise SystemExit('%s: the gate was run on %s (%s), but the audio manifest has %s '
+                                 '(%s). Refusing: the timings do not belong to the file that would be built'
+                                 % (k, audio, (e['audio']['sha256'] or '')[:12], am[key(n)].get('path'),
+                                    known[:12]))
+            e['audio']['matches_manifest'] = True
+        else:
+            e['audio']['matches_manifest'] = None
         e['gate'] = {kk: g.get(kk) for kk in
                      ('bar_ms', 'bar', 'passed', 'pass', 'max_drift_ms', 'drift_ms',
                       'joins_ok', 'joins_total', 'probes', 'run_at', 'tool')}
@@ -148,6 +169,9 @@ def verify():
                 continue
             if sha(p) != d.get('sha256'):
                 bad.append('%s: %s changed since acceptance (%s)' % (k, part, p))
+        known = (audio_manifest().get(k) or {}).get('sha256')
+        if known and (e.get('audio') or {}).get('sha256') != known:
+            bad.append('%s: accepted timings belong to different audio than the manifest has' % k)
         g = e.get('gate') or {}
         bar = g.get('bar_ms', g.get('bar'))
         if bar is None or int(bar) > BAR:
