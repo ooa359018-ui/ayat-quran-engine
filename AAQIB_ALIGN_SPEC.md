@@ -59,3 +59,8 @@ must land inside a measured pause, bar 400 ms), then drift per word against the 
 the recogniser. A FAIL file is not rendered: the numbers go back with the file.
 
     python3 aaqib_prepare.py --surah 67 --audio 67.mp3 --timings aaqib_67.json
+It reads the cut points from `aaqib_67_offsets.json` (written beside the timings) or from `--offsets`.
+It must, because the segments are milliseconds from each ayah's own start and say nothing about
+where the ayah sits in the chapter. A timings file with no offsets is refused rather than guessed
+at: reading the segments as chapter time cut every ayah after the first in the wrong place, and the
+segments file still looked right.
