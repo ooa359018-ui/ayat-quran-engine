@@ -137,7 +137,15 @@ def check(url, expect_account=True):
     rec = {'url': url, 'platform': plat, 'http': code, 'final_url': final,
            'ok': code == 200, 'state': 'reachable' if code == 200 else ('unreachable' if code is None else 'http %s' % code)}
     if plat == 'tiktok':
-        rec['note'] = 'TikTok oEmbed answers 200 for a video id that does not exist; the browser owns this check'
+        # A 200 here proves nothing: TikTok answers the same body for a video id that does not
+        # exist (checked Dec 5). Reporting "reachable" let a post that never landed look verified,
+        # which is the false green Main caught on Dec 6. The link is evidence of nothing until a
+        # browser shows the video on the profile, so this returns unproven, never ok.
+        rec['ok'] = False
+        rec['state'] = 'unproven'
+        rec['detail'] = ('TikTok cannot be verified from a link: its oEmbed answers 200 for an id '
+                         'that does not exist. Open the profile in a browser and see the video '
+                         'before this counts as posted')
     if plat in ('threads', 'instagram', 'facebook'):
         rec['note'] = 'login wall to a non-browser; the browser owns this check'
     return rec
