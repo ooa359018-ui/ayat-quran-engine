@@ -34,7 +34,14 @@ QUERIES = ['misty forest', 'mountain lake', 'desert dunes', 'ocean waves', 'rain
            'hot spring steam', 'ice cave', 'snowy pine forest', 'mountain stream rocks',
            'sunrise over fog', 'winter lake', 'coastal fog',
            'tropical island', 'cave water', 'autumn leaves', 'sunset clouds', 'mountain peak',
-           'deep forest', 'calm sea', 'water stream', 'grassy field', 'frozen lake']
+           'deep forest', 'calm sea', 'water stream', 'grassy field', 'frozen lake',
+           # added Dec 6 (third batch): the forty-five above are mined out too. These name subjects
+           # none of them asked for, and every one of them is a thing with nobody in it.
+           'snow falling', 'lightning storm', 'underwater', 'tide pool', 'sand ripples',
+           'mountain ridge', 'birch forest', 'wildflowers', 'dew on grass', 'sea foam',
+           'sun through trees', 'starry sky', 'aurora borealis', 'volcanic landscape',
+           'creek stones', 'misty valley', 'river rapids', 'ocean cliffs', 'frozen river',
+           'snow drift']
 GOOD = ('lake', 'mountain', 'forest', 'desert', 'wave', 'river', 'stream', 'cloud', 'star', 'snow',
         'leaf', 'leaves', 'moss', 'waterfall', 'valley', 'sky', 'sunrise', 'sunset', 'fog', 'mist',
         'sea', 'beach', 'cliff', 'field', 'meadow', 'glacier', 'canyon', 'rock', 'tree', 'rain',
@@ -72,6 +79,16 @@ def discover():
                   and not any(b in s.lower() for b in BAD)
                   and any(g in s.lower() for g in GOOD))
     out = os.path.join(here, 'pool_candidates.json')
+    # Two discoverers share this queue: Coverr here, Mixkit in fetch_mixkit.py. Each writes the file,
+    # so without a merge the second run erases the first one's untouched candidates. On Dec 6 a
+    # Coverr run threw away 33 Mixkit candidates that had never been looked at, and they had to be
+    # discovered again. Keep what is already queued and add to it.
+    try:
+        kept = [s for s in (json.load(open(out)).get('candidates') or [])
+                if s not in have and s not in MANUAL_DENY]
+    except Exception:
+        kept = []
+    cand = sorted(set(cand) | set(kept))
     json.dump({'found_at': __import__('datetime').date.today().isoformat(), 'candidates': cand},
               open(out, 'w'), indent=1)
     print('%d candidate(s) written to %s - vet them with vet.py before adding any'
