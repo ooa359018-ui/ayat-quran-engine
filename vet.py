@@ -31,8 +31,9 @@ def download(slug):
     if os.path.exists(p) and os.path.getsize(p) > 100000:
         return p
     os.makedirs(os.path.dirname(p), exist_ok=True)
-    r = subprocess.run(['curl', '-sfL', '-A', 'Mozilla/5.0', '-o', p,
-                        f'https://cdn.coverr.co/videos/{slug}/1080p.mp4'], capture_output=True)
+    from backgrounds import clip_url
+    r = subprocess.run(['curl', '-sfL', '-A', 'Mozilla/5.0', '-o', p, clip_url(slug)],
+                       capture_output=True)
     return p if r.returncode == 0 and os.path.exists(p) and os.path.getsize(p) > 100000 else None
 
 
