@@ -203,7 +203,8 @@ def t_audio_floor_blocks():
     """
     import inspect, prep
     assert prep.audio_floor_blocker('long', 34), 'a 34k long must be refused'
-    assert prep.audio_floor_blocker('long', 63), 'a 63k long must be refused'
+    assert prep.audio_floor_blocker('long', 62), 'a 62k long must be refused'
+    assert not prep.audio_floor_blocker('long', 63), 'a 64k AAC encode measures 63k and must pass'
     assert not prep.audio_floor_blocker('long', 64), '64k is the floor itself and must pass'
     assert not prep.audio_floor_blocker('long', 96), '96k must pass'
     assert not prep.audio_floor_blocker('short', 34), "the floor is Main's rule for the long"
