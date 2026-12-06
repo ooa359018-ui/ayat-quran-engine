@@ -50,6 +50,8 @@ while :; do
   fi
 done
 
-python3 pack_upload.py "$D/surah$S/full/small.mp4" "$D/surah$S/full/upload.mp4" --target-mb=8
+# The cap here is the browser one (TikTok refuses above ~25 MB), not 8: an 8 MB target on a
+# 36-minute surah asked for a 1 kbps video, and pack_upload dutifully encoded one. Dec 6.
+python3 pack_upload.py "$D/surah$S/full/small.mp4" "$D/surah$S/full/upload.mp4" --target-mb=22 --max-mb=25
 echo "done: $D/surah$S/full/upload.mp4"
 echo "next: python3 prep.py --day <the day this airs>"
