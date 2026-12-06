@@ -234,6 +234,23 @@ def t_background_guard():
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
 
 
+def t_pool_runway():
+    """A day costs twelve clips, not nine: the noon long asks for six.
+
+    The board counted three clips per video, so it read a third more runway than the pool had and
+    the first sign of a dry pool would have been a build with nothing to draw on.
+    """
+    import prep
+    for k, v in (('AYAT_CLIPS_PER_VIDEO', '3'), ('AYAT_SHORTS_PER_DAY', '2'), ('AYAT_LONG_CLIPS', '6')):
+        os.environ[k] = v
+    try:
+        line, _ = prep.pool_line()
+        assert '(a day costs 12)' in line, line
+    finally:
+        for k in ('AYAT_CLIPS_PER_VIDEO', 'AYAT_SHORTS_PER_DAY', 'AYAT_LONG_CLIPS'):
+            os.environ.pop(k, None)
+
+
 def t_background_disk_guard():
     """A folder on disk blocks its clips even when the registry never heard of it.
 
@@ -597,15 +614,23 @@ def t_build_lead_rule():
     est20 = q.est_long_seconds(20)
     assert est20 and abs(est20 - 1822.0) < 60, 'the timing estimate drifted from the real build'
     assert prep.lead_warning('2026-12-10') is None, 'a built long still warned'
-    real_est, real_lead = q.est_long_seconds, q.lead_days
+    # The unbuilt day has to be invented rather than borrowed from the calendar: every real day
+    # in the queue gets built, and then this test starts failing for the right reason at the wrong
+    # time (Dec 12 did exactly that when الحديد finished).
+    import tempfile, datetime as _dt
+    d = os.path.join(tempfile.mkdtemp(), 'surah20')
+    os.makedirs(os.path.join(d, 'full'))
+    real_est, real_lead, real_dir = q.est_long_seconds, q.lead_days, prep.surah_dir
+    prep.surah_dir = lambda day: (d, 'test')
     q.est_long_seconds = lambda n: 2000.0
-    # ten days of lead puts an unbuilt day six days out inside the window; two would not
+    # ten days of lead puts an unbuilt day five days out inside the window; two would not
     q.lead_days = lambda n: 10
     try:
-        w = prep.lead_warning('2026-12-12')
+        day = (_dt.date.today() + _dt.timedelta(days=5)).isoformat()
+        w = prep.lead_warning(day)
         assert w and 'start it now' in w and 'lead' in w, 'no build-lead warning: %r' % (w,)
     finally:
-        q.est_long_seconds, q.lead_days = real_est, real_lead
+        q.est_long_seconds, q.lead_days, prep.surah_dir = real_est, real_lead, real_dir
 
 
 def t_ship_long_fallback():
@@ -1037,6 +1062,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
                  ('background disk guard', t_background_disk_guard),
+                 ('pool runway counts the long', t_pool_runway),
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
                  ('short duration gate', t_short_duration_gate),
