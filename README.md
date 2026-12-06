@@ -60,6 +60,20 @@ says UNREADABLE with the reason instead of a quiet inbox nobody actually read. T
 the same way: `digest_facts.py` counts a row as a post only when it carries a URL, and prints the
 paused or refused markers as NOT POSTED, because a pause marker once read as two uploads.
 
+## Recitation: the licence-clean path (Dec 6)
+Aaqib Azeez is the only reciter found with a stated CC0, commercial, no-attribution grant, and his
+recordings are one MP3 per chapter on Wikimedia Commons, with no word timings anywhere. Two roads,
+and both stay open:
+- Ayah-level, ready now: `python3 aaqib_align.py --audio 112.mp3 --surah 112 --out 112_ayahs.json`
+  splits a chapter on the energy envelope. His murattal pauses about 1.2 s at every ayah join, so
+  the spans are stable across a pause rule from 0.35 s to 1.0 s, and each span transcribes back as
+  exactly its ayah. It needs no model and about a second of CPU. Different look from word-by-word,
+  so shipping it is the owner's call.
+- Word-level, needs a one-off GPU job: align each ayah span (the segmenter hands you 2-4 s slices)
+  with a CTC aligner against the Uthmani text, and store the result in the quran-align shape this
+  repo already eats. Do not try it on the pipeline box: 2 GB RAM kills both whisper-large and
+  MMS_FA at load. The 400 ms drift bar holds; measure it at the joins, never eyeball it.
+
 ## Backgrounds: real footage, no repeats (updated Dec 4)
 Target look (taken from @abo.3aid, the account the user wants us to match): real cinematic
 stock footage (misty forests, autumn leaves, mountains and clouds, golden-hour fields,
