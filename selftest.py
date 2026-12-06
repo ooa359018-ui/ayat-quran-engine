@@ -1792,6 +1792,11 @@ def t_the_cut_uses_the_tested_plan_and_can_run_on_the_live_tree():
     assert "'--basit'" in src, 'make_cut lost the live-tree route'
     assert 'make_part.py' in src, 'the live-tree route no longer builds through make_part'
     assert 'BUDGET_BITS' not in src, 'the inline copy of the plan is back in make_cut'
+    # The plan's gap default is checked in its own test, but a caller can pass a gap of its own and
+    # that is what happened: cut_plan was corrected to 0 while make_cut still passed 1.0, so every
+    # cut planned 28 ayahs at 199 s and built 168 s. Test the call site, not just the function.
+    assert 'GAP = 0.0' in src, 'make_cut plans with a gap the build never inserts'
+    assert 'gap=GAP' in src, 'make_cut stopped passing its gap explicitly, so the plan default drifted'
 
 
 def t_the_cut_estimate_matches_the_built_seconds():
