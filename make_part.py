@@ -6,6 +6,9 @@
 import os, sys, json, subprocess
 argv = [a for a in sys.argv[1:] if not a.startswith('--')]
 SMALL = '--small' in sys.argv
+# The basmala is cut by aaqib_prepare and belongs to a chapter build; a part on the everyayah path
+# has no slice for it and says so rather than letting the builder refuse in the middle of a render.
+BAS = ['--basmala'] if '--basmala' in sys.argv else ['--no-basmala']
 S, N, A0, A1, TAG = int(argv[0]), int(argv[1]), int(argv[2]), int(argv[3]), argv[4]
 NC = int(argv[5]) if len(argv) > 5 else 6
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
@@ -37,7 +40,7 @@ def _base_ready():
 if _prep_ready():
     print('prep cached, rendering only:', P, flush=True)
 else:
-    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG], check=True)
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG] + BAS, check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
