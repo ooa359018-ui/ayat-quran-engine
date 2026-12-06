@@ -6,11 +6,31 @@
 # the post lines written to posts.jsonl since the last commit, which is how a Pinterest pin went
 # missing from the day's board. This refuses to reset while any file differs from origin/main and
 # prints what differs; --force is the deliberate override.
-import subprocess, sys
+import json, subprocess, sys
 
 
 def git(*a):
     return subprocess.run(['git', *a], capture_output=True, text=True)
+
+
+def rows_of(path):
+    """The post rows in a log file, or none when it is missing or unreadable."""
+    try:
+        with open(path, encoding='utf-8') as fh:
+            return [json.loads(l) for l in fh if l.strip()]
+    except (OSError, ValueError):
+        return []
+
+
+def row_key(row):
+    """What makes two post rows the same post: the platform, the URL, when it went out."""
+    return (row.get('platform'), row.get('url') or row.get('status'), row.get('at'), row.get('slot'))
+
+
+def missing_rows(after, keep):
+    """The rows of keep that are not in after, in their original order."""
+    seen = {row_key(x) for x in after}
+    return [x for x in keep if row_key(x) not in seen]
 
 
 JUNK = ('__pycache__/', '.pyc', '.DS_Store', '.pytest_cache/')
@@ -49,6 +69,11 @@ def main(argv):
             differing.append(path)
     if untracked:
         print('leaving untracked local files alone: ' + ', '.join(untracked))
+    # --force must not be a way to lose the post log. A reset takes the working copy of
+    # posts.jsonl back to origin and the rows logged since the last commit go with it: on Dec 6
+    # the two 10 AM rows disappeared that way and had to be logged again from the URLs. Carry
+    # them through the reset and say so, so the next commit picks them up.
+    keep_rows = rows_of('posts.jsonl') if force and any('posts.jsonl' in p for p in differing) else []
     if differing and not force:
         print('not resetting, these files differ from origin/main:')
         for path in differing:
@@ -63,6 +88,13 @@ def main(argv):
         return 1
     head = git('log', '--oneline', '-1').stdout.strip()
     print('synced:', head)
+    added = missing_rows(rows_of('posts.jsonl'), keep_rows)
+    if added:
+        with open('posts.jsonl', 'a', encoding='utf-8') as fh:
+            for row in added:
+                fh.write(json.dumps(row, ensure_ascii=False) + '\n')
+        print('kept %d logged post row(s) through the reset: commit posts.jsonl'
+              % len(added))
     return 0
 
 
