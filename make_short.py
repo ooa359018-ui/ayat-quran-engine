@@ -79,6 +79,17 @@ def _prep_ready():
     need = [f'{P}/tl.json', f'{P}/audio.wav', f'{P}/list.txt']
     if not all(os.path.exists(p) for p in need):
         return False
+    # The prep on disk belongs to a RANGE, not just to a tag. Reusing it for a different range
+    # would lay the old ayahs' frames and audio under the new caption, and the duration check
+    # cannot see it: build.json says which ayahs the prep was made from.
+    try:
+        was = json.load(open(f'{P}/build.json', encoding='utf-8'))
+        if (was.get('surah'), was.get('a0'), was.get('a1')) != (S, A0, A1):
+            print('prep is for ayahs %s-%s, this build is %s-%s: rebuilding prep'
+                  % (was.get('a0'), was.get('a1'), A0, A1), flush=True)
+            return False
+    except (OSError, ValueError):
+        pass
     srcs = [f'{M}/{i:03d}.wav' for i in range(A0, A1 + 1)]
     newest_src = max([os.path.getmtime(s) for s in srcs if os.path.exists(s)] or [0])
     return all(os.path.getmtime(p) > newest_src for p in need)
@@ -96,7 +107,7 @@ sys.path.insert(0, HERE)
 json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG},
           open(f'{P}/build.json', 'w'), ensure_ascii=False)
 
-from backgrounds import make_background
+import backgrounds as BG
 import render as R
 # Cutting the background is 40-70 s of ffmpeg, and a retry used to spend its whole window on it
 # before the render even started. Reuse a background that is newer than the audio; its clips are
@@ -108,12 +119,23 @@ def _base_ready():
             and os.path.exists(f'{P}/base_ids.json'))
 
 
+def _fresh_background():
+    """Cut a new background, replacing whatever set the folder held."""
+    for f in (f'{P}/base.mp4', f'{P}/base_ids.json'):
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+    got = BG.make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
+    json.dump({'ids': got}, open(f'{P}/base_ids.json', 'w'))
+    return got
+
+
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
     print('background cached:', f'{P}/base.mp4', ids)
 else:
-    ids = make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
-    json.dump({'ids': ids}, open(f'{P}/base_ids.json', 'w'))
+    ids = _fresh_background()
 out = f'{P}/short_{TAG}.mp4'
 
 
@@ -132,7 +154,16 @@ def _right_shape(f):
 
 # A finished build is finished. Without this, re-running the command on a short that already has
 # its file starts the render over at segment 0 and can overwrite a verified slot.
-if (os.path.exists(out) and not os.environ.get('AYAT_FORCE')
+def _same_range(f):
+    """True when the file beside the build was made from the ayahs this run asks for."""
+    try:
+        was = json.load(open(f'{P}/build.json', encoding='utf-8'))
+    except (OSError, ValueError):
+        return True
+    return (was.get('surah'), was.get('a0'), was.get('a1')) == (S, A0, A1)
+
+
+if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _same_range(out)
         and abs(R.duration(out) - T) <= 0.5 and _right_shape(out)):
     print('already rendered: %s (%.1f s) - set AYAT_FORCE=1 to rebuild' % (out, R.duration(out)),
           flush=True)
@@ -140,15 +171,36 @@ else:
     # Segmented and resumable: a render that outlives the call that started it continues on the
     # next run instead of leaving a file that plays and is short. AYAT_RENDER_BUDGET caps one
     # run's wall clock; AYAT_SEG sets the segment length.
-    res = R.render_split(P, out, T, seg=float(os.environ.get('AYAT_SEG', '18')), fps=30, crf=22,
-                         audio_bitrate='192k', channels=2,
-                         budget=float(os.environ['AYAT_RENDER_BUDGET'])
-                         if os.environ.get('AYAT_RENDER_BUDGET') else None)
-    if res is None:
-        print('render not finished: run the same command again to continue', flush=True)
-        sys.exit(3)
-R.verify(out, T)
-R.gate(out)
+    tries = max(1, int(os.environ.get('AYAT_BG_TRIES', '3')))
+    for attempt in range(1, tries + 1):
+        res = R.render_split(P, out, T, seg=float(os.environ.get('AYAT_SEG', '18')), fps=30,
+                             crf=22, audio_bitrate='192k', channels=2,
+                             budget=float(os.environ['AYAT_RENDER_BUDGET'])
+                             if os.environ.get('AYAT_RENDER_BUDGET') else None)
+        if res is None:
+            print('render not finished: run the same command again to continue', flush=True)
+            sys.exit(3)
+        R.verify(out, T)
+        try:
+            R.gate(out)
+            break
+        except RuntimeError as exc:
+            # The footage failed, not the build: white text could not hold over it. Deny those
+            # clips so no later video inherits them, cut a fresh set and render again. Before
+            # this the build raised and the same too-bright clips stayed in the pool.
+            print('readability gate failed (%s): denying %s (attempt %d of %d)'
+                  % (exc, ids, attempt, tries), flush=True)
+            BG.deny(ids, 'readability gate on short-%d-%d-%d' % (S, A0, A1))
+            BG.release('short-%d-%d-%d' % (S, A0, A1))
+            # Removed even on the last attempt: a file that failed the gate must not be found
+            # by the next run's "already rendered" check and taken for a finished short.
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+            if attempt >= tries:
+                raise
+            ids = _fresh_background()
 # Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the
 # Shorts feed, so this fails the build instead of leaving it to whoever uploads.
 subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'youtube',
