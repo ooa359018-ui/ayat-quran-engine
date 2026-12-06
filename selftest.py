@@ -1620,6 +1620,83 @@ def t_aligner_and_gate_count_the_same_words():
     assert len(got) == 3, got
 
 
+def t_a_by_sa_chapter_is_refused():
+    """A CC BY-SA chapter must not build at all, and the refusal must name ShareAlike.
+
+    Credit alone is not a licence: ShareAlike attaches to the video built from the audio, and the
+    channel has no delivery route that satisfies it. The guard sits before the cut so a chapter
+    that cannot air never becomes a file that looks ready to upload.
+    """
+    import aaqib_audio
+    assert aaqib_audio.PUBLISHABLE == ('CC0-1.0',), aaqib_audio.PUBLISHABLE
+    m = aaqib_audio.load() or {}
+    bysa = [k for k, v in m.items() if v.get('licence') == 'CC-BY-SA-4.0']
+    cc0 = [k for k, v in m.items() if v.get('licence') == 'CC0-1.0']
+    assert bysa, 'no CC BY-SA chapter in the manifest, so this test proves nothing'
+    aaqib_audio.refuse_unless_publishable(cc0[0])
+    try:
+        aaqib_audio.refuse_unless_publishable(bysa[0])
+    except SystemExit as exc:
+        assert 'ShareAlike' in str(exc) and 'Credit is not a licence' in str(exc), str(exc)
+    else:
+        raise AssertionError('a CC BY-SA chapter was allowed to build')
+
+
+def t_cut_plan_never_exceeds_the_cap():
+    """The cut's arithmetic is what decides whether a file fits the platform cap.
+
+    A plan that overshoots the cap produces a file the platform refuses, after the whole render.
+    The chosen bitrate and length must fit inside the cap with the muxing headroom already taken.
+    """
+    from cut_plan import plan_cut
+    spans = {0: 6.57}
+    for a in range(1, 31):
+        spans[a] = 8.0 + (a * 7 % 15)
+    for cap in (5.0, 10.0, 25.0, 100.0):
+        last, v, dur, _ = plan_cut(spans, cap_mb=cap)
+        used = (v + 96000) * dur / 8.0
+        assert used <= cap * 1024 * 1024, 'cap %g: plan uses %.1f MB' % (cap, used / 1048576.0)
+        assert last >= 1 and last in spans, (cap, last)
+
+
+def t_cut_plan_starts_at_ayah_one_and_takes_whole_ayahs():
+    """A cut opens the chapter, so the basmala rule applies to it, and it stops on an ayah edge.
+
+    Starting anywhere else would drop the basmala or begin mid-verse; both are the class of thing
+    that looks fine in a player and is wrong in the recitation.
+    """
+    from cut_plan import plan_cut
+    one = {1: 9.9}
+    last, v, dur, _ = plan_cut(one)
+    assert last == 1, last
+    assert abs(dur - 9.7) < 0.2, dur
+    kahf = {0: 6.0}
+    for a in range(1, 111):
+        kahf[a] = 20.0
+    last, v, dur, limit = plan_cut(kahf, target_s=210.0)
+    assert 1 <= last < 110, last
+    assert last in kahf, last
+    assert dur <= 210.0 + 1e-6, dur
+    assert v >= 600000 and v <= 3000000, v
+
+
+def t_cut_plan_clamps_the_bitrate():
+    """A tiny cap must fall to the floor, not below it; a huge one must stop at the ceiling.
+
+    Under the floor the picture stops being watchable and the audio floor would have to give; over
+    the ceiling the file is larger than anything the cap was meant to bound.
+    """
+    from cut_plan import plan_cut
+    spans = {a: 15.0 for a in range(1, 31)}
+    _, tiny, _, _ = plan_cut(spans, cap_mb=0.4)  # a cap too small to hold even the floor
+    _, big, _, _ = plan_cut(spans, cap_mb=5000.0, target_s=120.0)
+    assert tiny == 600000, tiny
+    assert big == 3000000, big
+    for cap in (2.0, 10.0, 25.0, 60.0):
+        _, v, _, _ = plan_cut(spans, cap_mb=cap)
+        assert 600000 <= v <= 3000000, (cap, v)
+
+
 for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -1683,28 +1760,12 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('the snap rule holds', t_snap_rule_holds_without_audio),
                  ('a snapped real miss is not accepted', t_cache_refuses_a_snapped_real_miss),
                  ('offsets units come from the key', t_offsets_unit_comes_from_the_key),
-                 ('the aligner and the gate count the same words', t_aligner_and_gate_count_the_same_words)):
+                 ('the aligner and the gate count the same words', t_aligner_and_gate_count_the_same_words),
+                 ('a CC BY-SA chapter must not build', t_a_by_sa_chapter_is_refused),
+                 ('the cut plan never exceeds the cap', t_cut_plan_never_exceeds_the_cap),
+                 ('the cut starts at ayah one, whole ayahs only',
+                  t_cut_plan_starts_at_ayah_one_and_takes_whole_ayahs),
+                 ('the cut bitrate is clamped', t_cut_plan_clamps_the_bitrate)):
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)
-
-def t_a_by_sa_chapter_is_refused():
-    """A CC BY-SA chapter must not build at all, and the refusal must name ShareAlike.
-
-    Credit alone is not a licence: ShareAlike attaches to the video built from the audio, and the
-    channel has no delivery route that satisfies it. The guard sits before the cut so a chapter
-    that cannot air never becomes a file that looks ready to upload.
-    """
-    import aaqib_audio
-    assert aaqib_audio.PUBLISHABLE == ('CC0-1.0',), aaqib_audio.PUBLISHABLE
-    m = aaqib_audio.load() or {}
-    bysa = [k for k, v in m.items() if v.get('licence') == 'CC-BY-SA-4.0']
-    cc0 = [k for k, v in m.items() if v.get('licence') == 'CC0-1.0']
-    assert bysa, 'no CC BY-SA chapter in the manifest, so this test proves nothing'
-    aaqib_audio.refuse_unless_publishable(cc0[0])
-    try:
-        aaqib_audio.refuse_unless_publishable(bysa[0])
-    except SystemExit as exc:
-        assert 'ShareAlike' in str(exc) and 'Credit is not a licence' in str(exc), str(exc)
-    else:
-        raise AssertionError('a CC BY-SA chapter was allowed to build')
