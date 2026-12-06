@@ -160,6 +160,16 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
             if (ti['width'], ti['height']) != (1280, 720):
                 blockers.append('thumbnail is %sx%s, not 1280x720'
                                 % (ti['width'], ti['height']))
+            else:
+                # Same legibility rule thumb.py applies when it builds one. A thumbnail built by
+                # hand or copied from a video frame otherwise reaches the channel unchecked.
+                try:
+                    import thumbgate
+                    prob = thumbgate.problem(thumb)
+                except Exception as e:
+                    prob = 'could not be checked (%s)' % e
+                if prob:
+                    blockers.append('thumbnail %s' % prob)
         if dur and dur < 540:
             # A complete surah can still be short: Ar-Rahman runs 571 s and Al-Waqiah 566 s. The
             # slot wants roughly nine minutes or more, so the board says the length out loud.
