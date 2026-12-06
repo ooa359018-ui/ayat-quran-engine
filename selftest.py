@@ -316,6 +316,20 @@ def t_probe_holds_only_the_probe_slot():
         pause.FILE = old
 
 
+def t_sync_keeps_posts():
+    """A --force reset must not drop the rows logged since the last commit.
+
+    On Dec 6 a --force sync took posts.jsonl back to origin and the two 10 AM rows went with it;
+    they had to be logged again from the URLs. The reset now carries them over and says how many.
+    """
+    import sync
+    after = [{'platform': 'youtube', 'url': 'A', 'at': 't1'}]
+    keep = after + [{'platform': 'threads', 'url': 'B', 'at': 't2'}]
+    missing = sync.missing_rows(after, keep)
+    assert missing == [{'platform': 'threads', 'url': 'B', 'at': 't2'}], missing
+    assert sync.missing_rows(keep, keep) == [], 'nothing to add when the log already has the rows'
+
+
 def t_pool_runway():
     """A day costs twelve clips, not nine: the noon long asks for six.
 
@@ -1230,6 +1244,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('background guard', t_background_guard),
                  ('background disk guard', t_background_disk_guard),
                  ('pool runway counts the long', t_pool_runway),
+                 ('sync keeps logged posts', t_sync_keeps_posts),
                  ('caption needs a title', t_caption_needs_a_title),
                  ('a pause is not a gap', t_pause_is_not_a_gap),
                  ('probe holds the other slots', t_probe_holds_only_the_probe_slot),
