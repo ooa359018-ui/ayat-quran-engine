@@ -93,8 +93,12 @@ def t_caption_readback():
     assert captions.compare_caption(intended, intended) == 'caption matches'
     # The two shapes that reached live posts on Dec 5.
     for label, field, want in (
-            ('dropped title', captions.TAGS, 'missing'),
-            ('reversed', ''.join(intended.split())[::-1], 'reverse order'),
+            # The dropped-title field is now refused earlier and more bluntly: a caption with no
+            # title at all fails the title rule before the read-back comparison sees it.
+            ('dropped title', captions.TAGS, 'no title'),
+            # Reversed text now fails the title rule first: with no spaces the tag pattern
+            # swallows the whole string. Still refused, which is the point.
+            ('reversed', ''.join(intended.split())[::-1], 'no title'),
             ('duplicated tags', captions.TAGS + captions.TAGS, 'repeated')):
         try:
             captions.compare_caption(intended, field)
@@ -146,7 +150,11 @@ def t_queue_log():
 def t_log():
     import log_post
     for r in log_post.rows():
-        assert r.get('url'), 'post with no url: %r' % r
+        # A pause is a record, not a post: it carries its reason instead of a url.
+        if r.get('status') == 'paused':
+            assert r.get('reason'), 'pause with no reason: %r' % r
+        else:
+            assert r.get('url'), 'post with no url: %r' % r
         assert r.get('platform') in log_post.PLATFORMS, 'unknown platform: %r' % r
 
 
@@ -232,6 +240,51 @@ def t_background_guard():
         assert B._banned(probe), 'guard let %s through' % probe
     assert not B._banned('coverr-sunlight-through-trees-1'), 'guard mistook sunlight for lights'
     assert not B._banned('coverr-a-lake-near-a-forest-6426'), 'guard refused a nature clip'
+
+
+def t_caption_needs_a_title():
+    """A caption that is only hashtags, or written twice, must not pass.
+
+    Main, Dec 6: two Dec 5 posts went out with hashtags only and no title, and the Dec 4 12:05
+    caption came out duplicated and garbled. Both shapes are refused here, and the same check runs
+    in the writer, the slot preflight and the post log.
+    """
+    import captions
+    for bad in ('#قرآن #تلاوة #آيات #عبدالباسط #quran',
+                'سورة يس 1-5\nسورة يس 1-5',
+                'سورة يس 1-5 | تلاوة تريح القلب' * 2):
+        try:
+            captions.check_caption(bad, 'test')
+        except SystemExit:
+            continue
+        raise AssertionError('a caption with no usable title passed: %r' % bad[:50])
+    ok = 'سورة يس 1-5 | تلاوة تريح القلب | عبدالباسط عبدالصمد #قرآن #تلاوة'
+    assert captions.check_caption(ok, 'test') == ok
+
+
+def t_pause_is_not_a_gap():
+    """A deliberate pause must read as a pause on the board, not as a missing post or a failure.
+
+    Main, Dec 6: TikTok is paused for three days because it classes the account as automated. The
+    log records the reason; the board must not chase it as a gap, and the slot must not read as
+    partial because of it.
+    """
+    import tempfile, log_post, status
+    d = tempfile.mkdtemp()
+    old = log_post.LOG
+    log_post.LOG = os.path.join(d, 'posts.jsonl')
+    try:
+        log_post.pause({'platform': 'tiktok', 'kind': 'short', 'slot': '10:00',
+                        'until': '2026-12-09', 'reason': 'automated account'})
+        rec = log_post.rows()[-1]
+        assert rec['status'] == 'paused' and rec['reason'], rec
+        b = status.board(datetime.date.today())
+        row = [x for x in b if x['slot'] == '10:00'][0]
+        assert 'tiktok' in row['paused'], row
+        assert 'tiktok' not in row['missing'], row
+        assert row['state'] != 'partial', 'a pause made the slot read as partial: %r' % row['state']
+    finally:
+        log_post.LOG = old
 
 
 def t_pool_runway():
@@ -1063,6 +1116,8 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('background guard', t_background_guard),
                  ('background disk guard', t_background_disk_guard),
                  ('pool runway counts the long', t_pool_runway),
+                 ('caption needs a title', t_caption_needs_a_title),
+                 ('a pause is not a gap', t_pause_is_not_a_gap),
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
                  ('short duration gate', t_short_duration_gate),
