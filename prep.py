@@ -104,6 +104,31 @@ def stale_upload(video):
     return os.path.getmtime(master) > os.path.getmtime(video) + 5
 
 
+# Main, Dec 6: "Audio floor for a long is 64 kbps mono, and I would rather have 96. If a higher
+# audio rate cannot fit, the canvas and video bitrate come down, not the audio." The packer chooses
+# in that order, but a pack made any other way (pack_chunked.py, a hand-run ffmpeg) never met the
+# rule, and Ta-Ha sat at 34 kbps audio with a READY row because the only thing watching this was a
+# note nobody had to act on. A note is not a rule; this is.
+AUDIO_FLOOR_KBPS = 64
+AUDIO_TARGET_KBPS = 96
+
+
+def audio_floor_blocker(kind, audio_kbps):
+    """Why this audio rate may not ship, or None when it may.
+
+    The floor is Main's rule for the long. A short runs well above it, so the rule stays where he
+    put it rather than spreading to files he never named. An unreadable rate is not a refusal: the
+    loudness and audio-stream checks catch a file whose audio cannot be read at all.
+    """
+    if kind != 'long' or not audio_kbps:
+        return None
+    if audio_kbps < AUDIO_FLOOR_KBPS:
+        return ('audio is %dk, under the %dk floor Main set on Dec 6: the canvas and the video '
+                'rate give way to the recitation, never the other way round (repack it with '
+                'pack_upload.py)' % (audio_kbps, AUDIO_FLOOR_KBPS))
+    return None
+
+
 def stream_kbps(path):
     """(video_kbps, audio_kbps) as actually encoded, or (None, None) when it cannot be read.
 
@@ -206,8 +231,11 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
         vk, ak = stream_kbps(video)
         if vk and ak:
             notes.append('audio %dk video %dk' % (ak, vk))
-            if ak < 64:
-                notes.append('audio is under the 64k floor Main set on Dec 6')
+            low = audio_floor_blocker(kind, ak)
+            if low:
+                blockers.append(low)
+            elif ak < AUDIO_TARGET_KBPS:
+                notes.append('audio is under the 96k he would rather have: the size cap forced it down')
     audio = find_audio(video)
     if audio:
         ad = probe(audio)['duration']
