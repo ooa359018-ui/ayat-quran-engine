@@ -227,6 +227,29 @@ def t_status_slots():
     assert [s[1] for s in status.SLOTS] == ['short', 'short', 'long'], status.SLOTS
 
 
+def t_durable_deny():
+    """A sheet rejection survives a git reset.
+
+    The deny line is written into backgrounds.py, which is tracked, so sync.py --force can take it
+    back. On Dec 6 a clip rejected at 10:33 came back on the 10:36 sheet for that reason. The
+    durable file lives beside the pool, outside the repo, and denied_slugs() reads both.
+    """
+    import tempfile
+    import backgrounds
+    old = backgrounds.DENIED_FILE
+    try:
+        backgrounds.DENIED_FILE = tempfile.mktemp(suffix='.json')
+        assert backgrounds.deny_durable('pexels-9-test-clip') is True
+        assert backgrounds.deny_durable('pexels-9-test-clip') is False
+        assert 'pexels-9-test-clip' in backgrounds.denied_slugs()
+    finally:
+        try:
+            os.remove(backgrounds.DENIED_FILE)
+        except OSError:
+            pass
+        backgrounds.DENIED_FILE = old
+
+
 def t_clip_url_sources():
     """Every pool slug downloads from its own source, and the prefix is what decides it.
 
@@ -1258,6 +1281,7 @@ for name, fn in (('geom vertical+landscape', t_geom), ('word size per canvas', t
                  ('status slots', t_status_slots), ('status week view', t_status_week),
                  ('background guard', t_background_guard),
                  ('clip url per source', t_clip_url_sources),
+                 ('a sheet rejection survives a reset', t_durable_deny),
                  ('background disk guard', t_background_disk_guard),
                  ('pool runway counts the long', t_pool_runway),
                  ('sync keeps logged posts', t_sync_keeps_posts),
