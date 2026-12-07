@@ -125,3 +125,26 @@ It must, because the segments are milliseconds from each ayah's own start and sa
 where the ayah sits in the chapter. A timings file with no offsets is refused rather than guessed
 at: reading the segments as chapter time cut every ayah after the first in the wrong place, and the
 segments file still looked right.
+
+## Unassigned tails at ayah ends (Main, Dec 7)
+
+Unassigned speech in a gap is expected at ayah ends where the reciter holds the final madd; the
+renderer holds the previous word through the gap, so it is not a defect. Record the longest tail;
+do not gate on it.
+
+Why: build_surah.py draws one frame per word and, where the next word starts after the cursor,
+holds the previous word's image through the gap (line 210, "hold the previous word through the
+gap"). The word on screen during a tail is the word still being recited, which is correct. Both
+builds use this path (make_short.py shells out to build_surah.py; the long chain is
+build_long.sh -> make_part.py -> build_surah.py + render.py), and there is no ayah-level text mode
+and no word-highlight mode anywhere in the repo.
+
+Priority: the coverage tool and the union kernels sit at the bottom of the queue, below the redo
+queue. Do not run them on a chapter again unless the render path changes to ayah-level text or
+blanking between ayahs.
+
+If the final word's span ever needs to be accurate rather than relying on the renderer's hold, it
+is a one-line change in the build - extend the last word span to the next ayah's start - not an
+alignment problem. Do not build a second coverage tool for it.
+
+Measured with joins_check.py (repo), threshold 0.5 s of speech in a gap with no word span over it.
