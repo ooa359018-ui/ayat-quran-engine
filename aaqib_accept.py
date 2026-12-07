@@ -31,18 +31,20 @@ MIN_PAUSE = 0.12     # a pause must be at least this long to count
 AYAH_BAR = 500       # an ayah whose median residual against the recogniser is over this is
                      # REPORTED (the count above); it never fails a chapter - see the header.
 QUIET_FRACTION = 0.01  # quiet-word starts above this share of words fail the chapter (Main, Dec 7)
-# THE OWNER'S RULE, DEC 7 11:20, NOT YET APPLIED. Main recorded three conditions for a chapter:
-#   1. every ayah start sits on a detected onset;
-#   2. quiet-word starts stay under 1% of words;
-#   3. no gross join: an end over 1.5 s from any pause, a start over 800 ms off its onset, or a
-#      next ayah that begins before the one before it ends.
-# It is not applied here because condition 1 and the 800 ms start bound do not hold on the chapters
-# that already passed: measured against the nearest onset, ayah starts deviate by a median of
-# 35-78 ms and by up to 2.4 s, with 4, 1, 2 and 3 starts over 800 ms in 036, 056, 018 and 055. A
-# gate built on that would fail the clean chapters. So the 400 ms end bar still decides, the start
-# and end distributions are recorded beside it, and the rule waits for the owner's re-decision.
-# ASR is informational and never gates: whisper on tajweed, madd length and this register is not
-# evidence good enough to fail a chapter on.
+GROSS_END_MS = 1500   # a gross join: end this far from any measured pause
+GROSS_START_MS = 800  # a gross join: ayah start this far off its nearest onset
+# THE GATE, FINAL (Main, Dec 7 11:22). One condition decides a chapter, plus shape:
+#   quiet-word starts under 1% of words. It measures whether words land in silence, and it has been
+#   0 to 0.28% on every chapter looked at, good and bad; if it climbs, something is genuinely wrong.
+# RECORDED, NOT GATING:
+#   - the 400 ms end bar: it measures the held madd. A good chapter sits right under it (median
+#     155-271 ms, p90 243-316 ms) and a madd-heavy one crosses it without being wrong.
+#   - the start distribution, including its tail, which exists in accepted chapters too.
+#   - ASR coverage: whisper on tajweed, madd length and this register cannot carry a verdict.
+# FLAGGED, NOT ACCEPTED OR REJECTED BY THIS TOOL: a GROSS join (end more than 1.5 s from any
+# measured pause, or an ayah start more than 800 ms off its nearest onset). The owner's rule sends
+# those back for a targeted redo; a chapter carrying one is reported as needing that redo, and the
+# owner records the verdict.
 
 
 def die(msg):
@@ -381,7 +383,7 @@ def main():
         start_ms = None if g is None else g[2] * 1000.0
         joins.append((a_, b_, e, s, gap_ms, why, end_ms, start_ms))
     within = len(joins) - join_fail
-    print('JOINS  %d/%d land in a measured pause (bar %d ms)'
+    print('JOINS  %d/%d land inside the %d ms bar (recorded, not gating)'
           % (within, len(joins), bar))
     for (a_, b_, e, s, gap_ms, why, end_ms, start_ms) in joins:
         if why:
@@ -391,6 +393,21 @@ def main():
     if ends:
         print('ENDS   last word to nearest pause: median %+.0f ms  p90 %+.0f ms  max %+.0f ms  '
               '(recorded)' % (_median(ends), _pct(ends, 90), max(ends, key=abs)))
+    gross = []
+    for (a_, b_, e, s, gap_ms, why, end_ms, start_ms) in joins:
+        if end_ms is not None and end_ms > GROSS_END_MS:
+            gross.append((a_, b_, 'end %.0f ms' % end_ms))
+        elif start_ms is not None and abs(start_ms) > GROSS_START_MS:
+            gross.append((a_, b_, 'start %+.0f ms' % start_ms))
+        elif gap_ms < 0 and -gap_ms > GROSS_START_MS:
+            gross.append((a_, b_, 'overlap %.0f ms' % -gap_ms))
+    if gross:
+        print('GROSS  %d join(s) over %d ms end / %d ms start - needs a targeted redo before '
+              'acceptance: %s'
+              % (len(gross), GROSS_END_MS, GROSS_START_MS,
+                 ', '.join('%d->%d (%s)' % g for g in gross[:8])))
+    else:
+        print('GROSS  none over %d ms end / %d ms start' % (GROSS_END_MS, GROSS_START_MS))
 
     # 2b. starts: where the next ayah's first word sits against the audio, per join. Reported next
     # to the end errors because a chapter can fail the end bar on every join and still change its
@@ -532,9 +549,10 @@ def main():
                     print('  %-22s word %2d at %7.2f s: not in a silence; needs --asr for a '
                           'drift number' % (label, i, tc))
 
-    ok = (not bad) and join_fail == 0 and not quiet_fail
-    print('VERDICT %s (audio %.1f s, %d ayahs, %d word starts)'
-          % ('PASS' if ok else 'FAIL', total, len(spans), len(starts)))
+    ok = (not bad) and not quiet_fail
+    print('VERDICT %s (audio %.1f s, %d ayahs, %d word starts)%s'
+          % ('PASS' if ok else 'FAIL', total, len(spans), len(starts),
+             '' if not gross else '  GROSS %d join(s) need a redo' % len(gross)))
 
     # The report aaqib_cache.py reads. Without it an acceptance had nothing to point at: the gate
     # printed its verdict and the cache waited for a JSON nobody wrote, so no chapter could ever
@@ -544,7 +562,9 @@ def main():
            'bar_ms': bar, 'passed': bool(ok), 'audio': os.path.abspath(audio),
            'audio_dur': round(total, 3), 'ayahs': len(spans), 'words': len(starts),
            'joins_ok': within, 'joins_total': len(joins),
-           'gross_joins': None,  # the owner's gross-join rule is not applied; see the header
+           'gross_joins': len(gross), 'gross_end_ms': GROSS_END_MS,
+           'gross_start_ms': GROSS_START_MS,
+           'gross_list': ['%d->%d %s' % g for g in gross],
            'ends_median_ms': None if not ends else round(_median(ends), 1),
            'ends_p90_ms': None if not ends else round(_pct(ends, 90), 1),
            'ends_max_ms': None if not ends else round(max(ends, key=abs), 1),
