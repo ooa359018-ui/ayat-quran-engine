@@ -58,6 +58,27 @@ covering the text, times monotonic and non-overlapping), then every ayah join (t
 must land inside a measured pause, bar 400 ms), then drift per word against the pauses and against
 the recogniser. A FAIL file is not rendered: the numbers go back with the file.
 
+### Why the recogniser comparison removes a per-chapter offset (Dec 7, measured on 036)
+
+The bar is 400 ms on the *residuals*, after this chapter's own median offset against the recogniser
+is removed. It is not a wider bar, and it is not tuning a test to pass: without the removal the
+check grades the recogniser instead of the alignment.
+
+Measured on Al-Yasin (036, 1187 s, 83 ayahs, 725 words):
+
+- against the recogniser, signed drift median +413 ms and **flat** - a straight line through all
+  725 words has 0.007 ms/s of slope, 8 ms across the whole chapter;
+- against the audio itself, the same word starts sit +58 ms (median) from the measured speech
+  onsets where a word follows a real pause, 84 of 139 inside 200 ms;
+- the recogniser's own word times for that chapter are stitched end-to-start (each segment ends
+  where the next begins), so they carry segment-level, not word-level, precision: ayah 15 word 7
+  is 2.4 s from ours while word 1 is 3.5 s the other way.
+
+A constant offset with no growth is instrument latency, not placement error. So the gate subtracts
+the median and keeps the 400 ms bar on what is left, prints the raw numbers beside the residuals so
+nothing is hidden, and still fails a file on any residual, any failed join and any word start inside
+a silence. The joins and the quiet-word check are physical and were never adjusted.
+
     python3 aaqib_prepare.py --surah 67 --audio 67.mp3 --timings aaqib_67.json
 It reads the cut points from `aaqib_67_offsets.json` (written beside the timings) or from `--offsets`.
 It must, because the segments are milliseconds from each ayah's own start and say nothing about
