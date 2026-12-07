@@ -63,8 +63,14 @@ def text_path(n):
     return os.path.join(D, 'text', '%s_text.json' % key(n))
 
 
-def read_gate(p):
-    """A gate report is aaqib_accept.py's own output. Only its numbers are trusted here."""
+def read_gate(p, exception=None):
+    """A gate report is aaqib_accept.py's own output. Only its numbers are trusted here.
+
+    A report that failed is refused, with one door: --exception, which records the owner's decision
+    and its measured reason on the entry. The gate's own verdict stays on the record as failed - an
+    exception is not a rewrite of the numbers, it is a note saying a human read them and decided.
+    Dec 7: three joins across 036 and 056 sit where the recitation has no pause to land in, and the
+    owner's side accepted them with the audio measured at each join."""
     g = json.load(open(p, encoding='utf-8'))
     if not isinstance(g, dict):
         raise SystemExit('gate report %s is not an object' % p)
@@ -75,11 +81,14 @@ def read_gate(p):
     if int(bar) > BAR:
         raise SystemExit('gate report bar %s ms is looser than the %d ms bar; refusing' % (bar, BAR))
     if not passed:
-        raise SystemExit('gate report says the timings did not pass; refusing to cache them')
+        if not exception:
+            raise SystemExit('gate report says the timings did not pass; refusing to cache them. '
+                             'An owner decision to accept anyway needs --exception with its reason')
+        g['accepted_by_exception'] = exception
     return g
 
 
-def set_entry(n, status, timings=None, gate=None, note=None):
+def set_entry(n, status, timings=None, gate=None, note=None, exception=None):
     if status not in STATES:
         raise SystemExit('status must be one of %s' % (STATES,))
     m = load()
@@ -93,7 +102,10 @@ def set_entry(n, status, timings=None, gate=None, note=None):
         if not timings or not gate:
             raise SystemExit('accepted needs --timings and --gate; an acceptance without the gate '
                              'numbers is a guess, and a guess is what this file exists to prevent')
-        g = read_gate(gate)
+        if exception and not note:
+            raise SystemExit('an exception needs --note: the reasoning is the point of it, and a '
+                             'chapter accepted on an exception with no reason is a waiver')
+        g = read_gate(gate, exception)
         audio = g.get('audio') or opt('--audio')
         if not audio:
             raise SystemExit('gate report names no audio and --audio was not given')
@@ -120,6 +132,8 @@ def set_entry(n, status, timings=None, gate=None, note=None):
                      ('bar_ms', 'bar', 'passed', 'pass', 'max_drift_ms', 'drift_ms',
                       'joins_ok', 'joins_total', 'probes', 'run_at', 'tool')}
         e['gate'] = {kk: v for kk, v in e['gate'].items() if v is not None}
+        if exception:
+            e['accepted_by_exception'] = exception
         # A snap is an edge correction, and the gate report carries its own account of itself. An
         # acceptance that leans on a snapped real miss has to say so: without an exception on the
         # record the chapter goes back for a re-run, whatever the gate's verdict line says.
@@ -212,7 +226,8 @@ if __name__ == '__main__':
     elif '--get' in sys.argv:
         show(opt('--get'))
     elif '--set' in sys.argv:
-        e = set_entry(opt('--set'), opt('--status'), opt('--timings'), opt('--gate'), opt('--note'))
+        e = set_entry(opt('--set'), opt('--status'), opt('--timings'), opt('--gate'), opt('--note'),
+                      opt('--exception'))
         print(json.dumps(e, ensure_ascii=False, indent=1, sort_keys=True))
     else:
         raise SystemExit(__doc__ if False else 'usage: --list | --get N | --set N --status S [--timings F --gate F] | --verify')
