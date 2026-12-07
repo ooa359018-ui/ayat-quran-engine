@@ -182,7 +182,7 @@ def listing():
 
 def verify():
     m = load()
-    bad, ok = [], 0
+    bad, ok, exceptions = [], 0, []
     for k, e in sorted(m.items()):
         if k.startswith('_'):
             continue
@@ -207,10 +207,18 @@ def verify():
         if bar is None or int(bar) > BAR:
             bad.append('%s: accepted at bar %s' % (k, bar))
         if g.get('passed', g.get('pass')) is not True:
-            bad.append('%s: accepted without a passing gate' % k)
+            # An owner exception is not a silent pass: set_entry only writes one with a reason, and
+            # the gate's own verdict stays failed on the entry. So it is reported as an exception,
+            # not as a bad chapter - and an entry that claims neither stays bad.
+            if e.get('accepted_by_exception') and e.get('note'):
+                exceptions.append('%s: %s' % (k, e['accepted_by_exception']))
+            else:
+                bad.append('%s: accepted without a passing gate' % k)
         if not bad or bad[-1].split(':')[0] != k:
             ok += 1
     print('accepted chapters: %d' % ok)
+    for x in exceptions:
+        print('EXCEPTION ' + x)
     if bad:
         for b in bad:
             print('BAD ' + b)
