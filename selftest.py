@@ -1485,7 +1485,8 @@ def t_aaqib_accept_start_gap():
     assert abs(g[2]) < 0.001, 'a start on the measured onset did not read as zero: %r' % (g,)
     g = A.start_gap(134.5, 136.90, sil, ons)
     assert abs(g[2] - 0.60) < 0.001, 'a start 600 ms after the onset did not read as 600: %r' % (g,)
-    assert A.start_gap(134.5, 136.9, [], ons) is None, 'no pause at all still produced a number'
+    assert A.start_gap(134.5, 136.9, sil, []) is None, 'no onset at all still produced a number'
+    assert A.start_gap(134.5, 136.9, [], ons) is not None, 'the onset distance needs no pause'
 
 
 def t_aaqib_accept_shape():
