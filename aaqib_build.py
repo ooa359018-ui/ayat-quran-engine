@@ -49,7 +49,12 @@ TREE = os.path.join(D, 'tests', TAG)
 M = os.path.join(TREE, 'surah%d' % S)
 os.makedirs(M, exist_ok=True)
 for name, target in (('pool', os.path.join(D, 'pool')),
-                     ('AmiriQuran.ttf', os.path.join(D, 'AmiriQuran.ttf'))):
+                     ('AmiriQuran.ttf', os.path.join(D, 'AmiriQuran.ttf')),
+                     # The frame gate reads its approvals from AYAT_DIR, and this build runs with
+                     # AYAT_DIR pointed at the test tree, so without this link every aaqib build
+                     # waits forever for a look that has already been recorded.
+                     ('frame_approvals.json', os.path.join(D, 'frame_approvals.json')),
+                     ('deny.json', os.path.join(D, 'deny.json'))):
     link = os.path.join(TREE, name)
     if not os.path.exists(link) and os.path.exists(target):
         os.symlink(target, link)
@@ -139,7 +144,7 @@ if TIMINGS:
         side = TIMINGS[:-5] + '_asr.json'
         if os.path.exists(side):
             asr = side
-    if asr:
+    if asr and cmd:
         cmd += ['--asr', asr]
     if cmd:
         r = subprocess.run(cmd)
@@ -223,7 +228,8 @@ if _prep_current():
     print('  prep cached: frames, audio and timeline newer than the ayah wavs')
 else:
     r = subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(A1), '1.0',
-                        str(A0), str(A1), 'test'], env=env)
+                        str(A0), str(A1), 'test']
+                       + (['--no-basmala'] if '--no-basmala' in sys.argv else []), env=env)
     if r.returncode:
         die('prep failed')
 r = subprocess.run([sys.executable, os.path.join(HERE, 'make_part.py'), str(S), str(A1), str(A0),
