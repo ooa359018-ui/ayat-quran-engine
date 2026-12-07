@@ -127,6 +127,56 @@ def join_verdict(e, s, sil, tol, min_pause=MIN_PAUSE):
     return None
 
 
+def _median(v):
+    v = sorted(v)
+    n = len(v)
+    if not n:
+        return 0.0
+    return v[n // 2] if n % 2 else (v[n // 2 - 1] + v[n // 2]) / 2.0
+
+
+def _pct(v, p):
+    """Nearest-rank percentile, no interpolation: with 30-100 joins the exact rank is not the
+    point, and interpolation would print a number no join actually had."""
+    v = sorted(v)
+    if not v:
+        return 0.0
+    return v[min(len(v) - 1, max(0, int(round((p / 100.0) * (len(v) - 1)))))]
+
+
+def start_gap(e, s, sil, ons, min_pause=MIN_PAUSE):
+    """Where the next ayah's first word sits against the audio that follows the pause.
+
+    join_verdict says where the last word of an ayah ENDS. This says where the text changes,
+    which is what a viewer sees. For the pause the join lands in, return (pause_end, first audio
+    onset after it, the next ayah's start minus that onset). The pause-end to onset distance is a
+    sanity number, because the two detectors should agree to a frame. The number that matters is
+    the next ayah's start against the measured onset: positive means the text arrives after the
+    ayah is heard, negative means the text changes before it. Main, Dec 7: an end that lands early
+    is invisible, a start that lands early is a visible jump, so this is the number that decides
+    whether a 400-600 ms end error is a held madd or real drift.
+
+    Pure, so selftest can cover it without audio."""
+    near = None
+    for (q0, q1) in sil:
+        if q1 - q0 < min_pause:
+            continue
+        d = 0.0 if q0 <= e <= q1 else min(abs(e - q0), abs(e - q1))
+        if near is None or d < near[0]:
+            near = (d, q0, q1)
+    if near is None:
+        return None
+    _, q0, q1 = near
+    o = None
+    for t in ons:
+        if t >= q1 - 0.03:
+            o = t
+            break
+    if o is None:
+        return None
+    return (q1, o, s - o)
+
+
 def asr_residuals(pairs, ayah_bar=AYAH_BAR):
     """(bias, per-ayah medians, ayahs over the bar) for (ayah, word, aligned_s, recognised_s).
 
@@ -321,6 +371,22 @@ def main():
             print('  ! join %d->%d: last word ends at %.2f s, next starts at %.2f s, gap %+.0f ms: %s'
                   % (a, b, e, s, gap_ms, why))
 
+    # 2b. starts: where the next ayah's first word sits against the audio, per join. Reported next
+    # to the end errors because a chapter can fail the end bar on every join and still change its
+    # text exactly on the syllable. This number does not gate: it is the measurement that decides
+    # whether the end bar is measuring a held madd or real drift, and that call is the owner's.
+    sg = []
+    for (a, b, e, s, gap_ms, why) in joins:
+        g = start_gap(e, s, sil, ons)
+        if g:
+            sg.append((a, b, g[2]))
+    se = [x[2] for x in sg]
+    if sg:
+        print('STARTS %d joins: next ayah starts vs measured onset  median %+.0f ms  p90 %+.0f ms  '
+              'max %+.0f ms' % (len(sg), _median(se), _pct(se, 90), max(se, key=abs)))
+        worst = sorted(sg, key=lambda x: -abs(x[2]))[:3]
+        print('  worst: ' + ', '.join('%d->%d %+.0f ms' % (a, b, v) for a, b, v in worst))
+
     # 3. words that start while the audio is quiet. A word cannot begin inside a silence: if one
     # does, the timings and the audio disagree by at least the length of that silence, which is a
     # real failure and needs no reference to anything else. This is the only pause-based statement
@@ -460,6 +526,10 @@ def main():
            'bar_ms': bar, 'passed': bool(ok), 'audio': os.path.abspath(audio),
            'audio_dur': round(total, 3), 'ayahs': len(spans), 'words': len(starts),
            'joins_ok': len(joins) - join_fail, 'joins_total': len(joins),
+           'starts_n': len(sg),
+           'starts_median_ms': None if not sg else round(_median(se), 1),
+           'starts_p90_ms': None if not sg else round(_pct(se, 90), 1),
+           'starts_max_ms': None if not sg else round(max(se, key=abs), 1),
            'quiet_bad': len(inside), 'quiet_share': round(quiet_share, 5),
            'quiet_bar': QUIET_FRACTION, 'shape_problems': len(bad),
            'asr_fail': asr_fail, 'asr_informational': True,
