@@ -55,8 +55,9 @@ window plan without a GPU, which is how the first GPU minute is not spent debugg
 
 This must print PASS first. It checks the shape (every ayah once, word indices contiguous and
 covering the text, times monotonic and non-overlapping), then every ayah join (the last word's end
-must land inside a measured pause, bar 400 ms), then drift per word against the pauses and against
-the recogniser. A FAIL file is not rendered: the numbers go back with the file.
+must land inside a measured pause, bar 400 ms), then word starts against the measured silences
+(fail above 1% of word starts), and prints the recogniser comparison as information. A FAIL file is
+not rendered: the numbers go back with the file.
 
 ### Why the recogniser comparison removes a per-chapter offset (Dec 7, measured on 036)
 
@@ -87,16 +88,36 @@ times are stitched end-to-start - each segment ends where the next begins - so i
 they disagree with each other by seconds (036 ayah 15: word 1 is 3.5 s one way, word 7 is 2.4 s the
 other). A per-word bar against that instrument grades its noise and rejects correct files.
 
-So pass/fail now comes from:
+### The gate, final (Dec 7): shape, joins and quiet words
 
-- shape, every ayah join and every word start inside a silence - physical, measured against the
-  audio, and the hard gates;
-- one ASR check: any ayah whose **median** residual is over 500 ms fails the chapter. One bar, the
-  same for every chapter. An ayah median that far out is a boundary in the wrong place, which is the
-  defect worth catching; a single word's noise is not.
+The per-ayah ASR bar above lasted one round. It failed 036, 018, 055 and 056 again, and the numbers
+said why: 036's ayahs 12 and 15 came back at +3.5 s and -4.4 s median while the joins on both sides
+of them passed, and 055's ayah 64 at -3.8 s with 77 of 77 joins clean. A four-second median inside an
+ayah whose boundaries are perfect is the recogniser losing its place in that ayah, not the aligner
+drifting. The ASR files were deliberately unchanged in that round, so no re-alignment could have
+moved them.
 
-Every report still prints the raw word-level numbers (median, p95, max, count over 400 ms) beside the
-per-ayah medians, so the aggregation hides nothing.
+Final gate, decided on the owner's side:
+
+- **shape** - every ayah once, word indices contiguous and covering the text, times monotonic and
+  non-overlapping. Any problem fails the chapter.
+- **joins** - the last word's end must land inside the measured pause before the next ayah starts,
+  400 ms bar. Absolute: any join out fails the chapter, and that join goes back to the aligner.
+- **quiet words** - a word start inside a measured silence fails only above **1% of word starts**.
+  Two in 725 (0.28%) is the detector catching a breath, not a broken boundary, and it is not worth
+  blocking a chapter for.
+- **ASR** - reported on every chapter, never gating. The raw numbers, the residual median, p95, max
+  and the per-ayah medians all print, with a line saying the comparison is informational because the
+  recogniser's word times are unreliable inside an ayah.
+
+Why the split: shape, joins and quiet words are statements about the audio that need no second
+opinion. The ASR comparison needs one - it is only as good as the recogniser's word times, and those
+are stitched end-to-start. A gate that fails correct files is measuring itself, and this one was
+given two rounds to show otherwise.
+
+Under this gate, on the 06:15 refined files: 018 PASS (109/109 joins, quiet 2 of 1579), 055 PASS
+(77/77, quiet 0 of 351), 036 FAIL (joins 18->19 and 73->74), 056 FAIL (join 25->26, last word ends
+490 ms off a 400 ms bar).
 
     python3 aaqib_prepare.py --surah 67 --audio 67.mp3 --timings aaqib_67.json
 It reads the cut points from `aaqib_67_offsets.json` (written beside the timings) or from `--offsets`.
