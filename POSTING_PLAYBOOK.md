@@ -80,6 +80,12 @@ Measured Dec 6: upload of the 2.4 MB 17.8 s short completed from the Egyptian eg
 minutes; the dialog held one video, duration 18 s, 1080 px wide, readyState 4, Post enabled. Nothing
 was published in that test. The Dec 5 posts on this account were text plus a YouTube link, no video.
 
+**Measured Dec 7, 10:17.** The 18.8 MB / 44.6 s Mujawwad short attached with one `upload-file`
+on the Add media ref, and Post went from disabled to enabled 172 s later. A Post button that stays
+disabled for two to three minutes is the upload still running, not a failure: poll it and leave the
+media alone. Removing and re-attaching to "fix" it cost five minutes on this slot and changed
+nothing. No file picker appeared on this run, so no escape was needed before the click.
+
 
 ## YouTube (@ayat_tilawa_quran)
 
