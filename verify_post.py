@@ -1,5 +1,10 @@
 # Prove a post is really live, and that it is ours, before it goes in the log or the digest.
 #   python3 verify_post.py URL [URL ...] [--json] [--caption-file FILE] [--no-account]
+#   python3 verify_post.py --claims-file CLAIMS.txt
+#       reads the video's own Studio claims page (studio.youtube.com/video/ID/claims, read with
+#       read_page --format text) and reports CLAIMED with the claimant, the matched content and
+#       the range, or NO CLAIM. A claim is invisible from outside, so this Studio read is the
+#       only evidence there is. Exit 1 on CLAIMED: a claimed upload must not read as clean.
 #   python3 verify_post.py URL --file UPLOADED_FILE [--live SECONDS] [--thumb THUMB.JPG]
 #       checks the published length against the file we sent, so a truncated upload fails.
 #       --live is the uploaded length as YouTube Studio shows it, for when the player
@@ -280,8 +285,54 @@ def caption_problem(rec, intended):
     return None
 
 
+# --- copyright claims ------------------------------------------------------
+# Studio's claims page for one video, as text, carries the claim block in this shape:
+#   Claim: Ar-Rahman
+#   Claim details
+#   Ar-Rahman
+#   Abdel Basset Abdel Samad
+#   Found in
+#   0:00 - 0:21
+#   Type
+#    Copyright - Audio
+#   Claimants
+#   Injaz Teqani
+#   on behalf of Injaz Digital
+#   Impact on video
+# The claimant sits between "Claimants" and "Impact on video"; the content sits on the lines just
+# above "Found in"; the range is the line after it. A video with no claim has no "Claimants" block.
+STOP_AFTER_CLAIMANT = ('impact on video', 'impact on channel', 'what you can do', 'take action')
+
+
+def claims_from_page(text):
+    """(claimed, claimant, content, found) from a Studio claims-page text dump."""
+    lines = [l.strip() for l in (text or '').splitlines()]
+    low = [l.lower() for l in lines]
+    if not any(l.startswith('claimants') for l in low):
+        return False, None, None, None
+    i = next(n for n, l in enumerate(low) if l.startswith('claimants'))
+    claimant = []
+    for l in lines[i + 1:]:
+        if l.lower() in STOP_AFTER_CLAIMANT:
+            break
+        if l:
+            claimant.append(l)
+    found = None
+    content = None
+    for n, l in enumerate(low):
+        if l == 'found in' and n + 1 < len(lines):
+            found = lines[n + 1] or None
+            # the player timestamp ("0:00 / 0:22") sits between the heading and the content
+            above = [x for x in lines[max(0, n - 4):n]
+                     if x and not re.match(r'^\d+:\d+(?::\d+)?\s*/\s*\d+:\d+', x)]
+            content = ' - '.join(above) if above else None
+            break
+    return True, ' '.join(claimant) or None, content, found
+
+
 def main(argv):
     urls, cap_file, as_json = [], None, '--json' in argv
+    claims_file = None
     expect = '--no-account' not in argv
     local_file, live_given, thumb_file = None, None, None
     i = 1
@@ -289,6 +340,8 @@ def main(argv):
         a = argv[i]
         if a == '--caption-file' and i + 1 < len(argv):
             cap_file = argv[i + 1]; i += 2; continue
+        if a == '--claims-file' and i + 1 < len(argv):
+            claims_file = argv[i + 1]; i += 2; continue
         if a == '--file' and i + 1 < len(argv):
             local_file = argv[i + 1]; i += 2; continue
         if a == '--thumb' and i + 1 < len(argv):
@@ -302,9 +355,19 @@ def main(argv):
         if not a.startswith('--'):
             urls.append(a)
         i += 1
-    if not urls:
+    if not urls and not claims_file:
         print(__doc__)
         return 2
+    claim = None
+    if claims_file:
+        with open(claims_file, encoding='utf-8') as f:
+            claimed, claimant, content, found = claims_from_page(f.read())
+        claim = {'platform': 'claims', 'url': claims_file, 'ok': not claimed, 'http': '-',
+                 'state': 'CLAIMED' if claimed else 'NO CLAIM', 'claimed': claimed,
+                 'claimant': claimant, 'content': content, 'found': found}
+        if claimed:
+            claim['detail'] = 'claimant: %s | content: %s | matched: %s' % (
+                claimant or 'unreadable', content or 'unreadable', found or 'unreadable')
     intended = None
     if cap_file:
         with open(cap_file, encoding='utf-8') as f:
@@ -358,6 +421,8 @@ def main(argv):
                 r['ok'] = False
                 r['state'] = 'caption mismatch'
                 r['detail'] = p
+    if claim:
+        recs.append(claim)
     if as_json:
         print(json.dumps(recs, ensure_ascii=False))
     else:
