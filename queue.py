@@ -29,6 +29,22 @@ def day(s=None):
     return datetime.date.fromisoformat(s) if s else datetime.date.today()
 
 
+# Arabic orthography, twice now, has made a comparison quietly miss. A posted title is written the
+# way a reader wants to see it - "الرَّحۡمَٰن", with harakat, a sukun and a superscript alef - while the
+# rotation stores the plain name, "الرحمن". Comparing the two literally says they are different
+# surahs, so a long that had just shipped looked unused and the queue proposed it again for the next
+# day. The first time this class bit us it was a different comparison and the same cause. Strip the
+# marks before any name is compared, and compare names through this function only.
+_AR_MARKS = dict.fromkeys(
+    list(range(0x0610, 0x061B)) + list(range(0x064B, 0x0660)) + [0x0670] +
+    list(range(0x06D6, 0x06EE)) + [0x0640])
+
+
+def norm_name(s):
+    """A surah name with its diacritics, tatweel and Quranic annotation marks removed."""
+    return (s or '').translate(_AR_MARKS)
+
+
 def long_posts():
     """Every long post in the log as (date, surah name as written in the title)."""
     import log_post
@@ -80,7 +96,9 @@ def pick(d, date):
         k = sum(1 for i in range((date - start).days)
                 if (start + datetime.timedelta(days=i + 1)).weekday() != 4)
         k = max(1, k)
-    fresh = [e for e in d['rotation'] if e['n'] not in used and e['name'] not in before]
+    before_n = {norm_name(x) for x in before}
+    fresh = [e for e in d['rotation']
+             if e['n'] not in used and norm_name(e['name']) not in before_n]
     if not fresh:
         return None                               # rotation exhausted: add surahs, do not repeat
     if k > len(fresh):
