@@ -99,7 +99,10 @@ def words(a):
         # its first four words and the render still looked fine, just short.
         head = tuple(bare(w) for w in ws[:4])
         if head == BASMALA:
-            ws = ws[4:]
+            # Al-Fatiha's ayah 1 IS the basmala, so stripping it would leave the ayah with no
+            # words at all. Strip only when something follows the four basmala words.
+            if len(ws) > 4:
+                ws = ws[4:]
         elif head and head[0].startswith('بسم'):
             die('ayah 1 starts with a basmala that is not the four words this strips: %r' % (ws[:4],))
     return ws
