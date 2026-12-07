@@ -120,6 +120,24 @@ def join_verdict(e, s, sil, tol, min_pause=MIN_PAUSE):
     return None
 
 
+def asr_residuals(pairs, ayah_bar=AYAH_BAR):
+    """(bias, per-ayah medians, ayahs over the bar) for (ayah, word, aligned_s, recognised_s).
+
+    The bias is the median signed difference over the chapter, because the recogniser's own
+    latency is constant within a chapter (measured: +352 to +443 ms on four chapters, flat across
+    a 1187 s file). What is left is judged per AYAH, not per word: its word times are stitched
+    end-to-start, so a single word can be seconds out while the ayah as a whole is right.
+    """
+    signed = sorted((t - u) * 1000.0 for _, _, t, u in pairs)
+    if not signed:
+        return 0.0, {}, []
+    bias = signed[len(signed) // 2]
+    per = {}
+    for a, i, t, u in pairs:
+        per.setdefault(a, []).append((t - u) * 1000.0 - bias)
+    med = {a: sorted(v)[len(v) // 2] for a, v in per.items()}
+    return bias, med, sorted(a for a, m in med.items() if abs(m) > ayah_bar)
+
 def check_shape(timings, text, surah, audio_dur=None, offsets=None):
     """Return (problems, ayah_rows). Anything in problems is fatal."""
     bad = []
@@ -342,9 +360,9 @@ def main():
             # gate that fails every correct file measures the recogniser and not the alignment.
             # The raw numbers are still printed, and the joins, the quiet-word check and the
             # onsets in the audio are untouched: those are physical and stand on their own.
+            asr_bias, ayah_med, ayah_bad = asr_residuals(pairs)
             signed = sorted((t - u) * 1000.0 for _, _, t, u in pairs)
             raw = sorted(abs(x) for x in signed)
-            asr_bias = signed[len(signed) // 2]
             resid = sorted(abs(x - asr_bias) for x in signed)
             over = [p for p in pairs if abs((p[2] - p[3]) * 1000.0 - asr_bias) > bar]
             # The pass/fail question is per AYAH, not per word: the recogniser's word times are
@@ -352,11 +370,6 @@ def main():
             # (036 ayah 15: word 1 3.5 s one way, word 7 2.4 s the other). A per-word bar grades
             # that noise and rejects correct files; an ayah whose median is out is a boundary in
             # the wrong place, which is what we actually care about.
-            per_ayah = {}
-            for (a, i, t, u) in pairs:
-                per_ayah.setdefault(a, []).append((t - u) * 1000.0 - asr_bias)
-            ayah_med = {a: sorted(v)[len(v) // 2] for a, v in per_ayah.items()}
-            ayah_bad = sorted(a for a, m in ayah_med.items() if abs(m) > AYAH_BAR)
             asr_fail = len(ayah_bad)
             drift = {'median_ms': int(raw[len(raw) // 2]),
                      'p95_ms': int(raw[int(len(raw) * 0.95)]), 'max_ms': int(raw[-1]),
