@@ -2058,6 +2058,21 @@ def t_the_pick_is_gated_before_the_render():
     assert 'denied in code since it was picked' in fc, 'the gate trusts a cached pick'
 
 
+def t_claims_page_that_names_no_claimant_still_reads_claimed():
+    """Studio has two shapes for the claims page. The one with no "Claimants" block states it in a
+    sentence and a plain row of content / artist / type; reading that as no claim printed NO CLAIM
+    over a claimed video on Dec 7 (7G-mFBPkmB8), which is the one error the check exists to stop."""
+    import verify_post as V
+    claimed, claimant, content, kind = V.claims_from_page(
+        "Claim overview\nWhat happened\nCopyright-protected content was found on this video\n"
+        "No impact to video's reach\nClaim\nType\nAl rahman\n"
+        "Sheikh Abdel Basset Abdussamad\nCopyright")
+    assert claimed is True, 'a page saying content was found must read as claimed'
+    assert claimant == 'Sheikh Abdel Basset Abdussamad', claimant
+    assert content == 'Al rahman', content
+    assert V.claims_from_page('Claim overview\nNo claims found')[0] is False, \
+        'a page with no claim sentence must read as no claim'
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -2143,7 +2158,9 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the palette tripwire flags a red block', t_the_palette_tripwire_flags_a_red_block),
                  ('the pick is gated before the render', t_the_pick_is_gated_before_the_render),
                  ('the ASR gate judges the ayah, not the word',
-                  t_asr_gate_judges_the_ayah_not_the_word))
+                  t_asr_gate_judges_the_ayah_not_the_word),
+                 ('a claims page with no claimant block still reads claimed',
+                  t_claims_page_that_names_no_claimant_still_reads_claimed))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
