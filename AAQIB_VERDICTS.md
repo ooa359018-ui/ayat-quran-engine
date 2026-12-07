@@ -1,0 +1,33 @@
+# Aaqib verdicts - index
+
+The verdict itself lives in the chapter's Drive folder as `verdict.md`, so the alignment agent and
+this side read the same file. This page is the index only: one line per chapter, its state, and
+where to read the rest. Do not copy the content here; two copies drift.
+
+## The gate (Main, Dec 7, final)
+
+A chapter is accepted when both hold: quiet-word rate under 1%, and no gross join left unfixed.
+Shape must be clean. Distance-to-pause stays a diagnostic.
+Unassigned speech in a gap is NOT a gate. It is expected at ayah ends where the reciter holds the
+final madd; `build_surah.py` draws one frame per word and holds the previous word through the gap
+(line 210), so the word on screen during a tail is the word still being recited. Record the
+longest tail; do not gate on it, and do not run a coverage tool for it unless the render path
+changes to ayah-level text or blanking. Measured with `joins_check.py <chapter> [--min 0.5]`.
+
+## Chapters
+| chapter | state | quiet | longest unassigned tail | verdict |
+|---------|-------|-------|------------------------|---------|
+| 003 | ACCEPTED (Main, Dec 7) | 0.144% | 2.23 s (135->136), per the canonical file | https://drive.google.com/file/d/1mWS-ZtbucLb77q9M_adumxLxXZRFtzSF/view |
+| 004 | ACCEPTED (Main, Dec 7) | 0.294% | 1.95 s (51->52), per the canonical file | https://drive.google.com/file/d/1K5zBRTYWckzkLpyQn1Eixh0Gwz6RRfNI/view |
+| 018 | accepted (Main) | 0.13% | 1.75 s (14->15) | Drive folder 018 || 036 | accepted on a recorded exception | 0.28% | 7.28 s across five runs (72->73) | Drive folder 036 |
+| 055 | accepted (Main) | 0% | 2.25 s (54->55) | Drive folder 055 |
+| 056 | accepted on a recorded exception | 0% | not re-measured with joins_check | Drive folder 056 |
+
+The canonical files name the tails confirmed by direct measurement (three in 003, two in 004).
+A 0.5 s threshold run of `joins_check.py` lists more joins carrying a shorter tail - 14 in 003 and13 in 004 - which is a difference of threshold, not of finding. Tails do not gate, so the index
+takes the canonical numbers and the wider count stays in the measurement, not the verdict.
+
+003 and 004 were WAITING for one round while a second targeted redo came back byte-identical.
+Main accepted both on quiet rate, clean shape and starts on onsets, with the tails recorded as a
+measured property of the span data rather than a defect. No further redos on either.
+The coverage tool and the union kernels are at the bottom of the queue, below the redo queue.
