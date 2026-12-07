@@ -28,6 +28,32 @@ def geom(env_aspect):
     return json.loads(out)
 
 
+def t_asr_gate_judges_the_ayah_not_the_word():
+    """The recogniser check has to pass a correct file and fail a misplaced ayah.
+
+    Three cases, all through aaqib_accept.asr_residuals:
+      - a constant +400 ms lag on every word is the recogniser's latency, so no ayah is out;
+      - one word 2 s out inside an otherwise correct ayah is noise, and must not fail the chapter;
+      - an ayah whose whole placement is 700 ms out must fail it.
+    """
+    import aaqib_accept as AA
+    pairs = [(1, i, 10.0 + i + 0.4, 10.0 + i) for i in range(4)]
+    bias, med, bad = AA.asr_residuals(pairs)
+    assert abs(bias - 400) < 5, 'bias %r' % bias
+    assert not bad, 'a constant lag failed the chapter: %r' % bad
+
+    noisy = [(1, i, 10.0 + i + 0.4, 10.0 + i) for i in range(4)]
+    noisy[2] = (1, 2, 10.0 + 2 + 0.4 + 2.0, 10.0 + 2)
+    bias, med, bad = AA.asr_residuals(noisy)
+    assert not bad, 'one noisy word failed the chapter: %r' % bad
+
+    # the bias is the chapter's median, so a chapter needs a majority of good ayahs for the
+    # median to mean anything - five right and one out is the realistic shape
+    shifted = [(a, i, 10.0 * a + i, 10.0 * a + i) for a in range(1, 6) for i in range(4)]
+    shifted += [(6, i, 60.0 + i + 0.7, 60.0 + i) for i in range(4)]
+    bias, med, bad = AA.asr_residuals(shifted)
+    assert bad == [6], 'a misplaced ayah did not fail: %r' % bad
+
 def t_geom():
     cw, ch, w, h, cy, fs = geom('vertical')
     assert (cw, ch) == (1080, 1920), (cw, ch)
@@ -2115,7 +2141,9 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the cut estimate matches the built seconds', t_the_cut_estimate_matches_the_built_seconds),
                  ('the pool gate names a denied slug', t_pool_gate_names_a_denied_slug),
                  ('the palette tripwire flags a red block', t_the_palette_tripwire_flags_a_red_block),
-                 ('the pick is gated before the render', t_the_pick_is_gated_before_the_render))
+                 ('the pick is gated before the render', t_the_pick_is_gated_before_the_render),
+                 ('the ASR gate judges the ayah, not the word',
+                  t_asr_gate_judges_the_ayah_not_the_word))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
