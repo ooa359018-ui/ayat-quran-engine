@@ -68,6 +68,14 @@ button instead.
 5. Caption: click the composer textbox, then `form-input` the caption, then re-read for a fresh Post
    ref and click it. Verify the post at x.com/ayat_tilawa before logging it.
 
+**The picker is a trap (Dec 7).** Clicking "Add media" opens a native file picker that renders over
+the page and is invisible to the accessibility tree. With it open, Post accepts clicks and does
+nothing. The attach still works: `upload-file` on the "Add media" ref reports
+`consumed_by_page: true` while the picker is up. So: click Add media, upload, then
+`key-press --key escape` to dismiss the picker before clicking Post. Without the escape the composer
+sits there looking finished and never posts. Also: `find "Post"` matches the sidebar's Post button
+first, so take the Post ref from a `read-page --format ax` of the dialog.
+
 Measured Dec 6: upload of the 2.4 MB 17.8 s short completed from the Egyptian egress in about two
 minutes; the dialog held one video, duration 18 s, 1080 px wide, readyState 4, Post enabled. Nothing
 was published in that test. The Dec 5 posts on this account were text plus a YouTube link, no video.
@@ -79,6 +87,18 @@ Upload from studio.youtube.com home -> Create -> Upload videos. `/videos/upload`
 upload URLs both error. The in-page chunk upload (`chunk_upload.py`) attaches the file. Set title and
 description from the caption files, verify with `captions.py --compare`, set "not made for kids",
 publish public, then `verify_post.py`.
+
+**Then check the claim, every upload.** A copyright claim never shows outside Studio, so oEmbed and
+the watch page cannot see one. Open `studio.youtube.com/video/<id>/claims`, `read_page --format text`
+into a file, and run:
+
+    python3 verify_post.py --claims-file /tmp/claims.txt
+
+It prints `CLAIMED` with the claimant, the matched content and the range, or `NO CLAIM`, and exits 1
+on a claim so a claimed upload cannot read as clean. Dec 7: the 05:00 short came back
+`Injaz Teqani on behalf of Injaz Digital | Ar-Rahman - Abdel Basset Abdel Samad | 0:00 - 0:21`,
+audio claimed end to end while the source item is labelled CC0. Do not dispute or edit a claimed
+video; report the claimant to the owner.
 
 ## Uploading a file: the app has to say it took it
 
