@@ -309,6 +309,17 @@ def claims_from_page(text):
     lines = [l.strip() for l in (text or '').splitlines()]
     low = [l.lower() for l in lines]
     if not any(l.startswith('claimants') for l in low):
+        # A second shape of the same page: Studio sometimes shows no "Claimants" block at all and
+        # says it in a sentence instead, with a plain row of content / artist / type. Reading that
+        # as "no claim" printed NO CLAIM over a claimed video (7G-mFBPkmB8, Dec 7), which is the one
+        # error this check exists to prevent, so the sentence alone is enough to say claimed.
+        if any('copyright-protected content was found' in l for l in low):
+            hdr = next((n for n, l in enumerate(low) if l == 'type'), None)
+            row = [x for x in lines[hdr + 1:] if x][:3] if hdr is not None else []
+            content = row[0] if row else None
+            claimant = row[1] if len(row) > 1 else None
+            kind = row[2] if len(row) > 2 else None
+            return True, claimant, content, kind
         return False, None, None, None
     i = next(n for n, l in enumerate(low) if l.startswith('claimants'))
     claimant = []
