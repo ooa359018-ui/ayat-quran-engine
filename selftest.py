@@ -1472,6 +1472,22 @@ def t_aaqib_accept_join():
     assert A.join_verdict(136.4, 136.0, sil, 0.4), 'an ayah starting before the last ends was accepted'
 
 
+def t_aaqib_accept_start_gap():
+    # Where the text changes, not where the last word ends. A join whose next ayah starts on the
+    # measured onset must read as zero, and one whose next ayah starts 600 ms into speech must read
+    # as +600, so the number cannot be produced by the pause detector alone. Main asked for this
+    # measure on Dec 7 to decide whether a 400-600 ms end error is a held madd or real drift.
+    import aaqib_accept as A
+    sil = [(134.47, 136.28)]
+    ons = [100.0, 136.30, 140.0]
+    g = A.start_gap(134.5, 136.30, sil, ons)
+    assert g is not None, 'a join with a pause and an onset returned nothing'
+    assert abs(g[2]) < 0.001, 'a start on the measured onset did not read as zero: %r' % (g,)
+    g = A.start_gap(134.5, 136.90, sil, ons)
+    assert abs(g[2] - 0.60) < 0.001, 'a start 600 ms after the onset did not read as 600: %r' % (g,)
+    assert A.start_gap(134.5, 136.9, [], ons) is None, 'no pause at all still produced a number'
+
+
 def t_aaqib_accept_shape():
     # The shape gate is what stops a well-formed-looking timings file that carries chapter times
     # instead of ayah-relative ones. That mistake was in aaqib_prepare until Dec 6 and it cut every
@@ -2133,6 +2149,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('prep catches a stale browser copy', t_prep_stale_upload),
                  ('prep slot uses the stale guard', t_prep_uses_stale_upload),
                  ('aaqib ayah join gate', t_aaqib_accept_join),
+                 ('aaqib start gap', t_aaqib_accept_start_gap),
                  ('aaqib timings shape gate', t_aaqib_accept_shape),
                  ('aaqib cache needs a passing gate', t_aaqib_cache_gate),
                  ('uthmani text strips the basmala', t_quran_text_basmala),
