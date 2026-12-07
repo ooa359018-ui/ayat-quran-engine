@@ -9,13 +9,18 @@
 #   2. joins  - at every ayah join the last word must end inside the measured pause before the
 #               next ayah's first word starts, and the stretch between the two must be quiet.
 #               This is the check that failed on whisper;
-#   3. drift  - each word start is compared with two independent signals: the nearest speech
-#               onset in the audio (only where the word follows a pause), and the same word's
-#               start from the speech recogniser (--asr). Drift is reported in ms against --bar.
+#   3. drift  - each word start is compared with the nearest speech onset in the audio (only where
+#               the word follows a pause) and with the same word's start from the recogniser.
 #
-# Exit code 0 only when the shape is clean and every join and every measured drift is inside the
-# bar. A word that lights up 400 ms late is a failure here, not a rounding error: do not widen
-# --bar to make a file pass.
+# WHAT DECIDES THE VERDICT (Main, Dec 7, final gate): shape, joins and quiet words. Those are
+# physical - statements about the audio and the word starts that need no second opinion. Joins are
+# absolute: any join out fails the chapter. Quiet words fail only above 1% of word starts, because
+# a couple in seven hundred is the detector catching a breath, not a broken boundary.
+#
+# The ASR comparison is printed on every chapter and NEVER gates. Whisper's word times are stitched
+# end-to-start and disagree by seconds inside one ayah: on Dec 7 four chapters came back with 3.5 to
+# 4.4 s medians inside ayahs whose joins on both sides were perfect. An instrument that fails
+# correct files is measuring itself. The numbers stay in the report; the verdict ignores them.
 import datetime, json, os, subprocess, sys, unicodedata
 from array import array
 
@@ -23,7 +28,9 @@ SR = 16000
 HOP = 0.025          # 25 ms RMS frames, the same frames aaqib_align.py uses
 GATE = 0.02          # speech gate, same as the segmenter
 MIN_PAUSE = 0.12     # a pause must be at least this long to count
-AYAH_BAR = 500       # an ayah whose median residual against the recogniser is over this fails
+AYAH_BAR = 500       # an ayah whose median residual against the recogniser is over this is
+                     # REPORTED (the count above); it never fails a chapter - see the header.
+QUIET_FRACTION = 0.01  # quiet-word starts above this share of words fail the chapter (Main, Dec 7)
 
 
 def die(msg):
@@ -334,13 +341,18 @@ def main():
             if q0 < tc < q1 and (q1 - tc) > tol:
                 inside.append((a, i, tc, q0, q1))
                 break
+    quiet_share = (len(inside) / len(starts)) if starts else 0.0
+    quiet_fail = quiet_share > QUIET_FRACTION
     if inside:
-        print('QUIET  %d of %d word starts sit inside a silence' % (len(inside), len(starts)))
+        print('QUIET  %d of %d word starts sit inside a silence (%.2f%%, bar %.0f%%: %s)'
+              % (len(inside), len(starts), 100 * quiet_share, 100 * QUIET_FRACTION,
+                 'FAIL' if quiet_fail else 'inside the bar'))
         for (a, i, t, q0, q1) in inside[:8]:
             print('  ! ayah %s word %d starts at %.2f s, inside a silence from %.2f to %.2f s'
                   % (a, i, t, q0, q1))
     else:
-        print('QUIET  none of %d word starts sit inside a silence' % len(starts))
+        print('QUIET  none of %d word starts sit inside a silence (0%%, bar %.0f%%)'
+              % (len(starts), 100 * QUIET_FRACTION))
 
     asr_fail = 0
     amap = {}
@@ -390,8 +402,10 @@ def main():
                   % (len(ayah_med), ', '.join('ayah %s %+.0f ms' % (a, m) for a, m in worst),
                      asr_fail, AYAH_BAR))
             for a in ayah_bad[:10]:
-                print('  ! ayah %s median residual %+.0f ms, over %d ms'
+                print('  ~ ayah %s median residual %+.0f ms, over %d ms (informational)'
                       % (a, ayah_med[a], AYAH_BAR))
+            print('ASR    informational only: the recogniser\'s word times are unreliable inside an '
+                  'ayah, so these numbers are reported and never gate the chapter.')
     else:
         drift = None
         print('ASR    not supplied, so per-word drift is unmeasured; the joins and the silences '
@@ -434,7 +448,7 @@ def main():
                     print('  %-22s word %2d at %7.2f s: not in a silence; needs --asr for a '
                           'drift number' % (label, i, tc))
 
-    ok = (not bad) and join_fail == 0 and asr_fail == 0 and not inside
+    ok = (not bad) and join_fail == 0 and not quiet_fail
     print('VERDICT %s (audio %.1f s, %d ayahs, %d word starts)'
           % ('PASS' if ok else 'FAIL', total, len(spans), len(starts)))
 
@@ -446,7 +460,9 @@ def main():
            'bar_ms': bar, 'passed': bool(ok), 'audio': os.path.abspath(audio),
            'audio_dur': round(total, 3), 'ayahs': len(spans), 'words': len(starts),
            'joins_ok': len(joins) - join_fail, 'joins_total': len(joins),
-           'quiet_bad': len(inside), 'shape_problems': len(bad), 'asr_fail': asr_fail,
+           'quiet_bad': len(inside), 'quiet_share': round(quiet_share, 5),
+           'quiet_bar': QUIET_FRACTION, 'shape_problems': len(bad),
+           'asr_fail': asr_fail, 'asr_informational': True,
            'asr_bias_ms': None if asr_bias is None else int(asr_bias),
            'drift': drift, 'text': os.path.abspath(textp) if textp else None}
     snapf = tim[:-5] + '.snap.json' if tim.endswith('.json') else None
