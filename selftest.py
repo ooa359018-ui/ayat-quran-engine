@@ -167,6 +167,48 @@ def t_no_ayah_airs_twice_in_a_day():
         DR.D = was
 
 
+def t_queue_follows_the_board():
+    """The queue answers with what the day's board will air, and never with Al-Qasas.
+
+    On Dec 8 the board named Al-Hadid for the 20:00 long while the queue still proposed
+    Al-Waqi'ah for that day and Al-Mulk for the next, so the queue and the day disagreed by a
+    whole surah (Main, Dec 8). The board file is the record the queue must read.
+    """
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        'ayat_queue', os.path.join(HERE, 'queue.py'))
+    Q = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(Q)
+    d = {'rotation': [{'n': 36, 'name': 'يس'}, {'n': 55, 'name': 'الرحمن'},
+                      {'n': 56, 'name': 'الواقعة'}, {'n': 67, 'name': 'الملك'},
+                      {'n': 57, 'name': 'الحديد'}, {'n': 28, 'name': 'القصص'},
+                      {'n': 20, 'name': 'طه'}],
+         'used': [{'n': 18, 'date': '2026-12-05', 'note': 'Friday Kahf'}]}
+    posts = [('2026-12-06', 'يس'), ('2026-12-07', 'الرَّحۡمَٰن')]
+    tmp = tempfile.mkdtemp()
+    with open(os.path.join(tmp, '2026-12-08.json'), 'w', encoding='utf-8') as f:
+        json.dump({'long': '/downloads/ayat/surah57'}, f)
+    old_posts, old_plan = Q.long_posts, Q.PLAN_DIR
+    Q.long_posts = lambda: posts
+    Q.PLAN_DIR = tmp
+    try:
+        e = Q.pick(d, datetime.date(2026, 12, 8))
+        assert e and e['n'] == 57, "the board says Al-Hadid, queue said %r" % (e,)
+        e = Q.pick(d, datetime.date(2026, 12, 9))
+        assert e and e['n'] == 56, "after the board's 57 the next long is Al-Waqi'ah, got %r" % (e,)
+        e = Q.pick(d, datetime.date(2026, 12, 10))
+        assert e and e['n'] == 67, 'the day after that is Al-Mulk, got %r' % (e,)
+        seen = set()
+        day = datetime.date(2026, 12, 9)
+        for i in range(40):
+            x = Q.pick(d, day + datetime.timedelta(days=i))
+            if x:
+                seen.add(x['n'])
+        assert 28 not in seen, 'Al-Qasas was picked for a long'
+    finally:
+        Q.long_posts, Q.PLAN_DIR = old_posts, old_plan
+
+
 def t_pack_keeps_the_picture():
     """The picture check runs on the file that uploads, and it can tell a bad pack from a good one.
 
@@ -273,6 +315,8 @@ def t_queue_log():
     # A surah the log shows before the asked date must not be proposed again.
     import queue as q, log_post
     real = log_post.rows
+    real_plan = q.PLAN_DIR
+    q.PLAN_DIR = tempfile.mkdtemp()      # a real board file must not answer for a fixture
     try:
         log_post.rows = lambda: [
             {'at': '2026-12-06T11:45:00+02:00', 'platform': 'youtube', 'kind': 'long',
@@ -290,6 +334,7 @@ def t_queue_log():
         assert q.pick(d, datetime.date(2026, 12, 8))['n'] == 56
     finally:
         log_post.rows = real
+        q.PLAN_DIR = real_plan
 
 
 def t_log():
@@ -2398,6 +2443,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
                  ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
                  ('a pack keeps the picture', t_pack_keeps_the_picture),
+                 ('queue follows the board', t_queue_follows_the_board),
                  ('certification knows the audio floor', t_certification_knows_the_audio_floor),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('a title cannot name ayahs the video lacks', t_title_range_guard),

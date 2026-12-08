@@ -437,9 +437,24 @@ def rotation_line(day):
     return line, warn
 
 
+def _queue_module():
+    """queue.py, loaded by path.
+
+    This repo's queue.py shadows the stdlib queue that other modules here import, so a plain
+    `import queue` can hand back the stdlib module; pick() then raises AttributeError, the board
+    reads "could not read the queue" and quietly falls back to no folder for the day.
+    """
+    import importlib.util
+    p = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'queue.py')
+    spec = importlib.util.spec_from_file_location('ayat_queue', p)
+    m = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(m)
+    return m
+
+
 def surah_dir(day):
     """The folder the queue says holds that date's renders, and why, or (None, reason)."""
-    import queue as q
+    q = _queue_module()
     try:
         e = q.pick(q.load(), datetime.date.fromisoformat(day))
     except Exception as exc:                      # a broken queue must not stop a prep run

@@ -77,35 +77,124 @@ def last_long_date():
     return max(dates) if dates else None
 
 
-def pick(d, date):
-    """The surah for that date.
+# Al-Qasas does not air (standing rule): it stays in the rotation file for the record but can
+# never be picked, however far the walk runs.
+NO_AIR = {28}
 
-    The rotation is consumed one surah per day, so the answer for a future date is not the first
-    unused surah: asking about Dec 7 on Dec 5 must not answer with Dec 6's surah, or the evening
-    prep checks yesterday's folder and reads READY. Days between the last long the log shows and
-    the asked date each take one surah, and a Friday takes Al-Kahf without consuming the rotation.
+# The board each day's build writes: plan/<day>.json maps every slot to the folder it came from.
+PLAN_DIR = os.environ.get('AYAT_PLAN_DIR') or os.path.join(
+    os.path.dirname(HERE), 'ayat', 'plan')
+
+
+def planned_longs():
+    """{date: surah number} for every day whose board already names its long.
+
+    The board is the record of what a day is going to air, written by the build before the post
+    log can show anything. The queue has to read it: on Dec 8 the board named Al-Hadid for the
+    20:00 long while the queue still proposed Al-Waqi'ah for that day and Al-Mulk for the next,
+    so the queue and the day's board disagreed by a whole surah. A long on the board consumes its
+    day exactly like one in the post log.
+    """
+    out = {}
+    try:
+        names = sorted(os.listdir(PLAN_DIR))
+    except OSError:
+        return out
+    for fn in names:
+        if not fn.endswith('.json'):
+            continue
+        try:
+            p = json.load(open(os.path.join(PLAN_DIR, fn), encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        m = re.search(r'surah(\d+)', str(p.get('long') or ''))
+        if m:
+            out[fn[:-5]] = int(m.group(1))
+    return out
+
+
+def _entry_for(d, n):
+    for e in d.get('rotation', []):
+        if e['n'] == n:
+            return dict(e)
+    return {'n': n, 'name': ''}
+
+
+def _n_for_name(d, name):
+    key = norm_name(name)
+    for e in d.get('rotation', []):
+        if norm_name(e.get('name')) == key:
+            return e['n']
+    return None
+
+
+def walk(d, date):
+    """The surah for every long day from the last one the log shows up to `date`.
+
+    A day the log or the board already names consumes that surah; every other long day takes the
+    next unused one in rotation order. Fridays are Al-Kahf and consume nothing.
+    """
+    last = last_long_date()
+    start = (datetime.date.fromisoformat(last) + datetime.timedelta(days=1)) if last else date
+    used = [u for u in d.get('used', []) if u.get('n') != 18]
+    used_n = {u['n'] for u in used}
+    used_day = {u.get('date'): u['n'] for u in used if u.get('date')}
+    before_n = {norm_name(x) for x in shipped_before(date)}
+    pool = [e for e in d.get('rotation', [])
+            if e['n'] not in used_n and e['n'] not in NO_AIR
+            and norm_name(e.get('name')) not in before_n]
+    logged = {}
+    for at, name in long_posts():
+        if at and at not in logged:
+            n = _n_for_name(d, name)
+            if n is not None:
+                logged[at] = n
+    plan = planned_longs()
+    out = {}
+    day = start
+    if day > date:
+        # The asked day is the last long the log shows, or behind it: name that day itself rather
+        # than nothing, so a retry after a failed upload is not swapped for a different surah.
+        day = date
+    while day <= date:
+        key = day.isoformat()
+        if day.weekday() == 4:
+            out[key] = dict(KAHF, reason='Friday')
+        else:
+            taken = logged.get(key)
+            if taken is None:
+                taken = plan.get(key)
+            if taken is None:
+                taken = used_day.get(key)
+            if taken is not None and taken != 18:
+                out[key] = dict(_entry_for(d, taken), reason="already on that day's board")
+                pool = [e for e in pool if e['n'] != taken]
+            elif pool:
+                out[key] = dict(pool.pop(0), reason='next in rotation')
+            else:
+                out[key] = None
+        day += datetime.timedelta(days=1)
+    return out
+
+
+def pick(d, date):
+    """The surah for that date, with the days before it consumed as they will actually air.
+
+    The rotation is consumed one surah per long day, so the answer for a future date is not the
+    first unused surah: asking about Dec 7 on Dec 5 must not answer with Dec 6's surah. Days
+    between the last long the log shows and the asked date each take one surah, in the order the
+    log and the board show them, and a Friday takes Al-Kahf without consuming the rotation.
     """
     if date.weekday() == 4:                      # Friday
         return dict(KAHF, reason='Friday')
-    used = {u['n'] for u in d.get('used', []) if u.get('n') != 18}
-    before = shipped_before(date)
-    last = last_long_date()
-    k = 1
-    if last:
-        start = datetime.date.fromisoformat(last)
-        k = sum(1 for i in range((date - start).days)
-                if (start + datetime.timedelta(days=i + 1)).weekday() != 4)
-        k = max(1, k)
-    before_n = {norm_name(x) for x in before}
-    fresh = [e for e in d['rotation']
-             if e['n'] not in used and norm_name(e['name']) not in before_n]
-    if not fresh:
+    e = walk(d, date).get(date.isoformat())
+    if not e:
         return None                               # rotation exhausted: add surahs, do not repeat
-    if k > len(fresh):
-        return None
-    e = fresh[k - 1]
-    reason = 'next in rotation' if k == 1 else '%d in line from the last long (%s)' % (k, last)
-    return dict(e, reason=reason)
+    if e['reason'] == 'next in rotation':
+        last = last_long_date()
+        if last:
+            e['reason'] = 'next in rotation after the %s long' % last
+    return e
 
 
 def main(argv):
