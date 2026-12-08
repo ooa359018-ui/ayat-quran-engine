@@ -52,6 +52,11 @@ else:
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
+# The owner's no-repeat rule, checked in code before a frame is rendered (Dec 8): no ayah airs
+# twice in a day, and a complete chapter is where a repeat would be most obvious. Rebuilding this
+# same slot is not a clash, so its own tag is skipped.
+import day_ranges
+day_ranges.check_free(S, A0, A1, tag=TAG)
 from framecheck import gate as frame_gate
 import render as R
 

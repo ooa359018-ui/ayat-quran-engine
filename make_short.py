@@ -110,6 +110,10 @@ sys.path.insert(0, HERE)
 # fails certification instead of going out with the wrong ayat in the name.
 json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG},
           open(f'{P}/build.json', 'w'), ensure_ascii=False)
+# The owner's no-repeat rule, checked in code before a frame is rendered (Dec 8): an ayah may air
+# once a day. A rebuild of this same slot is not a clash, so its own tag is skipped.
+import day_ranges
+day_ranges.check_free(S, A0, A1, tag=TAG)
 
 import backgrounds as BG
 import render as R

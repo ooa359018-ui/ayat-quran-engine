@@ -1,0 +1,77 @@
+"""The owner's no-repeat rule, enforced in code: an ayah may air once a day, never twice.
+
+His words (Dec 8, via Main): more than one video may come from the same chapter in a day, but each
+video must carry different ayahs, and no ayah may appear twice. Until this file existed the rule
+was kept by somebody noticing, and noticing is not a mechanism.
+
+Where the day's ranges come from - both, because either alone lies:
+  * plan/<day>.json, which a build writes, plus each slot's build.json (the range it was really
+    built from, not the range somebody meant to build);
+  * posts.jsonl, which records what actually went out, in case a slot was built before the plan
+    file existed.
+A build is refused before a single frame is rendered when its range overlaps anything already on
+the day. Rebuilding the same slot is not a clash: the same tag is skipped.
+"""
+import datetime, json, os
+
+D = os.environ.get('AYAT_DIR', '/downloads/ayat')
+HERE = os.path.dirname(os.path.abspath(__file__))
+
+
+def _plan(day):
+    p = os.path.join(D, 'plan', '%s.json' % day)
+    try:
+        return json.load(open(p, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
+def ranges_for_day(day=None):
+    """Every ayah range already spoken for that day: [{'surah','a0','a1','tag','source'}]."""
+    day = day or datetime.date.today().isoformat()
+    out = []
+    for tag, folder in _plan(day).items():
+        b = os.path.join(folder, tag, 'build.json')
+        try:
+            j = json.load(open(b, encoding='utf-8'))
+        except (OSError, ValueError):
+            continue
+        out.append({'surah': j.get('surah'), 'a0': j.get('a0'), 'a1': j.get('a1'),
+                    'tag': tag, 'source': b})
+    # What actually published, in case a slot was built before the plan file was kept.
+    try:
+        for line in open(os.path.join(HERE, 'posts.jsonl'), encoding='utf-8'):
+            r = json.loads(line)
+            if r.get('day') != day:
+                continue
+            if r.get('surah') and r.get('a0') and r.get('a1'):
+                out.append({'surah': r['surah'], 'a0': r['a0'], 'a1': r['a1'],
+                            'tag': r.get('slot') or 'published', 'source': 'posts.jsonl'})
+    except (OSError, ValueError):
+        pass
+    return out
+
+
+def clashes(surah, a0, a1, day=None, tag=None):
+    """Ranges on the same day that share an ayah with this one, ignoring this slot's own tag."""
+    hits = []
+    for r in ranges_for_day(day):
+        if tag and r['tag'] == tag:
+            continue
+        if r['surah'] != surah:
+            continue
+        if a0 <= r['a1'] and r['a0'] <= a1:
+            hits.append(r)
+    return hits
+
+
+def check_free(surah, a0, a1, day=None, tag=None):
+    """Refuse a build whose ayahs already aired today. Raises SystemExit with the clash named."""
+    hits = clashes(surah, a0, a1, day, tag)
+    if hits:
+        raise SystemExit(
+            'refused: %s %d-%d shares ayahs with what is already on %s: %s. The owner\'s rule is '
+            'that no ayah airs twice in a day - build a different range or a different chapter.'
+            % (surah, a0, a1, day or datetime.date.today().isoformat(),
+               ', '.join('%s %d-%d (%s)' % (h['surah'], h['a0'], h['a1'], h['tag']) for h in hits)))
+    return True

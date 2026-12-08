@@ -134,6 +134,39 @@ def t_background_drift_goes_forward():
     assert not bad['ok'], 'a frozen still passed the drift test: %r' % bad
 
 
+def t_no_ayah_airs_twice_in_a_day():
+    """The owner's rule, enforced: a build whose ayahs already aired today is refused.
+
+    Until this existed the rule was kept by noticing. The check reads the day's plan and the slots'
+    own build.json, so it sees what was really built rather than what somebody meant to build, and
+    it must still allow a rebuild of the same slot.
+    """
+    import day_ranges as DR, tempfile, os, json
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'plan'))
+    folder = os.path.join(d, 'surah56')
+    os.makedirs(os.path.join(folder, 's1'))
+    json.dump({'surah': 56, 'a0': 1, 'a1': 5, 'tag': 's1'},
+              open(os.path.join(folder, 's1', 'build.json'), 'w'))
+    json.dump({'s1': folder}, open(os.path.join(d, 'plan', '2026-12-08.json'), 'w'))
+    was = DR.D
+    DR.D = d
+    try:
+        # an overlapping range is refused
+        try:
+            DR.check_free(56, 1, 9, '2026-12-08', tag='s2')
+        except SystemExit as exc:
+            assert 'no ayah airs twice' in str(exc), str(exc)
+        else:
+            raise AssertionError('an overlapping range was allowed through')
+        # the same slot may be rebuilt
+        assert DR.check_free(56, 1, 5, '2026-12-08', tag='s1')
+        # a chapter the day has not used is free
+        assert DR.check_free(57, 1, 29, '2026-12-08', tag='long')
+    finally:
+        DR.D = was
+
+
 def t_slice_list():
     # A segmented render must start and end on the same frames the single pass would have.
     import tempfile, render
@@ -2389,7 +2422,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a published background is never reused', t_a_published_background_is_never_reused),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
-                 ('a still drift is proved by travel', t_background_drift_goes_forward))
+                 ('a still drift is proved by travel', t_background_drift_goes_forward),
+                 ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
