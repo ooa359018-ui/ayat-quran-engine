@@ -30,6 +30,33 @@ until the next ayah's first word, so the picture never goes blank between ayahs 
 It replaced: a 0.25 s tail plus 0.30 s of inserted silence between ayahs, which is an audible
 beat on a video whose text is already continuous.
 
+### Two assemblies, and the tighter one is the default
+
+The same recitation can be assembled two ways, and they do not run the same length:
+
+- **Chapter audio** (the 576 family): one mp3 for the whole surah, so the reciter's own small
+  silences between words survive. Measured on Ta-Ha: mean gap between words 0.055 s, total
+  1821.98 s.
+- **Per-ayah assembly** (the 720 family, built with `--no-basmala` from the per-ayah clips):
+  the same words with those small silences collapsed. Measured on the same surah: mean gap
+  0.008 s, total 1761.79 s.
+
+It is the same recording, not a faster one: 1275 words in both, ayahs 1-135 in both, the first
+word at 0.25 s and the last word the same, and identical mean word duration (1.373 s in both).
+The 60.1 s difference on Ta-Ha is entirely the gaps. The per-ayah assembly is therefore the
+closer reading of rule 2, so **from Dec 8 2026 the per-ayah assembly is the default for long
+builds**, and the owner kept the Ta-Ha 720 build on that basis (Main, Dec 8: "the tighter pacing
+is the direction the owner actually asked for").
+
+Two consequences for anyone reading a board:
+
+- A length check compares a render with the audio in its own folder (`prep.py` -> `find_audio`).
+  Place a build with its own `audio.wav` / `norm.wav` beside it. Grade the per-ayah build against
+  chapter audio and it reads "render is 60.1 s shorter than its audio: truncated, rebuild it",
+  which is the wrong reference, not a defect. The Ta-Ha 720 build is correct at 1761.79 s.
+- Do not "fix" that by trimming or padding a render to match the other family's audio. The
+  numbers above are how you tell the two apart.
+
 ## What this means for a build
 
 - `make_short.py` and `make_part.py` both follow the format; there is no per-slot exception.
