@@ -1106,15 +1106,12 @@ def drifts_forward(path, size=512, step=30, min_total_frac=0.25):
     """
     import numpy as np
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf',
-                          'fps=1,scale=%d:-1,format=gray' % size, '-f', 'rawvideo', '-'],
+                          'fps=1,scale=%d:%d,format=gray' % (size, size), '-f', 'rawvideo', '-'],
                          capture_output=True).stdout
-    h = None
-    for cand in (size * 9 // 16, size // 2, size * 3 // 4):
-        if len(raw) % cand == 0:
-            h = cand
-            break
-    if not h:
-        return {'ok': False, 'why': 'unexpected raw size %d' % len(raw)}
+    # Squared on purpose: the test only measures how far the picture moved sideways, and a fixed
+    # output shape keeps the buffer reshape exact for any source aspect (a 988x534 long scaled to
+    # 512 wide came back 277 high, which broke the reshape).
+    h = size
     frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, h, size).astype(np.float32)
     if len(frames) <= step + 1:
         return {'ok': False, 'why': 'only %d samples' % len(frames)}
