@@ -28,6 +28,7 @@ shows 94 is the error that costs credibility with this audience.
 | 056 | 3->4 | start -1100 ms | open | same class; accepted Dec 7, quiet 0% |
 | 011 | 3->4 | end 1590 ms from the nearest pause | open | accepted Dec 8, quiet 0.10%; verdict measured the tail in the audio, speech level to silence, so it is the reciter's madd and not a detector artefact |
 | 011 | 49->50 | end 1737 ms from the nearest pause | open | same class, the largest in this chapter; accepted Dec 8, quiet 0.10% |
+| 015 | 17->18 | end 1516 ms from the nearest pause | open | accepted Dec 8, quiet 0.15%; the verdict checked it against the recogniser (aligned end 5.189 s against a recognised 4.889 s, 300 ms apart) and calls it breath and tail, not a misplaced ayah. Row kept because the measurement passes the 1.5 s bar; drop it if Main reads the recogniser agreement as the answer |
 
 The four 036 rows and the 056 row are the same defect class as the two chapters Main named, on
 chapters that are also in the daily rotation, so they are queued at the same low priority. Strike
