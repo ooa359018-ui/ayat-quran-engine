@@ -148,3 +148,12 @@ is a one-line change in the build - extend the last word span to the next ayah's
 alignment problem. Do not build a second coverage tool for it.
 
 Measured with joins_check.py (repo), threshold 0.5 s of speech in a gap with no word span over it.
+
+## Where the alignment can run (measured Dec 8)
+
+CPU-only alignment is off the table. The alignment side measured Colab's CPU at 3.77 seconds of
+compute per second of audio, and at int8 the Arabic comes out visibly degraded, so a CPU run would
+be both slower than real time per chapter and worse. Kaggle is the only route, which means the
+supply of accepted chapters is exactly as fast as that queue and no faster: 014 running on Dec 8
+07:13 with 015, 016, 017 and 019 behind it. Plan the staging and the daily slots around that rate
+instead of assuming a burst can be bought with more compute.
