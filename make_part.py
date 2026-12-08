@@ -10,6 +10,7 @@ SMALL = '--small' in sys.argv
 # has no slice for it and says so rather than letting the builder refuse in the middle of a render.
 BAS = ['--basmala'] if '--basmala' in sys.argv else ['--no-basmala']
 S, N, A0, A1, TAG = int(argv[0]), int(argv[1]), int(argv[2]), int(argv[3]), argv[4]
+import excluded; excluded.guard(S, A0, A1)  # refuse an excluded ayah before any work
 # One clip, always: the background is a single shot for the whole video (FORMAT.md, owner
 # Dec 8). The positional N_CLIPS is still accepted so older invocations run, and the count is
 # what make_background will refuse if it is ever anything but 1.

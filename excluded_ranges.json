@@ -1,0 +1,4 @@
+[
+  {"surah": 23, "first": 31, "last": 31,
+   "why": "the aligner's verdict for chapter 023 (Dec 8) found ayah 31 squeezed into 0.86 s and overlapping ayah 30 by 0.24 s, so its words would flash past; a window redo over ayahs 29-33 is queued and not yet run (REDO_QUEUE.md)"}
+]

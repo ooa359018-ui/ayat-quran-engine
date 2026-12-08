@@ -29,6 +29,9 @@ A0 = int(sys.argv[4]) if len(sys.argv) > 4 else 1
 NO_BASMALA = '--no-basmala' in sys.argv
 A1 = int(sys.argv[5]) if len(sys.argv) > 5 else N
 TAG = sys.argv[6] if len(sys.argv) > 6 else ''
+# The one prep every build goes through, so the excluded-ayah guard sits here as well as in the
+# two builders: a direct call is refused before the tag folder is even made.
+import excluded; excluded.guard(S, A0, A1)
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 M = f'{D}/surah{S}'; PM = f'{M}/{TAG}'
 os.makedirs(PM, exist_ok=True)

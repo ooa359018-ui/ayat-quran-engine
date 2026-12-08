@@ -2425,6 +2425,23 @@ def t_backgrounds_keep_the_abo3aid_design():
     assert 'grade=True' in src.split('def make_background')[1][:200], 'a build can skip the grade'
 
 
+def t_an_excluded_ayah_refuses_the_build():
+    """Main, Dec 8: chapter 023 ayah 31 is squeezed into 0.86 s, so a build that includes it must
+    stop with the reason, never trim or skip it. Other ranges and other chapters pass."""
+    import excluded, subprocess, sys
+    assert excluded.refusal(23, 31, 31) and excluded.refusal(23, 29, 33) and excluded.refusal(23, 1, 118)
+    m = excluded.refusal(23, 29, 33)
+    assert 'surah 23 ayah 31' in m and 'Nothing was rendered' in m, m
+    assert excluded.refusal(23, 1, 30) is None and excluded.refusal(23, 32, 40) is None
+    assert excluded.refusal(24, 31, 31) is None
+    for script in ('make_short.py', 'make_part.py'):
+        r = subprocess.run([sys.executable, script, '23', '118', '30', '32', 'gtag'], capture_output=True,
+                           text=True, cwd=os.path.dirname(os.path.abspath(__file__)),
+                           env=dict(os.environ, AYAT_DIR='/tmp/excluded_guard_test'))
+        assert r.returncode == 4 and 'REFUSED' in r.stderr, (script, r.returncode, r.stderr[-200:])
+        assert not os.path.exists('/tmp/excluded_guard_test/surah23/gtag'), 'it rendered something'
+
+
 def t_a_claim_is_recorded_on_the_post():
     """Main, Dec 8: a claim left alone is honest, and it is the fact that decides whether the
     channel can ever earn, so it is recorded against the post instead of living in one report.
@@ -2571,6 +2588,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                   t_drift_background_is_darkened_like_a_pool_clip),
                  ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day),
                  ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post),
+                 ('an excluded ayah refuses the build', t_an_excluded_ayah_refuses_the_build),
                  ('a pack can pin its rate and shape', t_pack_can_pin_its_shape))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
