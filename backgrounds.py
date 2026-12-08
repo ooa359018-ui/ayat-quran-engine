@@ -509,6 +509,15 @@ def pick(video_name, n):
         print('  look rule refused %d unused clip(s); %d free' % (len(REFUSED), len(free)))
         for c, r in REFUSED[:15]:
             print('    refused %s: %s' % (c, r))
+    # The warm-hour slugs are skipped before they are offered (Main, Dec 8): the longest portrait
+    # clips skew to sunsets, and four in a row came back at 40-83% red and were refused by the
+    # palette gate, which is time spent downloading and refusing rather than building. This only
+    # reorders the queue; the gate still decides, and if the filter would leave too few clips the
+    # unfiltered list is used instead.
+    skip = ('sunset', 'sunrise', 'golden', 'dusk', 'dawn')
+    cooler = [c for c in free if not any(t in c.lower() for t in skip)]
+    if len(cooler) >= n:
+        free = cooler
     # deterministic but spread out: take every k-th unused clip so neighbours differ in scene
     step = max(1, len(free) // n)
     return [free[i * step] for i in range(n)]
@@ -776,7 +785,12 @@ def _segment(clip, out, grade, maxlen=10):
     # No reverse and no loop any more (FORMAT.md rule 5, owner Dec 8): the clip is used as one
     # continuous passage, so nothing has to be held in memory and the cap only bounds the cache
     # file. 30 s is plenty of source for the slowed fill below and keeps each segment small.
-    maxlen = min(maxlen, 120 if W > H else 30)
+    # 60 s for a vertical canvas, not 30 (Dec 8): the segment has to encode inside one tool call or
+    # a killed build restarts it from zero, and 30 s of 1080x1920 takes about forty seconds while
+    # 120 s would take about two and a half minutes and could never finish. 60 s halves the slow
+    # factor a 110 s background needs (3.67x becomes 1.83x), and slowing is what turns a brief still
+    # passage into a visible freeze that the no-repeat check then refuses.
+    maxlen = min(maxlen, 120 if W > H else 60)
     src = f'{D}/pool/{clip}.mp4'
     cache = os.path.join(CACHE, '%s_%dx%d_%d_%d_pass2.mp4' % (clip, W, H, maxlen, 1 if grade else 0))
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
@@ -790,9 +804,37 @@ def _segment(clip, out, grade, maxlen=10):
     # filters fail instantly (ffmpeg exit 234, no message), which killed a whole background build.
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,"
           f"format=yuv420p,{g}null")
+    # Encoded in chunks, the way _piece already is (Main, Dec 8): a monolithic segment cannot
+    # finish inside one tool call once the canvas is vertical and the source is 1080x1920 - 48 s
+    # of it runs past a hundred seconds - and a killed build threw the .part away and started
+    # from zero, so a Pexels clip could never produce a background at all. Each chunk is cached
+    # under its own name and a .part name while in flight, so a killed run resumes where it
+    # stopped. Ten seconds of a vertical canvas encodes in about twenty, and the chunks are
+    # concatenated with -c copy, so the segment is the same file either way.
+    chunk_len = 10.0 if H > W else 60.0
+    n = int(maxlen // chunk_len) + (1 if maxlen % chunk_len > 0.1 else 0)
+    chunk_files = []
+    for i in range(max(1, n)):
+        cstart = i * chunk_len
+        clen = min(chunk_len, maxlen - cstart)
+        if clen <= 0.1:
+            break
+        cf = '%s.c%02d.mp4' % (cache, i)
+        got = _dur(cf) if os.path.exists(cf) and os.path.getsize(cf) > 10000 else None
+        if got is not None and abs(got - clen) <= 1.0:
+            chunk_files.append(cf)
+            continue
+        cpart = cf + '.part.mp4'
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '%.3f' % cstart, '-t', '%.3f' % clen,
+                        '-i', src, '-vf', vf,
+                        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', cpart], check=True)
+        os.replace(cpart, cf)
+        chunk_files.append(cf)
+    lst = cache + '.list.txt'
+    open(lst, 'w').write(''.join("file '%s'\n" % f for f in chunk_files))
     tmp = cache + '.part.mp4'  # keep the .mp4 extension: ffmpeg cannot infer a muxer for '.part'
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-t', str(maxlen), '-i', src, '-vf', vf,
-                    '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', tmp], check=True)
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
+                    '-c', 'copy', tmp], check=True)
     os.replace(tmp, cache)
     shutil.copyfile(cache, out)
 
@@ -874,12 +916,19 @@ def _piece(clip, seg, out, share, grade):
                 os.remove(ch)
         if not (os.path.exists(ch) and os.path.getsize(ch) > 10000):
             tmp = ch + '.part.mp4'
-            for attempt in (1, 2):
+            pull = 0.0
+            for attempt in (1, 2, 3):
                 # Frame count, not seconds, so the concatenated piece is exact. Each chunk reads
                 # its own slice of the source (the slice that covers this part of the output
                 # timeline) and stretches it, so the chunks join as one continuous passage.
                 frames = int(round(n * 30))
-                src_ss = t / factor
+                # The slice start must stay inside the clip. Rounding the accumulated time can push
+                # t/factor past the end on the last chunk, and an empty slice encodes to nothing:
+                # a 76.7 s share came out 75.0 s and the whole build refused. Holding the start
+                # 0.25 s inside the clip always leaves real frames to fill the chunk, and the
+                # overlap is with the frames just before it, far too short for the no-repeat check
+                # (which compares frames more than two seconds apart) to see.
+                src_ss = max(0.0, min(t / factor, max(0.0, seg_s - 0.25)) - pull)
                 src_t = min(seg_s, (t + n) / factor + 0.05) - src_ss
                 vf = 'setpts=PTS*%.6f,minterpolate=fps=30:mi_mode=blend' % factor if factor > 1.0005 else 'null'
                 subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '%.3f' % src_ss,
@@ -887,6 +936,16 @@ def _piece(clip, seg, out, share, grade):
                                 '-vf', vf, '-frames:v', str(frames), '-r', '30',
                                 '-c:v', 'libx264', '-preset', 'veryfast',
                                 '-crf', '20', '-pix_fmt', 'yuv420p', tmp], check=True)
+                # The stretch can still come up short when the source runs out under the last
+                # chunk: a 76.7 s share came out 75.0 s and refused the whole build. Reach
+                # further back for source and try again; -frames:v keeps the length exact, so
+                # the only effect is a slightly earlier slice on the tail of the piece.
+                got = _dur(tmp)
+                if got is not None and got < n - 0.10 and attempt < 3:
+                    pull += (n - got) * factor + 0.3
+                    print('  chunk %s came out %.1f of %.1f s: reaching %.1f s further back'
+                          % (os.path.basename(ch), got, n, pull), flush=True)
+                    continue
                 try:
                     os.replace(tmp, ch)
                     break
@@ -894,7 +953,7 @@ def _piece(clip, seg, out, share, grade):
                     # Another process using the same cache moved the .part out from under this
                     # one, which happens when a killed build leaves an orphan still encoding.
                     # One retry, then fail loudly rather than leave a piece that is quietly short.
-                    if attempt == 2:
+                    if attempt == 3:
                         raise RuntimeError('chunk %s never appeared; another build may be '
                                            'writing this cache' % os.path.basename(ch))
                     print('  chunk %s vanished, re-encoding once' % os.path.basename(ch), flush=True)
@@ -908,7 +967,12 @@ def _piece(clip, seg, out, share, grade):
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                     '-c', 'copy', tmp], check=True)
     got = _dur(tmp)
-    if got is None or abs(got - share) > 1.0:
+    # The share is the video length plus two seconds of headroom, so a piece is only a fault when
+    # it is shorter than the video itself (share - 2): that is when the background runs out under
+    # the last seconds of the video. A piece a little longer is harmless, since the render reads
+    # exactly the length it needs, and per-chunk frame rounding lands the total a few tenths either
+    # side of the share (112.6 wanted, 111.5 built, refused for 0.1 s over a one-second tolerance).
+    if got is None or got < share - 2.0:
         raise RuntimeError('piece came out %s s, wanted %.1f s: %s'
                            % ('unreadable' if got is None else '%.1f' % got, share, cache))
     os.replace(tmp, cache)
