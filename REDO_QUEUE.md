@@ -34,4 +34,6 @@ The four 036 rows and the 056 row are the same defect class as the two chapters 
 chapters that are also in the daily rotation, so they are queued at the same low priority. Strike
 them if that is not what was meant.
 
-010 (Dec 7, from its verdict.md): the aligner records eight joins where the last word ends 410-1245 ms before the nearest pause opens, and one speech-dense gap, 90->91 at 5.37 s and 68% speech. None of the eight reaches the 1.5 s end bar and no start in it is more than 800 ms off an onset (its onset max is 797 ms), so the chapter adds no row here. The eight are recorded in its verdict, which is where the measurement lives.
+010 (Dec 7, from its verdict.md): the aligner records eight joins where the last word ends 410-1245 ms before the nearest pause opens, and one speech-dense gap, 90->91 at 5.37 s and 68% speech. None of the eight reaches the 1.5 s end bar and no start in it is more than 800 ms off an onset (its onset max is 797 ms), so the chapter adds no row here. The eight are recorded in its verdict, which is where the measurement lives.023 (Dec 8, from its verdict.md): ayah 31 is placed 442.69-443.55 s, overlapping ayah 30 (ends 442.93 s); six words in 0.86 s where the recogniser gives 2.74 s. The verdict names a targeted window redo over ayahs 29-33 with the same kernel as 011. Not run. Until it is, a short or long that includes 023 ayah 31 must not be built (its words would flash past).
+
+
