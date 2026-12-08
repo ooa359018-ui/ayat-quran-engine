@@ -456,3 +456,16 @@ audio, 83.6 MB, 1024x576 at 24 fps, 1.37 Mbps total with 151 kbps AAC, -15.5 LUF
 ayahs in 315 chunks over 337 words, readability 0 of 48 frames bright and 46 of 48 carrying a word.
 The shortfall against the source is the trailing silence of each ayah, which the tight last-word
 ends drop; the render is resumable, so a build that outlives one call picks up where it stopped.
+
+## Pushing to GitHub
+
+The shell here has no GitHub token and the workspace git remote cannot be changed, so a plain
+`git push` fails with "could not read Username". Pushing works through a deploy key on this box:
+
+    GIT_SSH_COMMAND="ssh -i ~/.ssh/id_ayat -o IdentitiesOnly=yes" \
+      git push git@github.com:ooa359018-ui/ayat-quran-engine.git main
+
+The key pair is at ~/.ssh/id_ayat (no passphrase, private key never leaves this box) and its public
+half is registered on the repository as the deploy key "instinct-ayat-push" with write access.
+Pushing to the URL directly leaves the configured remote alone, which is what the harness requires.
+If the key is ever lost, add a new deploy key the same way and keep the same command.
