@@ -2442,6 +2442,29 @@ def t_an_excluded_ayah_refuses_the_build():
         assert not os.path.exists('/tmp/excluded_guard_test/surah23/gtag'), 'it rendered something'
 
 
+def t_a_named_override_opens_one_slot_and_nothing_else():
+    """Main, Dec 8 23:13: the 01:00 short s5 goes to TikTok by hand, so the board must stop saying
+    it is paused for that one slot, and must keep saying paused for every other slot, every other
+    day, and every long."""
+    import pause, json, tempfile, os, datetime
+    f = os.path.join(tempfile.mkdtemp(), 'tiktok_pause.json')
+    json.dump({'until': '2026-12-09T09:21', 'reason': 'r',
+               'longs': 'no longs', 'probe': {'slots': ['16:00'], 'held': ['01:00']},
+               'override': {'date': '2026-12-09', 'slots': ['01:00'], 'what': 'one post',
+                            'scope': 'one post only'}}, open(f, 'w'))
+    real = pause.FILE
+    pause.FILE = f
+    try:
+        night = datetime.datetime(2026, 12, 9, 1, 0)
+        assert pause.held('short', '01:00', when=night) == {}, 'the named slot must open'
+        assert pause.held('short', '05:00', when=night), 'another slot must stay paused'
+        assert pause.held('long', '01:00', when=night), 'an override never covers a long'
+        assert pause.held('short', '01:00', when=datetime.datetime(2026, 12, 10, 1, 0)), 'next day'
+        assert 'OVERRIDE' in pause.line(now=night), 'the board must say why it is open'
+    finally:
+        pause.FILE = real
+
+
 def t_a_claim_is_recorded_on_the_post():
     """Main, Dec 8: a claim left alone is honest, and it is the fact that decides whether the
     channel can ever earn, so it is recorded against the post instead of living in one report.
@@ -2589,6 +2612,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day),
                  ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post),
                  ('an excluded ayah refuses the build', t_an_excluded_ayah_refuses_the_build),
+                 ('a named override opens one slot only', t_a_named_override_opens_one_slot_and_nothing_else),
                  ('a pack can pin its rate and shape', t_pack_can_pin_its_shape))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the

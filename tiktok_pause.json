@@ -30,5 +30,16 @@
   "no_long_parts": "no part of a long video goes to TikTok, not even a clip: the longs were muted for music over the allowed duration and the Kahf parts would keep being muted",
   "vary_template": "near-identical desktop uploads are named as a cause of the automated-account classification, so change the caption layout and the opening frame between posts",
   "no_audio_changes": "do not change the reciter or the recordings on anything already posted"
+ },
+ "override": {
+  "by": "Main, Dec 8 23:13, on the owner's word to start now",
+  "date": "2026-12-09",
+  "slots": [
+   "01:00"
+  ],
+  "what": "one TikTok post: the 01:00 short s5 (Al-Mulk 13-16) from config-c, caption 2026-12-09_s5_tiktok.txt. It replaces the 10:00 single-post test, which is cancelled.",
+  "scope": "one post only, until Main says otherwise. Nothing else goes to TikTok: not the 05:00 short, not any other slot.",
+  "why_ok": "Main's instruction outranks the pause this file records for this one post. Everything else in this file stands unchanged: the pause reasoning, the one-post-a-day rule, no longs, no audio changes, vary the template, and the post-09:21 probe with 16:00 as its only slot.",
+  "config": "config-c only. config-h is signed in on TikTok as the fruit channel's account and must never be used for Ayat."
  }
 }

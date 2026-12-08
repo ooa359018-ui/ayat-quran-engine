@@ -44,6 +44,11 @@ def line(now=None):
             'tiktok pause file is unreadable: treat tiktok as paused until it is fixed'
     now = _naive(now) or datetime.datetime.now()
     until = d.get('until') or ''
+    # An override is a named slot on a named day that Main has opened by hand. It never covers a
+    # long, and it never widens: everything else in this file still holds.
+    ov = d.get('override') or {}
+    ovtxt = (' | OVERRIDE %s: %s (%s)' % (ov.get('date', ''), ov.get('what', ''), ov.get('scope', ''))
+             if ov and ov.get('what') else '')
     end = _when(until)
     probe = d.get('probe') or {}
     slots = ', '.join(probe.get('slots') or [])
@@ -57,8 +62,8 @@ def line(now=None):
             rules = d.get('rules') or {}
             if rules.get('vary_template'):
                 out += ' | vary the template: %s' % rules['vary_template']
-            return out
-        return 'tiktok pause ended %s: posting may resume' % _fmt(until)
+            return out + ovtxt
+        return ('tiktok pause ended %s: posting may resume' % _fmt(until)) + ovtxt
     out = 'tiktok PAUSED until %s: %s' % (_fmt(until), d.get('reason', 'no reason recorded'))
     if slots:
         out += (' | then a probe, not a return to normal: only the %s short posts, %s stay off'
@@ -66,7 +71,7 @@ def line(now=None):
         rules = d.get('rules') or {}
         if rules.get('vary_template'):
             out += ' | and vary the template: %s' % rules['vary_template']
-    return out
+    return out + ovtxt
 
 
 def held(kind, slot, when=None):
@@ -80,6 +85,10 @@ def held(kind, slot, when=None):
             {'tiktok': 'pause file unreadable: treat tiktok as paused until it is fixed'}
     when = _naive(when) or datetime.datetime.now()
     end = _when(d.get('until'))
+    ov = d.get('override') or {}
+    if (ov and kind != 'long' and slot in (ov.get('slots') or [])
+            and when.date().isoformat() == (ov.get('date') or '')):
+        return {}
     probe = d.get('probe') or {}
     if end and when < end:
         return {'tiktok': 'paused until %s' % _fmt(d.get('until'))}
