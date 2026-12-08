@@ -31,6 +31,18 @@ changes to ayah-level text or blanking. Measured with `joins_check.py <chapter> 
 | 011 | accepted (its verdict: quiet in the bar, shape clean, joins 107/122; the gate's own FAIL line comes from onset and ASR, which the settled rule treats as diagnostics) | 0.10% | fifteen joins with 430-1737 ms of tail before the pause, longest 49->50 at 1737 ms; largest speech-dense gap in the set so far 51->52, 9.86 s at 82%, which the verdict says is a targeted 51-52 re-alignment if the cut cannot hold it | Drive folder 011 |
 | 009 | accepted (its verdict: quiet in the bar, shape clean, joins 119/128; FAIL line from onset and ASR diagnostics only) | 0.16% | nine joins with 416-915 ms of tail before the pause, none near the gross bar; two tails measured in the audio, the 104->105 one a trailing breath 5 dB under speech but 20 dB over its pause; largest speech-dense gap 118->119, 4.78 s at 75% | Drive folder 009 |
 | 012 | accepted (its verdict: quiet in the bar, shape clean, joins 102/110) | 0.11% | seven joins with 495-1317 ms of tail before the pause, none gross; the eighth flagged join, 8->9, abuts at a 0 ms gap because the reciter runs ayah 8 into ayah 9 with no pause, measured as speech and called correct by the verdict; no speech-dense gap over 60%, the cleanest chapter in the set on that measure | Drive folder 012 |
+| 002 | accepted (its verdict: quiet in the bar, shape clean, joins 223/285) | 0.34% | 17 flagged joins, all the held-madd tail; longest 1->2 at 3.93 s, next 4->5 at 1.94 s | [Drive folder 002](https://drive.google.com/drive/folders/1rIIaPyvF0tP2J_HviTodF2L3LvIC_5JB) |
+| 005 | accepted (its verdict: quiet in the bar, shape clean, joins 100/119) | 0.29% | twelve end-side tails, longest 111->112 at 2.24 s; one 13.66 s gap at 25->26 is in the recording, not the placement | [Drive folder 005](https://drive.google.com/drive/folders/1TxnOw3QeIQEV-eD16WZrgjhbzyOwtByo) |
+| 008 | accepted (its verdict: quiet in the bar, shape clean, joins 71/74) | 0.57% | eight end-side tails, longest 3->4 at 6.51 s, then 6->7 at 4.24 s and 29->30 at 3.93 s; the ninth flag is a start +1120 ms | [Drive folder 008](https://drive.google.com/drive/folders/1AJn5yQY6TnBkKsiTwAGu1Jsl3vIi6otp) |
+| 013 | accepted on the aligner's list (Dec 8); its verdict text is not in this side's copy of the folder | not in my copy | not in my copy | [Drive folder 013](https://drive.google.com/drive/folders/1A_S_PCCxD3g6kBM2erd9TKSLvlx28YyN) |
+| 067 | accepted before the AyatAlign handoff (built and aired); no verdict row held here | - | - | no Drive folder |
+
+002, 005 and 008 were accepted on Dec 7 and their verdicts were downloaded and filed, but never
+added to this index until Dec 8, which is why the aligner's count of accepted chapters ran ahead of
+this page. 013 was accepted on the alignment side on Dec 8; its verdict.md is not in the copy of the
+folder this side sees, so the row carries the state and no numbers, and nothing is invented to fill
+the gap. 067 predates the handoff. Read the accepted list on the alignment side as the authority for
+state, and this page as the index of what was read and recorded.
 
 The canonical files name the tails confirmed by direct measurement (three in 003, two in 004).
 A 0.5 s threshold run of `joins_check.py` lists more joins carrying a shorter tail - 14 in 003 and
