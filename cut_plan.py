@@ -4,7 +4,7 @@ import os
 
 
 def plan_cut(spans, cap_mb=25.0, audio_bps=96000, min_video_bps=600000, max_video_bps=3000000,
-             target_s=210.0, gap=0.0, headroom=0.97, lead=0.15, trim=0.35):
+             target_s=210.0, gap=0.0, headroom=0.97, lead=0.15, trim=0.20):
     """Choose the ayah range and the video bitrate for a short-form cut. Pure: no I/O.
 
     spans maps ayah number to the seconds in its wav; ayah 0 is the basmala when the tree has it.
@@ -16,11 +16,14 @@ def plan_cut(spans, cap_mb=25.0, audio_bps=96000, min_video_bps=600000, max_vide
     bitrate floor, never a video trimmed to fit a number. build_surah trims 0.10 s off the head
     and 0.25 s off the tail of each ayah, so the wav length over-estimates each ayah slightly.
 
-    `gap` is the silence the build puts between ayahs, and it is 0: the timeline comes from the
-    alignment, which already carries the pauses. It used to default to 1.0 on the belief that the
+    `gap` is the silence the build puts between ayahs, and it is 0 and stays 0: since Dec 8 the
+    format forbids inserted silence between ayahs (FORMAT.md), so the timeline comes from the
+    alignment and the reciter's own boundaries. It used to default to 1.0 on the belief that the
     builder inserted one, and the Ar-Rahman cut is the measurement that settled it - 28 ayahs
     planned at 199.4 s with the gap, built at 167.99 s without it, while the no-gap arithmetic
-    (172.4 s) lands within 2.6% of the build. The estimate still runs slightly high, which is the
+    (172.4 s) lands within 2.6% of the build. `trim` is the head and tail the build keeps around
+    each ayah's words: 0.10 s each side since Dec 8, down from a 0.25 s tail that left an
+    audible beat between ayahs. The estimate still runs slightly high, which is the
     safe direction for a size cap, and the built timeline's own total is what gets reported.
     """
     if not spans:

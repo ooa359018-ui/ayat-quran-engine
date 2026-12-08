@@ -35,7 +35,13 @@ def filter_chain(T, fps=30, fade_out=1.0, fade_in=None):
             "color=black:s=%dx%d:r=%d[bg];"
             "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
             "[2:v]fps=%d,format=yuv420p[tx];"
-            "[a][tx]blend=all_mode=lighten%s,"
+            # lighten runs in gbrp, not in yuv420p. The chroma planes of yuv420p are centred on
+            # 128, so max(background_U, 128) and max(background_V, 128) drag every low-chroma
+            # background to neutral: a green forest rendered monochrome on the Dec 8 rebuild, and a
+            # red-rock clip rendered magenta before it. Packed rgb24 does not fix it (ffmpeg
+            # negotiates blend back to yuv); gbrp does. The result goes back to yuv420p to encode.
+            "[a]format=gbrp[ar];[tx]format=gbrp[tr];"
+            "[ar][tr]blend=all_mode=lighten%s,"
             "fade=t=out:st=%.3f:d=1,format=yuv420p[v];"
             "[3:a]afade=t=in:d=0.2,afade=t=out:st=%.3f:d=0.9,"
             "loudnorm=I=-15:TP=-1.5:LRA=11[au]" % (CW, CH, fps, MX, MY, fps,
@@ -116,7 +122,14 @@ def _seg_filter(t_local, fps, fade_in, fade_out_st):
              "color=black:s=%dx%d:r=%d[bg];"
              "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
              "[2:v]fps=%d,format=yuv420p[tx];"
-             "[a][tx]blend=all_mode=lighten" % (CW, CH, fps, MX, MY, fps))
+             # gbrp, not yuv420p: the chroma planes are centred on 128, so a lighten in yuv drags
+             # every low-chroma background to neutral (a green forest came out monochrome on the
+             # Dec 8 rebuild) and pushes the others to magenta (a red-rock clip came out purple).
+             # Packed rgb24 does not help - ffmpeg negotiates blend back to yuv and the colour goes
+             # again; gbrp keeps it. Measured on one frame: 0.54 saturation in, 0.03 out in yuv,
+             # 0.54 out in gbrp. Same fix in filter_chain, which the long's renderer uses.
+             "[a]format=gbrp[ar];[tx]format=gbrp[tr];"
+             "[ar][tr]blend=all_mode=lighten" % (CW, CH, fps, MX, MY, fps))
     if fade_in:
         chain += ",fade=t=in:st=0:d=%.2f" % fade_in
     if fade_out_st is not None:

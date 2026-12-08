@@ -101,7 +101,7 @@ if _prep_ready():
 else:
     # A short opens on its ayat: the everyayah source has no basmala slice, and a chapter build
     # on the aaqib path is where the basmala belongs.
-    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG,
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0', str(A0), str(A1), TAG,
                     '--no-basmala'], check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
@@ -130,7 +130,7 @@ def _fresh_background():
             os.remove(f)
         except OSError:
             pass
-    got = BG.make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=3)
+    got = BG.make_background(f'{P}/base.mp4', T + 2, f'short-{S}-{A0}-{A1}', n_clips=BG.CLIPS_PER_VIDEO)
     json.dump({'ids': got}, open(f'{P}/base_ids.json', 'w'))
     return got
 
@@ -210,6 +210,18 @@ else:
 subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'youtube',
                 '--max-min', '3', '--aspect', 'vertical'], check=True)
 print(R.summary(out, T, ids, 30))
+# Record which chapter folder this slot came from. The board used to guess one folder for the whole
+# day, so a day whose shorts come from different chapters read as "missing" on every slot but one.
+plan_dir = f'{D}/plan'
+os.makedirs(plan_dir, exist_ok=True)
+plan_path = f'{plan_dir}/{time.strftime("%Y-%m-%d")}.json'
+try:
+    plan = json.load(open(plan_path, encoding='utf-8'))
+except (OSError, ValueError):
+    plan = {}
+plan[TAG] = M
+json.dump(plan, open(plan_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+print('slot folder recorded:', plan_path, TAG, '=', M)
 print(out, round(T, 1), 's', os.path.getsize(out), 'bytes', ids)
 # The two commands that used to be remembered by whoever was awake at 5am.
 # The uploaded file's own name is what TikTok copies into the caption box, so a build that ends

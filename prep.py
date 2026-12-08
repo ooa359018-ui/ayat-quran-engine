@@ -1,4 +1,4 @@
-# The night-before board: will tomorrow's three slots actually be able to go out?
+# The night-before board: will tomorrow's six slots actually be able to go out?
 #   python3 prep.py --day 2026-12-06 --media-dir /downloads/ayat/surah36 \
 #                   --captions /downloads/ayat/captions/2026-12-06
 #
@@ -16,8 +16,11 @@ import captions
 # caption files use; both are conventions the build already follows.
 SLOTS = [
     ('05:00', 'short', 's1/short_s1.mp4', 's1'),
-    ('10:00', 'short', 's2/short_s2.mp4', 's2'),
-    ('12:00', 'long', 'full/upload.mp4', 'long'),
+    ('12:00', 'short', 's2/short_s2.mp4', 's2'),
+    ('16:00', 'short', 's3/short_s3.mp4', 's3'),
+    ('20:00', 'long', 'full/upload.mp4', 'long'),
+    ('22:00', 'short', 's4/short_s4.mp4', 's4'),
+    ('01:00', 'short', 's5/short_s5.mp4', 's5'),
 ]
 CAPTION_FIELDS = ('title', 'youtube_description', 'tiktok', 'x')
 
@@ -189,6 +192,18 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
         if hint:
             blockers.append(hint)
         return blockers, '%-5s %-5s BLOCKED  missing %s' % (slot, kind, rel)
+    # A background that has already been published may never appear again (FORMAT.md rule 3).
+    # Finding that out at 05:00 is too late, so the board refuses the slot the night before.
+    try:
+        import backgrounds as BG
+        ids_p = os.path.join(os.path.dirname(video), 'base_ids.json')
+        if os.path.exists(ids_p):
+            ids = json.load(open(ids_p, encoding='utf-8')).get('ids') or []
+            BG.assert_fresh(ids, os.path.basename(os.path.dirname(video)))
+    except RuntimeError as exc:
+        blockers.append(str(exc))
+    except Exception:
+        pass
     size_mb = os.path.getsize(video) / 1e6
     if size_mb <= 0:
         blockers.append('file is empty')
@@ -345,15 +360,17 @@ def pool_line():
     """How many days of backgrounds are left, so a dry pool shows up the night before, not at 5am.
 
     Tomorrow's files are already rendered, so a short pool does not block them: it blocks the day
-    after. The board says so in days rather than clips because the build spends three clips per
-    video and three videos a day, and a clip count reads like a comfortable margin when it is not.
+    after. The board says so in days rather than clips because a clip count reads like a
+    comfortable margin when it is not. Since Dec 8 a video spends one clip, not three: one
+    background runs the whole video (FORMAT.md), so the runway is three times longer than the
+    numbers this line used to produce.
     """
     import backgrounds
-    per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '3'))
-    # The noon long asks make_part for six clips, not three, so a day costs twelve clips and not
-    # nine. Counting it as three made the runway read a third longer than it was: the board said
-    # three days left when the pool had two.
-    long_clips = int(os.environ.get('AYAT_LONG_CLIPS', '6'))
+    per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '1'))
+    # The long used to ask make_part for six clips against the shorts' three, which is why the two
+    # numbers are still separate here. Both are one now, and the split stays so the board keeps
+    # reading the right number if a build ever asks for more again.
+    long_clips = int(os.environ.get('AYAT_LONG_CLIPS', '1'))
     shorts = int(os.environ.get('AYAT_SHORTS_PER_DAY', '2'))
     per_day = per_video * shorts + long_clips
     try:
@@ -431,12 +448,28 @@ def board(day, media_dir=None, captions_prefix=None):
     else:
         from_queue = None
     captions_prefix = captions_prefix or '/downloads/ayat/captions/%s' % day
+    # A day's shorts may come from different chapters - the six-slot board allows that as long as
+    # no ayah airs twice - so one chapter folder for the whole day is the wrong assumption. The
+    # build records which folder each slot came from in plan/<day>.json; the board reads the slot's
+    # own folder and only falls back to the day's single folder when there is no plan entry.
+    plan = {}
+    plan_path = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'plan', day + '.json')
+    if os.path.exists(plan_path):
+        try:
+            plan = json.load(open(plan_path, encoding='utf-8'))
+        except (OSError, ValueError) as exc:
+            print('  warning: could not read %s: %s' % (plan_path, exc))
     print('%s  media %s  captions %s_*' % (day, media_dir, captions_prefix))
     if from_queue:
         print('  media folder from the queue: %s' % from_queue)
+    if plan:
+        print('  per-slot folders from %s: %s'
+              % (plan_path, ', '.join('%s=%s' % (k, os.path.basename(v))
+                                      for k, v in sorted(plan.items()))))
     bad, titles = {}, {}
     for slot, kind, rel, prefix in SLOTS:
-        blockers, line = check_slot(slot, kind, rel, prefix, media_dir, captions_prefix)
+        sdir = plan.get(prefix) or media_dir
+        blockers, line = check_slot(slot, kind, rel, prefix, sdir, captions_prefix)
         print(line)
         path = '%s_%s_title.txt' % (captions_prefix, prefix)
         if os.path.exists(path):

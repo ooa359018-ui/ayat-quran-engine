@@ -10,7 +10,10 @@ SMALL = '--small' in sys.argv
 # has no slice for it and says so rather than letting the builder refuse in the middle of a render.
 BAS = ['--basmala'] if '--basmala' in sys.argv else ['--no-basmala']
 S, N, A0, A1, TAG = int(argv[0]), int(argv[1]), int(argv[2]), int(argv[3]), argv[4]
-NC = int(argv[5]) if len(argv) > 5 else int(os.environ.get('AYAT_NC') or 6)
+# One clip, always: the background is a single shot for the whole video (FORMAT.md, owner
+# Dec 8). The positional N_CLIPS is still accepted so older invocations run, and the count is
+# what make_background will refuse if it is ever anything but 1.
+NC = int(argv[5]) if len(argv) > 5 else int(os.environ.get('AYAT_NC') or 1)
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; P = f'{M}/{TAG}'
 # A full surah is 10-15 minutes of video: prep alone is minutes of frame and audio work, and a
@@ -45,7 +48,7 @@ def _base_ready():
 if _prep_ready():
     print('prep cached, rendering only:', P, flush=True)
 else:
-    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0.3', str(A0), str(A1), TAG] + BAS, check=True)
+    subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0', str(A0), str(A1), TAG] + BAS, check=True)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
@@ -93,6 +96,17 @@ if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _finished(out, 
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
     print('background cached:', f'{P}/base.mp4', ids, flush=True)
+elif os.environ.get('AYAT_BG_FILE'):
+    # A background built elsewhere and handed in: the still-drift used when nothing in the pool is
+    # long enough to carry a whole long at a believable speed. It is not a pool pick, so there is no
+    # clip to reserve and no palette gate to run; it carries its own proof from the builder
+    # (backgrounds.drifts_forward), which is the only test that can judge a slow move.
+    import shutil as _sh
+    src = os.environ['AYAT_BG_FILE']
+    print('background supplied:', src, flush=True)
+    _sh.copy2(src, f'{P}/base.mp4')
+    ids = ['drift:' + os.path.basename(src)]
+    json.dump({'ids': ids, 'supplied': src}, open(f'{P}/base_ids.json', 'w'))
 else:
     # Reserve and clear the gate BEFORE the background build. The gate used to run only after this
     # build returned, so a build killed by a timeout left a pick on disk that nothing had looked
@@ -107,7 +121,7 @@ else:
 # The frame gate runs on the pick before a word is drawn on it: a palette tripwire in code, and a
 # human look recorded per clip. Three clips were denied on Dec 6 after they had already been
 # rendered into a cut, which is why the pick is now a stopping point and not a formality.
-frame_gate(ids, P)
+frame_gate(ids, P) if not str(ids[0]).startswith('drift:') else None
 out = f'{P}/small.mp4'
 # Same resumable chain as the shorts: a 13-minute surah never fits one call, and a killed render
 # leaves a file that plays and is short. Run the command again to continue where it stopped.

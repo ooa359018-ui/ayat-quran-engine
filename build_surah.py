@@ -7,7 +7,22 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter, ImageChops
 
 S = int(sys.argv[1]); N = int(sys.argv[2])
-GAP = float(sys.argv[3]) if len(sys.argv) > 3 else 1.0
+# The format forbids inserted silence between ayahs (owner, Dec 8 2026): the recitation runs from
+# one ayah straight into the next, with no pause, no break card and no transition beat. The
+# positional GAP argument is still accepted so every older call site keeps working, and it is
+# deliberately ignored - a build cannot ask for a gap any more. FORMAT.md records the rule.
+_GAP_ARG = float(sys.argv[3]) if len(sys.argv) > 3 else 0.0
+GAP = 0.0
+# The splice between two ayahs is the reciter's own boundary, not a manufactured beat: the last
+# word keeps 0.10 s of its tail and the next ayah starts 0.10 s before its first word, so the
+# two sit 0.20 s apart. The old 0.25 s tail plus 0.30 s of inserted silence is what put an
+# audible beat between ayahs; cutting to the word and adding silence back is the same mistake
+# wearing a smaller number.
+HEAD = 0.10
+TAIL = 0.10
+if _GAP_ARG:
+    print('build_surah: a gap of %.2f s was asked for and ignored - the format has no gaps '
+          'between ayahs' % _GAP_ARG, flush=True)
 A0 = int(sys.argv[4]) if len(sys.argv) > 4 else 1
 # A chapter build opens with the basmala; a fragment build (a short, a part cut from another
 # reciter's per-ayah files) has no basmala slice to open with and says so out loud.
@@ -151,8 +166,8 @@ for a in entries:
             're-convert it (make_short.py does this automatically)')
     au = np.frombuffer(wv.readframes(wv.getnframes()), dtype=np.int16).copy()
     dur = len(au) / SR
-    st = max(sg[0][2] / 1000 - .10, 0)
-    en = min(sg[-1][3] / 1000 + .25, dur - .02)
+    st = max(sg[0][2] / 1000 - HEAD, 0)
+    en = min(sg[-1][3] / 1000 + TAIL, dur - .02)
     if en <= st:
         die(f'ayah {a}: audio span is empty (st={st:.2f} en={en:.2f} dur={dur:.2f})')
     pieces.append(au[int(st * SR):int(en * SR)])
@@ -171,8 +186,8 @@ for a in entries:
         a1 = base + sg[j + 1][2] / 1000 if j + 1 < len(ws) else base + sg[j][3] / 1000 + .12
         tl.append((txt, a0, a1)); i = j + 1
     T += en - st
-    if a != A1:  # no dead gap after the last ayah
-        pieces.append(np.zeros(int(GAP * SR), dtype=np.int16)); T += GAP
+    # No silence is ever inserted between ayahs (FORMAT.md): the loop goes straight on to the next
+    # ayah's audio. GAP is pinned to 0 above, so the padding that used to live here cannot return.
 pieces.append(np.zeros(int(.4 * SR), dtype=np.int16)); T += .4
 full = np.concatenate(pieces)
 total = len(full) / SR

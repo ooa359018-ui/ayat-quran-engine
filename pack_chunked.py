@@ -158,7 +158,11 @@ def main(src, out, target_mb=22.0, budget_s=None, nchunks=None, audio_master=Non
         done.append(chunk(src, d, i, t0, dur, kbps, w, h))
         print('slice %d/%d ready (%.1f + %.1f s)' % (i + 1, n, t0, dur), flush=True)
     lst = f'{d}/list_{kbps}k_{w}x{h}.txt'
-    open(lst, 'w').write(''.join("file '%s'\n" % c for c in done))
+    # Absolute paths: ffmpeg resolves a concat entry relative to the LIST's directory, and the
+    # list lives inside the pack dir while the entries were written relative to the build dir, so
+    # every entry became small_pack/small_pack/vN... and the concat died with exit 254 after all
+    # five slices had encoded. Absolute paths are the same from anywhere.
+    open(lst, 'w').write(''.join("file '%s'\n" % os.path.abspath(c) for c in done))
     vid = f'{d}/video_{kbps}k_{w}x{h}.mp4'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'concat', '-safe', '0', '-i', lst,
                     '-c', 'copy', vid], check=True)

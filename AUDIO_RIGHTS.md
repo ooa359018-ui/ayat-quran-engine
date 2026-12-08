@@ -78,3 +78,19 @@ The test: build the 10:00 short from the Mujawwad audio, publish it, then read i
 `verify_post.py --claims-file`. A claim there means the distributor's fingerprint covers the reciter's
 whole catalogue and option 4 is dead, which leaves licensing it (option 1), the CC0 Aaqib set
 (option 2), or our own master (option 3).
+
+## Decision: stay on Abdul Basit, Dec 7 2026
+
+The owner was asked about the switch to the CC0 Aaqib recording, quoting the recommendation back to
+him, and answered **"تمام"** - agreement. So the decision is his, and it is recorded here as he gave it.
+
+- **Stay on Abdul Basit for now.** The channel does not convert to the CC0 recording yet. Every upload
+  keeps taking the Injaz claim on the audio; that claim has no reach impact and is not disputed.
+- **The trigger is a count, not a date:** thirty aligned chapters of the CC0 set. Thirteen are aligned
+  as of Dec 7, so seventeen to go. The daily queue does not switch on a calendar day.
+- **Reversible on his word, not a permanent commitment.** He can override at any time, and the thing
+  that would move him is hearing the side-by-side once there is enough of the CC0 set to compare.
+- Nothing is edited or deleted on the existing uploads either way; published videos stay as published.
+
+This supersedes nothing about the pipeline: the aligner keeps working through the CC0 batch, and the
+longs keep rendering from Abdul Basit until the count is met or he says otherwise.

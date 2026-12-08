@@ -3,20 +3,30 @@
 # Rule (user, Dec 4): every video gets backgrounds that no earlier video used.
 #
 #   from backgrounds import make_background
-#   ids = make_background('/path/out.mp4', duration_s, 'video-name', n_clips=3)
+#   ids = make_background('/path/out.mp4', duration_s, 'video-name')
 #
 # Clips come from pool.json (fetch them with fetch_pool.py). Every clip is used by at most
-# one video; used clips are recorded in backgrounds_used.json. A video built from several
-# clips cuts between them and ping-pongs (forward then reverse) each clip so loops are smooth.
+# one video; used clips are recorded in backgrounds_used.json.
+#
+# ONE background per video (owner, Dec 8 2026): the picture does not change, cut or switch at any
+# point from the first frame to the last - not per ayah, not per section. One clip is picked and
+# ping-ponged (forward then reverse) for the whole duration, so the loop seam lands on itself and
+# nothing else ever enters the frame. make_background refuses more than one clip rather than
+# leaving the rule to whoever calls it. The format is written down in FORMAT.md.
 #
 # Clips are only marked used after the background file exists and is non-empty, so a failed
 # render no longer burns three clips. release(video_name) frees a build's clips on failure,
 # and `python3 backgrounds.py --check` prints how many clips are still free.
-import glob, shutil, json, os, subprocess, datetime, tempfile, math
+import glob, hashlib, shutil, json, os, subprocess, datetime, tempfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(HERE, 'backgrounds_used.json')
 POOL = os.path.join(HERE, 'pool.json')
+# Every background that has appeared in a published video, one JSON line per video. This is
+# the record the third format rule stands on (FORMAT.md): a background that has been
+# published is retired for good, and a build proves it is not a repeat by hashing the clip it
+# picked against every line here.
+PUBLISHED = os.path.join(HERE, 'backgrounds_published.jsonl')
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 from geom import W, H, RADIUS  # canvas size follows AYAT_ASPECT
 GRADE = ("eq=brightness=-0.05:contrast=1.06:saturation=0.72,"
@@ -264,6 +274,23 @@ MANUAL_DENY = {
     'coverr-a-child-looks-in-awe-at-the-luminous-cosmic-sky-above', # a person standing in a painted cosmic sky: not footage, and 4 s long
     'coverr-candolim-beach-7824',                              # people on the sand and a red beach structure top right
     'mixkit-island-2888',                                      # a resort island: thatched huts, a pier and umbrellas
+    'pexels-20081119-sand-dune-fpv',  # rejected on a contact sheet 2026-12-07
+    'pexels-20549731-over-the-lakes',  # rejected on a contact sheet 2026-12-07
+    'pexels-20663724-two-winter-coniferous-trees-covered-in-snow',  # rejected on a contact sheet 2026-12-07
+    'pexels-20663726-winter-coniferous-tree-covered-in-snow',  # rejected on a contact sheet 2026-12-07
+    'pexels-26081684-aerial-view-of-a-snowy-mountain-valley-with-fog',  # rejected on a contact sheet 2026-12-07
+    'pexels-27100098-the-sun-is-shining-through-the-trees-in-the-grass',  # rejected on a contact sheet 2026-12-07
+    'pexels-27658737-a-view-of-the-mountains-from-above',  # rejected on a contact sheet 2026-12-07
+    'pexels-27743078-a-snowy-path-in-the-woods-with-trees',  # rejected on a contact sheet 2026-12-07
+    'pexels-27919158-big-bear-lake-boulder-cove-winter',  # rejected on a contact sheet 2026-12-07
+    'pexels-28036565-green-foliage-being-hit-with-raindrops',  # rejected on a contact sheet 2026-12-07
+    'pexels-28036568-colorful-leaves-with-rain-falling-in-the-background',  # rejected on a contact sheet 2026-12-07
+    'pexels-28237492-a-stream-of-water-flowing-through-rocks-and-gravel',  # rejected on a contact sheet 2026-12-07
+    'pexels-28499217-foggy-aerial-view-of-lush-green-hills',  # rejected on a contact sheet 2026-12-07
+    'pexels-28651202-drone-view-of-snow-covered-forest',  # rejected on a contact sheet 2026-12-07
+    'pexels-28927581-scenic-kolsai-lake-in-kazakhstan-with-mountains',  # rejected on a contact sheet 2026-12-07
+    'pexels-29064708-foggy-forest-path-with-dense-atmosphere',  # rejected on a contact sheet 2026-12-07
+    'pexels-29419147-misty-morning-over-lush-green-valley',  # rejected on a contact sheet 2026-12-07
 }
 
 
@@ -322,6 +349,102 @@ def _save(reg):
     json.dump(reg, open(REG, 'w'), indent=1)
 
 
+def fingerprint(clip):
+    """sha256 of the clip's own bytes: the identity a later build can prove itself against.
+
+    The file name is not identity. A clip can be re-downloaded under another name, a renamed pool
+    entry can carry the same footage, and a background already cut from it would then look new.
+    The bytes are what actually appears on screen, so they are what gets hashed.
+    """
+    p = f'{D}/pool/{clip}.mp4'
+    h = hashlib.sha256()
+    with open(p, 'rb') as fh:
+        for block in iter(lambda: fh.read(1 << 20), b''):
+            h.update(block)
+    return h.hexdigest()
+
+
+def published():
+    """Every published background: the clip ids, their fingerprints and the videos they went in."""
+    out = {'clips': set(), 'fingerprints': set(), 'videos': set()}
+    if not os.path.exists(PUBLISHED):
+        return out
+    for line in open(PUBLISHED, encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        if r.get('clip'):
+            out['clips'].add(r['clip'])
+        if r.get('fingerprint'):
+            out['fingerprints'].add(r['fingerprint'])
+        if r.get('video'):
+            out['videos'].add(r['video'])
+    return out
+
+
+def assert_fresh(clips, video_name):
+    """Refuse a background that has been published before. Raises; returns the fingerprints.
+
+    The pool, the used registry and the build folders all say a clip is free until the video it
+    went into actually ships. This is the check that stands after shipping: the clip ids and the
+    bytes are both compared, so neither a renamed file nor a lost registry entry can bring a
+    published background back.
+    """
+    pub = published()
+    out = {}
+    for c in clips:
+        fp = fingerprint(c)
+        if c in pub['clips']:
+            raise RuntimeError('background %s already appeared in a published video (%s): the '
+                               'format has no reuse, ever (FORMAT.md)'
+                               % (c, ', '.join(sorted(pub['videos'])) or 'recorded'))
+        if fp in pub['fingerprints']:
+            raise RuntimeError('background %s is the same footage as a published background '
+                               '(sha256 %s): the format has no reuse, ever (FORMAT.md)'
+                               % (c, fp[:16]))
+        out[c] = fp
+    return out
+
+
+def mark_published(video_name, clips=None, note=''):
+    """Record that these backgrounds appeared in a published video. Append-only, one line per clip.
+
+    Called when a post actually goes out (log_post.py), not when a build finishes: a render that
+    never ships has not used its background, and retiring it early would spend the pool for
+    nothing.
+    """
+    if clips is None:
+        clips = _disk_used_for(video_name)
+    rows = []
+    for c in clips:
+        try:
+            fp = fingerprint(c)
+        except FileNotFoundError:
+            fp = ''
+        rows.append({'ts': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+                     'video': video_name, 'clip': c, 'fingerprint': fp, 'note': note})
+    with open(PUBLISHED, 'a', encoding='utf-8') as fh:
+        for r in rows:
+            fh.write(json.dumps(r, ensure_ascii=False) + '\n')
+    return rows
+
+
+def _disk_used_for(video_name):
+    """The clips a build folder claims, from its base_ids.json."""
+    for p in glob.glob(os.path.join(D, 'surah*', '*', 'base_ids.json')):
+        try:
+            d = json.load(open(p, encoding='utf-8'))
+        except Exception:
+            continue
+        if d.get('name') == video_name or os.path.basename(os.path.dirname(p)) == video_name:
+            return d.get('ids') or []
+    return []
+
+
 def _disk_used(root=None):
     """Every clip a build folder on disk claims, whether or not the registry knows the folder.
 
@@ -343,7 +466,7 @@ REFUSED = []  # (clip, reason) for every pool clip the look rule will not offer
 
 
 def free_clips():
-    used = {u['clip'] for u in _load()['used']} | _disk_used()
+    used = {u['clip'] for u in _load()['used']} | _disk_used() | published()['clips']
     # denied_slugs(), not _denied(): the durable file is where deny_durable() puts a pick the gate
     # refused, and reading only deny.json meant the picker handed the same refused clip back on
     # every attempt - eight times in a row on the Dec 8 re-pick, then it gave up.
@@ -375,8 +498,13 @@ def pick(video_name, n):
     """Choose n unused clips. Does NOT record them: call commit() after a good render."""
     free = free_clips()
     if len(free) < n:
-        raise RuntimeError(f'background pool exhausted: {len(free)} unused clips left, need {n}. '
-                           'Add vetted clips to pool.json (see README).')
+        # Not a shortage to paper over with a repeat: a background that has been published is
+        # retired for good (FORMAT.md rule 3), so an empty shelf means new footage has to be found
+        # and looked at, not that an old clip can come round again.
+        raise RuntimeError(
+            f'no never-published clip left for this video: {len(free)} free, need {n}. The '
+            'format has no reuse, so the shelf has to be refilled: python3 fetch_pool.py '
+            '--discover, then vet.py on the contact sheet, then add the kept clips to pool.json.')
     if REFUSED:
         print('  look rule refused %d unused clip(s); %d free' % (len(REFUSED), len(free)))
         for c, r in REFUSED[:15]:
@@ -604,6 +732,9 @@ def deny(clips, reason):
 CACHE = os.path.join(D, '.bgcache')
 
 TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
+# The format, not a tuning knob: one clip per video. A build that asks for more is a build that
+# would cut between shots, which the owner ruled out on Dec 8.
+CLIPS_PER_VIDEO = 1
 
 
 def clip_url(slug):
@@ -633,7 +764,7 @@ def _mean_luma(src):
 
 
 def _segment(clip, out, grade, maxlen=10):
-    """Scale, grade and ping-pong one clip. Cached per clip and canvas.
+    """Scale and grade one clip as a continuous passage. Cached per clip and canvas.
 
     Scaling a 1080p clip to the canvas and reversing it is the slowest step in a build, about
     forty seconds each, and three of them do not fit in one tool call's wall clock. A build that
@@ -642,14 +773,12 @@ def _segment(clip, out, grade, maxlen=10):
     reused: a killed run now resumes where it stopped. The cache is written through a .part name
     so a half-written segment can never be mistaken for a finished one.
     """
-    # reverse holds every frame in memory before it emits them: ten seconds of a vertical canvas
-    # is about 880 MB and the sandbox OOM-killed ffmpeg (exit 137, reported as 234). Four seconds
-    # at 30 fps is 120 frames, ~350 MB, and the piece is stream-looped to its share anyway, so the
-    # background still fills the slot.
-    if H > W:
-        maxlen = min(maxlen, 4)
+    # No reverse and no loop any more (FORMAT.md rule 5, owner Dec 8): the clip is used as one
+    # continuous passage, so nothing has to be held in memory and the cap only bounds the cache
+    # file. 30 s is plenty of source for the slowed fill below and keeps each segment small.
+    maxlen = min(maxlen, 120 if W > H else 30)
     src = f'{D}/pool/{clip}.mp4'
-    cache = os.path.join(CACHE, '%s_%dx%d_%d_%d.mp4' % (clip, W, H, maxlen, 1 if grade else 0))
+    cache = os.path.join(CACHE, '%s_%dx%d_%d_%d_pass2.mp4' % (clip, W, H, maxlen, 1 if grade else 0))
     if os.path.exists(cache) and os.path.getsize(cache) > 10000:
         shutil.copyfile(cache, out)
         return
@@ -660,7 +789,7 @@ def _segment(clip, out, grade, maxlen=10):
     # format=yuv420p comes before the grade, not after: a 10-bit source clip made the grade
     # filters fail instantly (ffmpeg exit 234, no message), which killed a whole background build.
     vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},fps=30,"
-          f"format=yuv420p,{g}split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0")
+          f"format=yuv420p,{g}null")
     tmp = cache + '.part.mp4'  # keep the .mp4 extension: ffmpeg cannot infer a muxer for '.part'
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-t', str(maxlen), '-i', src, '-vf', vf,
                     '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '18', tmp], check=True)
@@ -686,17 +815,19 @@ def _piece_key(clip, grade):
     re-encoded from zero, and a 30 minute build spent six passes with seven finished pieces and no
     base.mp4 to show for it. Length belongs in the self-check, not in the identity.
     """
-    return os.path.join(CACHE, 'piece_%s_%dx%d_%d.mp4' % (clip, W, H, 1 if grade else 0))
+    return os.path.join(CACHE, 'piece_%s_%dx%d_%d_pass2.mp4' % (clip, W, H, 1 if grade else 0))
 
 
 def _piece(clip, seg, out, share, grade):
-    """Loop one prepared segment to its share of the timeline. Returns 'hit', 'adopted' or 'built'.
+    """Stretch one prepared segment to its share of the timeline as ONE continuous passage.
 
-    Cached in resumable 60 s chunks, keyed by clip, canvas and grade. The wanted length is checked
-    against the piece that is found: a piece of the wrong length is rebuilt and says so, and a
-    piece left under an older key that carries the right length is adopted rather than re-encoded.
-    60 s is a whole number of loops of the segment (10 s landscape, 4 s portrait), so chunk
-    boundaries land on loop boundaries and the concatenation is seamless.
+    Rule 5 (owner, Dec 8): the background runs continuously for the whole video and never visibly
+    repeats, restarts or reverses inside it. So the segment is played exactly once: when it is
+    longer than the share, a continuous window of it is taken; when it is shorter, the same
+    passage is slowed to fill the share (setpts) with frames blended, never looped back.
+
+    Cached in resumable chunks, keyed by clip, canvas and grade, with the wanted length checked
+    against the piece that is found.
     """
     cache = _piece_key(clip, grade)
     os.makedirs(CACHE, exist_ok=True)
@@ -725,6 +856,12 @@ def _piece(clip, seg, out, share, grade):
     # 62 s vertical cut, five calls in a row with no file to show for it. Ten seconds of a
     # 1080x1920 canvas encodes in about twenty; the chunks are concatenated, so the piece is the
     # same file either way.
+    # One pass only. factor > 1 means the same passage is slowed to fill the share; the whole
+    # source is used exactly once either way, so there is nothing to loop back to.
+    seg_s = _dur(seg) or 0.0
+    if seg_s <= 0:
+        raise RuntimeError('segment %s is unreadable' % seg)
+    factor = max(1.0, share / seg_s)
     chunk = 10.0 if H > W else 60.0
     chunks, t, i = [], 0.0, 0
     while t < share - 0.01:
@@ -738,13 +875,16 @@ def _piece(clip, seg, out, share, grade):
         if not (os.path.exists(ch) and os.path.getsize(ch) > 10000):
             tmp = ch + '.part.mp4'
             for attempt in (1, 2):
-                # Frame count, not seconds: -t on a stream-looped input rounds to a frame
-                # boundary on every chunk, and seven chunks of ten seconds lost 1.7 s of a 62 s
-                # piece that way - enough for the piece to be refused. An exact number of frames
-                # per chunk makes the concatenated piece exact.
+                # Frame count, not seconds, so the concatenated piece is exact. Each chunk reads
+                # its own slice of the source (the slice that covers this part of the output
+                # timeline) and stretches it, so the chunks join as one continuous passage.
                 frames = int(round(n * 30))
-                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', seg,
-                                '-frames:v', str(frames), '-r', '30',
+                src_ss = t / factor
+                src_t = min(seg_s, (t + n) / factor + 0.05) - src_ss
+                vf = 'setpts=PTS*%.6f,minterpolate=fps=30:mi_mode=blend' % factor if factor > 1.0005 else 'null'
+                subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '%.3f' % src_ss,
+                                '-t', '%.3f' % max(0.05, src_t), '-i', seg,
+                                '-vf', vf, '-frames:v', str(frames), '-r', '30',
                                 '-c:v', 'libx264', '-preset', 'veryfast',
                                 '-crf', '20', '-pix_fmt', 'yuv420p', tmp], check=True)
                 try:
@@ -776,22 +916,111 @@ def _piece(clip, seg, out, share, grade):
     return 'built'
 
 
-def make_background(out, duration, video_name, n_clips=3, grade=True, clips=None):
-    """Pick unused clips, build one background video of `duration` s at `out`. Returns clip ids.
+def never_repeats(path, fps=1, gap=2.0, size=32):
+    """Prove a background never visibly repeats, restarts or reverses (FORMAT.md rule 5).
+
+    Samples one frame a second, hashes each at 32x32 grey, and reports a pair of identical frames
+    more than `gap` seconds apart (a loop or a restart) or a sequence that mirrors itself (a
+    ping-pong). Adjacent near-identical frames from the slowed fill are not a repeat and are not
+    reported. Returns {'ok': bool, ...}; the build refuses a background that fails this.
+    """
+    r = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf',
+                        'fps=%s,scale=%d:%d,format=gray' % (fps, size, size),
+                        '-f', 'rawvideo', '-'], capture_output=True)
+    raw = r.stdout
+    n = size * size
+    frames = [raw[i:i + n] for i in range(0, len(raw) - n + 1, n)]
+    if len(frames) < 4:
+        return {'ok': False, 'why': 'only %d frames sampled' % len(frames), 'frames': len(frames)}
+    # A repeat is a stretch of the picture coming back, not one frame looking like another: a
+    # slowed passage is full of similar consecutive frames and that is not a loop. Measured on
+    # this footage, the same source frame re-encoded differs by under 0.4 grey levels and a slowed
+    # neighbour by about 1.8, so the run test uses a 1.0 tolerance over three frames.
+    def mae(a, b):
+        return sum(abs(x - y) for x, y in zip(a, b)) / float(len(a))
+    run, tol = 3, 1.0
+    n = len(frames)
+    for i in range(n - run + 1):
+        for j in range(i + run, n - run + 1):
+            if (j - i) <= gap:
+                continue
+            if all(mae(frames[i + k], frames[j + k]) < tol for k in range(run)):
+                return {'ok': False, 'frames': n, 'repeat_at_s': (i, j)}
+    # A ping-pong that covers the whole video has no run to compare with itself; it mirrors. Two
+    # frames either side of the turning point are the same picture, so the sequence is checked for
+    # symmetry as well.
+    for i in range(n // 2):
+        if mae(frames[i], frames[n - 1 - i]) < tol:
+            return {'ok': False, 'frames': n, 'palindrome_at_s': i}
+    return {'ok': True, 'frames': n}
+
+
+class Rule5Error(RuntimeError):
+    """The footage cannot be stretched into a continuous passage: it repeats or mirrors itself."""
+
+    def __init__(self, msg, clips, check):
+        super().__init__(msg)
+        self.clips = list(clips)
+        self.check = check
+
+
+def make_background(out, duration, video_name, n_clips=CLIPS_PER_VIDEO, grade=True, clips=None):
+    """Cut a rule-5 background, moving on to other footage when one clip cannot carry it.
+
+    A clip that is a still, or that only breathes by a pixel, becomes a visibly frozen passage
+    once it is stretched to the length of the video: the guard sees the same picture twice and
+    refuses it. That is the footage being wrong for the format, not the build being wrong, so the
+    clip is denied (no later video inherits it), the reservation is freed, and a fresh one is
+    cut. Before this, a single static clip failed a whole slot and the slot never went out.
+    """
+    tries = max(1, int(os.environ.get('AYAT_BG_TRIES', '4')))
+    last = None
+    for attempt in range(1, tries + 1):
+        try:
+            return _make_background_once(out, duration, video_name, n_clips=n_clips, grade=grade,
+                                        clips=clips)
+        except Rule5Error as exc:
+            last = exc
+            # The refused file must not stay on disk: make_short's reuse check trusts any base.mp4
+            # newer than the audio, so a looping one left behind would be rendered into the slot.
+            try:
+                os.remove(out)
+            except OSError:
+                pass
+            deny(exc.clips, 'rule 5 on %s (%s)' % (video_name, exc.check))
+            release(video_name)
+            print('background %s fails rule 5 (%s): denied %s, cutting a fresh one (attempt %d of %d)'
+                  % (out, exc.check, exc.clips, attempt, tries), flush=True)
+            clips = None
+    raise RuntimeError('no footage in the pool can carry %s as one continuous passage after %d '
+                       'tries (last: %s)' % (video_name, tries, last))
+
+
+def _make_background_once(out, duration, video_name, n_clips=CLIPS_PER_VIDEO, grade=True, clips=None):
+    """Pick one unused clip, build the whole background video of `duration` s at `out`.
+
+    One clip as one continuous passage for the full length (FORMAT.md rules 1-5). Asking for more
+    than CLIPS_PER_VIDEO is refused here instead of producing a video that cuts between shots.
 
     `clips` lets the caller reserve and clear the look gate before this expensive build starts:
     a build that is killed halfway must not leave a pick nobody has looked at, which is exactly
     what happened on Dec 6 when the timeout landed inside this function and the gate line was
     never reached.
     """
+    if n_clips != CLIPS_PER_VIDEO:
+        raise RuntimeError(
+            'one background per video is the format (FORMAT.md, owner Dec 8): asked for %d clips '
+            'for %s. Pass one clip; a video that cuts between shots must not be built.'
+            % (n_clips, video_name))
     clips = list(clips) if clips else reserve(video_name, n_clips)
+    assert_fresh(clips, video_name)          # never build on a background that has been published
     tmp = tempfile.mkdtemp()
     share = duration / n_clips
     pieces = []
     statuses = {}
     for i, c in enumerate(clips):
         seg = f'{tmp}/seg{i}.mp4'
-        _segment(c, seg, grade)
+        _segment(c, seg, grade, maxlen=min(120, max(10, int(duration))))
         piece = f'{tmp}/piece{i}.mp4'
         statuses[c] = _piece(c, seg, piece, share, grade)
         pieces.append(piece)
@@ -824,6 +1053,12 @@ def make_background(out, duration, video_name, n_clips=3, grade=True, clips=None
     if not (os.path.exists(out) and os.path.getsize(out) > 0):
         release(video_name)
         raise RuntimeError(f'background render produced no file: {out} (clips released)')
+    # Rule 5 is checked on the finished file, not assumed from the filters: a background that
+    # visibly loops, restarts or reverses must not reach a render (FORMAT.md, owner Dec 8).
+    chk = never_repeats(out)
+    if not chk['ok']:
+        raise Rule5Error('background %s fails rule 5 (%s): it must run as one continuous '
+                         'passage, never looping or reversing' % (out, chk), clips, chk)
     return clips
 
 
@@ -845,7 +1080,7 @@ if __name__ == '__main__':
             need = int(sys.argv[sys.argv.index('--min-free') + 1])
         # The pool is spent three clips per video and three videos a day (two shorts and the
         # noon long), so a clip count is not a day count. Report both, honestly.
-        per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', '3'))
+        per_video = int(os.environ.get('AYAT_CLIPS_PER_VIDEO', str(CLIPS_PER_VIDEO)))
         per_day = per_video * int(os.environ.get('AYAT_VIDEOS_PER_DAY', '3'))
         out = {'used': used, 'free': len(free), 'videos_left': len(free) // per_video,
                'days_left': len(free) // per_day}
@@ -855,5 +1090,78 @@ if __name__ == '__main__':
         print(json.dumps(out, indent=1))
         sys.exit(1 if (need is not None and len(free) < need) else 0)
     # usage: backgrounds.py OUT SECONDS NAME [N_CLIPS]
-    n = int(sys.argv[4]) if len(sys.argv) > 4 else 3
+    n = int(sys.argv[4]) if len(sys.argv) > 4 else CLIPS_PER_VIDEO
     print(make_background(sys.argv[1], float(sys.argv[2]), sys.argv[3], n))
+
+
+def drifts_forward(path, size=512, step=30, min_total_frac=0.25):
+    """Prove that a still-based background travels forward only, and really travels.
+
+    The loop guard cannot judge this footage: it catches a picture coming back by comparing frames
+    seconds apart, and a slow drift across one large frame makes frames seconds apart look nearly
+    identical on purpose. So a drift is proved differently - sample the picture once a second,
+    measure how far the columns of the image have moved between samples `step` seconds apart, and
+    require every step to be forward and the total travel to be a real fraction of the frame width.
+    A frozen still scores zero; a pan that reverses or returns scores a negative step.
+    """
+    import numpy as np
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf',
+                          'fps=1,scale=%d:-1,format=gray' % size, '-f', 'rawvideo', '-'],
+                         capture_output=True).stdout
+    h = None
+    for cand in (size * 9 // 16, size // 2, size * 3 // 4):
+        if len(raw) % cand == 0:
+            h = cand
+            break
+    if not h:
+        return {'ok': False, 'why': 'unexpected raw size %d' % len(raw)}
+    frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, h, size).astype(np.float32)
+    if len(frames) <= step + 1:
+        return {'ok': False, 'why': 'only %d samples' % len(frames)}
+    prof = frames.mean(axis=1)                     # one column profile per sampled second
+    shifts = []
+    for i in range(0, len(prof) - step, step):
+        a, b = prof[i], prof[i + step]
+        best, best_s = None, 0
+        for s in range(0, 41):                     # forward only: the picture slides left
+            if s >= size - 1:
+                break
+            d = float(np.abs(a[s:] - b[:size - s]).mean())
+            if best is None or d < best:
+                best, best_s = d, s
+        shifts.append(best_s)
+    total = sum(shifts)
+    still = [s for s in shifts if s <= 0]
+    ok = total >= min_total_frac * size and not still
+    return {'ok': ok, 'samples': len(frames), 'steps': shifts, 'total_px': total,
+            'size': size, 'still_steps': len(still)}
+
+
+def make_drift_background(out, duration, frame_path, width=1024, height=576, fps=30,
+                          window=(1280, 720)):
+    """Build a still-drift background: one large frame, one continuous forward move.
+
+    Used when no footage in the pool is long enough to carry a whole long video at a believable
+    speed. The frame is reduced into the output size (never blown up), and the visible window
+    slides across it once from left to right - it never returns, so there is nothing to repeat.
+    The result is checked with drifts_forward, not with the loop guard, for the reason given there.
+    """
+    w, h = window
+    frames = int(round(duration * fps))
+    part = out + '.part.mp4'
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', frame_path, '-vf',
+                    "loop=loop=-1:size=1:start=0,fps=%d,crop=%d:%d:x='(iw-%d)*t/%.3f':y='(ih-%d)/2',"
+                    'scale=%d:%d:flags=lanczos'
+                    % (fps, w, h, w, duration, h, width, height),
+                    '-frames:v', str(frames), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast',
+                    '-pix_fmt', 'yuv420p', part], check=True)
+    os.replace(part, out)
+    chk = drifts_forward(out)
+    if not chk['ok']:
+        try:
+            os.remove(out)
+        except OSError:
+            pass
+        raise RuntimeError('drift background %s does not travel forward (%s)' % (out, chk))
+    print('drift background: %s %.1f s, %s' % (out, duration, chk), flush=True)
+    return chk

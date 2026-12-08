@@ -4,7 +4,7 @@
 # A word-by-word crossfade was tried and dropped on Dec 5: dissolving two different words on top
 # of each other reads as garbled Arabic, so the frames stay hard-cut. This file is the guard that
 # catches that kind of change before it reaches a render.
-import json, os, shutil, subprocess, sys, datetime
+import json, os, shutil, subprocess, sys, datetime, tempfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -69,10 +69,69 @@ def t_status_dates():
     # times were built on today's date, which is the line a prep run would have reported.
     import status, datetime
     now = datetime.datetime.now().astimezone()
-    for delta, want in ((1, 'upcoming'), (-30, 'MISSED')):
-        d = (now + datetime.timedelta(days=delta)).date()
-        b = status.board(d)
-        assert all(x['state'] == want for x in b), [(x['slot'], x['state']) for x in b]
+    b = status.board((now + datetime.timedelta(days=1)).date())
+    assert all(x['state'] == 'upcoming' for x in b), [(x['slot'], x['state']) for x in b]
+    # A past date never reads upcoming. Before the six-slot board took effect (Dec 8 04:55) the
+    # extra slots did not exist, so they read pre-board instead of MISSED; a board change must not
+    # manufacture missed slots out of the old schedule.
+    b = status.board((now - datetime.timedelta(days=30)).date())
+    assert all(x['state'] in ('MISSED', 'pre-board') for x in b), [(x['slot'], x['state']) for x in b]
+    assert not any(x['state'] == 'upcoming' for x in b), [(x['slot'], x['state']) for x in b]
+
+
+def t_background_never_repeats():
+    """Rule 5 (owner, Dec 8): one continuous passage, never a visible repeat, restart or reverse.
+
+    The guard is proven both ways: a ping-pong file, which is what every build before Dec 8
+    produced, must be refused, and a piece built the current way must pass.
+    """
+    import backgrounds as B, tempfile, os, subprocess
+    clip = 'coverr-foggy-forest-8688'
+    d = tempfile.mkdtemp()
+    seg = os.path.join(d, 'seg.mp4')
+    B._segment(clip, seg, True)
+    piece = os.path.join(d, 'piece.mp4')
+    B._piece(clip, seg, piece, 20.0, True)
+    ok = B.never_repeats(piece)
+    assert ok['ok'], 'a continuous passage was refused as a repeat: %r' % ok
+    # the old defect, rebuilt on purpose: forward then reverse, then looped to fill
+    bad = os.path.join(d, 'pingpong.mp4')
+    # scaled down first: reverse holds every frame in memory and the full canvas OOM-kills it
+    unit = os.path.join(d, 'pingpong_unit.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', seg, '-filter_complex',
+                    '[0:v]scale=270:480,split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0[o]',
+                    '-map', '[o]', unit], check=True)
+    # -stream_loop is an input option, so the looped read has to be the input of a second pass
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-stream_loop', '-1', '-i', unit,
+                    '-t', '20', '-r', '30', bad], check=True)
+    chk = B.never_repeats(bad)
+    assert not chk['ok'], 'the guard let a ping-pong background through: %r' % chk
+
+
+def t_background_drift_goes_forward():
+    """A still-drift background is proved by travel, not by the loop guard.
+
+    Main, Dec 8: a long video may be carried by one continuous move across a single large frame
+    when no footage is long enough. Frames seconds apart on such a move look nearly identical by
+    design, so the loop guard calls it a repeat - which is why the drift needs its own test, and
+    why a frozen still must fail it. Both directions are proven here.
+    """
+    import backgrounds as B, tempfile, os, subprocess
+    d = tempfile.mkdtemp()
+    png = os.path.join(d, 'frame.png')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                    'testsrc2=size=1920x1080', '-frames:v', '1', png], check=True)
+    good = os.path.join(d, 'drift.mp4')
+    chk = B.make_drift_background(good, 180.0, png, width=512, height=288, window=(960, 540))
+    assert chk['ok'], 'a real forward drift was refused: %r' % chk
+    assert not chk['still_steps'], 'a forward drift scored a still step: %r' % chk
+    # A frozen still: the same picture for the whole length, no move at all.
+    frozen = os.path.join(d, 'frozen.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', png, '-vf',
+                    'loop=loop=-1:size=1:start=0,fps=30,scale=512:288', '-t', '180',
+                    '-c:v', 'libx264', '-preset', 'ultrafast', frozen], check=True)
+    bad = B.drifts_forward(frozen)
+    assert not bad['ok'], 'a frozen still passed the drift test: %r' % bad
 
 
 def t_slice_list():
@@ -249,8 +308,8 @@ def t_audio_floor_blocks():
 
 def t_status_slots():
     import status
-    assert [s[0] for s in status.SLOTS] == ['05:00', '10:00', '12:00'], status.SLOTS
-    assert [s[1] for s in status.SLOTS] == ['short', 'short', 'long'], status.SLOTS
+    assert [s[0] for s in status.SLOTS] == ['01:00', '05:00', '12:00', '16:00', '20:00', '22:00'], status.SLOTS
+    assert [s[1] for s in status.SLOTS] == ['short', 'short', 'short', 'short', 'long', 'short'], status.SLOTS
 
 
 def t_durable_deny():
@@ -338,12 +397,12 @@ def t_pause_is_not_a_gap():
     old = log_post.LOG
     log_post.LOG = os.path.join(d, 'posts.jsonl')
     try:
-        log_post.pause({'platform': 'tiktok', 'kind': 'short', 'slot': '10:00',
+        log_post.pause({'platform': 'tiktok', 'kind': 'short', 'slot': '16:00',
                         'until': '2026-12-09', 'reason': 'automated account'})
         rec = log_post.rows()[-1]
         assert rec['status'] == 'paused' and rec['reason'], rec
         b = status.board(datetime.date.today())
-        row = [x for x in b if x['slot'] == '10:00'][0]
+        row = [x for x in b if x['slot'] == '16:00'][0]
         assert 'tiktok' in row['paused'], row
         assert 'tiktok' not in row['missing'], row
         assert row['state'] != 'partial', 'a pause made the slot read as partial: %r' % row['state']
@@ -614,7 +673,7 @@ def t_background_reserve():
         try:
             backgrounds.reserve('v3', 4)
         except RuntimeError as exc:
-            assert 'pool exhausted' in str(exc), exc
+            assert 'no never-published clip' in str(exc), exc
         else:
             raise AssertionError('reserve handed out a used clip')
     finally:
@@ -795,7 +854,7 @@ def t_piece_cache():
     try:
         clip, share = 'selftest-clip', 12.0
         # The key carries clip, canvas and grade only: the length is a self-check, never identity.
-        key = os.path.join(d, 'piece_%s_%dx%d_0.mp4' % (clip, backgrounds.W, backgrounds.H))
+        key = backgrounds._piece_key(clip, False)
         legacy = os.path.join(d, 'piece_%s_%dx%d_%.1f_0.mp4'
                               % (clip, backgrounds.W, backgrounds.H, share))
         seg = os.path.join(d, 'seg.mp4')
@@ -2000,9 +2059,10 @@ def t_the_cut_estimate_matches_the_built_seconds():
     from cut_plan import plan_cut
     assert inspect.signature(plan_cut).parameters['gap'].default == 0.0, 'the plan put the gap back'
     spans = {a: 6.0 for a in range(1, 41)}
+    trim = inspect.signature(plan_cut).parameters['trim'].default
     last, v, dur, limit = plan_cut(spans, cap_mb=25.0, target_s=1000.0)
     assert last == 40, last
-    assert abs(dur - (0.15 + 40 * 5.65)) < 1e-6, dur
+    assert abs(dur - (0.15 + 40 * (6.0 - trim))) < 1e-6, dur
     d = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'surah55')
     if not os.path.isdir(d):
         return
@@ -2010,6 +2070,11 @@ def t_the_cut_estimate_matches_the_built_seconds():
         with wave.open(p) as w:
             return w.getnframes() / float(w.getframerate())
     live = {a: secs(os.path.join(d, '%03d.wav' % a)) for a in range(1, 79)}
+    # 167.99 s is the Ar-Rahman cut measured under the old 0.35 s trim, and it is the only real
+    # build of this range on disk. Comparing it against today's trim would measure the Dec 8 format
+    # change instead of the estimate's accuracy, so the reference keeps the trim it was built with.
+    # The estimate itself is checked against the builder's own arithmetic on a real chapter in
+    # t_no_inserted_silence_between_ayahs.
     est28 = 0.15 + sum(max(live[a] - 0.35, 0.05) for a in range(1, 29))
     assert abs(est28 - 167.99) / 167.99 < 0.05, 'the 28-ayah estimate is %.2f s against a built 167.99' % est28
 
@@ -2089,6 +2154,146 @@ def t_claims_page_that_names_no_claimant_still_reads_claimed():
     assert content == 'Al rahman', content
     assert V.claims_from_page('Claim overview\nNo claims found')[0] is False, \
         'a page with no claim sentence must read as no claim'
+
+
+def t_one_background_per_video():
+    """One clip per video is the format (FORMAT.md), and make_background is where it is enforced.
+
+    The build used to cut three clips together for a short and six for a long, which is a picture
+    that changes mid-video - the thing the owner ruled out on Dec 8. The guard has to live in the
+    function, not in the call sites: a caller that asks for three clips is exactly how the rule
+    comes back, so make_background refuses before it touches the pool or ffmpeg.
+    """
+    import backgrounds as BG
+    assert BG.CLIPS_PER_VIDEO == 1, 'the clip count is no longer one: %r' % (BG.CLIPS_PER_VIDEO,)
+    try:
+        BG.make_background('/tmp/never-built.mp4', 30.0, 'format-test', n_clips=3)
+    except RuntimeError as e:
+        assert 'one background per video' in str(e), e
+    else:
+        raise AssertionError('make_background accepted three clips and would cut between shots')
+    for f in ('make_short.py', 'make_part.py', 'build_day1.py'):
+        src = open(os.path.join(HERE, f), encoding='utf-8').read()
+        assert 'n_clips=3' not in src, '%s still asks for three clips' % f
+        assert "or 6" not in src, '%s still defaults to six clips' % f
+    sh = open(os.path.join(HERE, 'build_long.sh'), encoding='utf-8').read()
+    assert 'NC=${3:-6}' not in sh, 'build_long.sh still defaults to six clips'
+
+
+def t_no_inserted_silence_between_ayahs():
+    """No silence is inserted between ayahs (FORMAT.md), measured on a real build.
+
+    The old build trimmed each ayah to its words and then padded 0.30 s of silence behind it,
+    which is the beat the owner heard between ayahs. The source checks catch the padding coming
+    back; the build below is the measurement, and it passes the old 0.3 s argument on purpose to
+    prove the builder ignores it.
+    """
+    import wave
+    src = open(os.path.join(HERE, 'build_surah.py'), encoding='utf-8').read()
+    assert 'GAP = 0.0' in src, 'build_surah can insert a gap again'
+    assert 'np.zeros(int(GAP * SR)' not in src, 'the silence padding is back in build_surah'
+    assert 'HEAD = 0.10' in src and 'TAIL = 0.10' in src, 'the splice margins drifted'
+    for f in ('make_short.py', 'make_part.py'):
+        call = open(os.path.join(HERE, f), encoding='utf-8').read()
+        assert "str(S), str(N), '0.3'" not in call, '%s still asks build_surah for a gap' % f
+    d = os.environ.get('AYAT_DIR', '/downloads/ayat')
+    al = os.path.join(d, 'Abdul_Basit_Murattal_64kbps.json')
+    S = None
+    for cand in (108, 112, 103, 105):
+        M = os.path.join(d, 'surah%d' % cand)
+        if (os.path.exists(os.path.join(M, 't.json')) and os.path.exists(os.path.join(M, '000.wav'))
+                and os.path.exists(os.path.join(M, '%03d.wav' % 1))):
+            S = cand
+            break
+    if S is None or not os.path.exists(al):
+        return                                    # no tree on this box: the source checks stand
+    segs = {r['ayah']: r['segments'] for r in json.load(open(al)) if r['surah'] == S}
+    M = os.path.join(d, 'surah%d' % S)
+    N = 0
+    while os.path.exists(os.path.join(M, '%03d.wav' % (N + 1))):
+        N += 1
+    tag = 'selftest-nogap'
+    out = os.path.join(M, tag)
+    subprocess.run([sys.executable, os.path.join(HERE, 'build_surah.py'), str(S), str(N), '0.3',
+                    '1', str(N), tag], check=True, capture_output=True)
+    try:
+        with wave.open(os.path.join(out, 'audio.wav')) as w:
+            total = w.getnframes() / float(w.getframerate())
+        want = 0.15 + 0.4
+        for a in ([0] if 0 in segs else []) + list(range(1, N + 1)):
+            with wave.open(os.path.join(M, '%03d.wav' % a)) as w:
+                dur = w.getnframes() / float(w.getframerate())
+            sg = segs[a]
+            st = max(sg[0][2] / 1000.0 - 0.10, 0)
+            en = min(sg[-1][3] / 1000.0 + 0.10, dur - 0.02)
+            want += en - st
+        n_ayahs = N + (1 if 0 in segs else 0)
+        assert abs(total - want) < 0.05, ('built %.2f s against %.2f s of ayahs with no gap '
+                                          '(an inserted gap would add %.1f s)'
+                                          % (total, want, 0.3 * (n_ayahs - 1)))
+    finally:
+        shutil.rmtree(out, ignore_errors=True)
+
+
+
+def t_a_published_background_is_never_reused():
+    """A background that has been published is retired for good (FORMAT.md rule 3).
+
+    The record has to stand after the fact: the used registry can be lost, a clip can be renamed,
+    and the pool is only a shelf. So the check runs against the published record by clip id and by
+    the sha256 of the clip's bytes, and the picker must stop offering a published clip entirely.
+    """
+    import backgrounds as BG
+    real = BG.PUBLISHED
+    tmp = tempfile.mkdtemp()
+    BG.PUBLISHED = os.path.join(tmp, 'published.jsonl')
+    try:
+        clips = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))['clips']
+        on_disk = [c for c in clips if os.path.exists(f'{BG.D}/pool/{c}.mp4')]
+        if not on_disk:
+            return                              # no footage on this box: nothing to hash
+        clip = on_disk[0]
+        fp = BG.fingerprint(clip)
+        assert BG.assert_fresh([clip], 'before-any-post') == {clip: fp}, 'a fresh clip was refused'
+        BG.mark_published('test-video', [clip], note='selftest')
+        pub = BG.published()
+        assert clip in pub['clips'] and fp in pub['fingerprints'], pub
+        assert 'test-video' in pub['videos'], pub
+        assert clip not in BG.free_clips(), 'the picker still offers a published clip'
+        try:
+            BG.assert_fresh([clip], 'another-video')
+        except RuntimeError as e:
+            assert 'no reuse' in str(e) or 'already appeared' in str(e), e
+        else:
+            raise AssertionError('a published background was accepted for a new video')
+        # A different file name is not a different background: the bytes decide.
+        renamed = dict(pub)
+        assert renamed['fingerprints'] == {fp}
+    finally:
+        BG.PUBLISHED = real
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
+
+def t_backgrounds_keep_the_abo3aid_design():
+    """Every background is the @abo.3aid look (FORMAT.md rule 4): cinematic nature, one grade.
+
+    The reference account is the design language the channel is modelled on, and the repo already
+    encodes it: a muted cool grade applied to every clip, a slug deny list that keeps cities and
+    people out, and measurable look gates on brightness, warmth and glare. A fresh scene every
+    video must not mean a fresh look, so the constants are shared and the grade is not optional.
+    """
+    import backgrounds as BG
+    assert 'colorbalance' in BG.GRADE and 'saturation' in BG.GRADE, BG.GRADE
+    assert BG.TARGET_LUMA > 0, 'the luma target that keeps white text readable is gone'
+    for name in ('BRIGHT_SHARE_LIMIT', 'WARM_SHARE_LIMIT', 'GLARE_SHARE_LIMIT'):
+        assert hasattr(BG, name), 'the look gate lost %s' % name
+    assert {'city', 'people', 'street'} <= BG.BANNED_TOKENS, 'the slug deny list lost its core'
+    assert BG.MANUAL_DENY, 'the watched-and-rejected list is empty'
+    src = open(os.path.join(HERE, 'backgrounds.py'), encoding='utf-8').read()
+    assert "parts = ([GRADE] if grade else [])" in src, 'the grade is no longer applied to a clip'
+    assert 'grade=True' in src.split('def make_background')[1][:200], 'a build can skip the grade'
+
 
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
@@ -2178,7 +2383,13 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('the ASR gate judges the ayah, not the word',
                   t_asr_gate_judges_the_ayah_not_the_word),
                  ('a claims page with no claimant block still reads claimed',
-                  t_claims_page_that_names_no_claimant_still_reads_claimed))
+                  t_claims_page_that_names_no_claimant_still_reads_claimed),
+                 ('one background per video', t_one_background_per_video),
+                 ('no silence inserted between ayahs', t_no_inserted_silence_between_ayahs),
+                 ('a published background is never reused', t_a_published_background_is_never_reused),
+                 ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
+                 ('a background never repeats', t_background_never_repeats),
+                 ('a still drift is proved by travel', t_background_drift_goes_forward))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.

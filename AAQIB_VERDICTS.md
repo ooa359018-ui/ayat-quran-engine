@@ -6,8 +6,11 @@ where to read the rest. Do not copy the content here; two copies drift.
 
 ## The gate (Main, Dec 7, final)
 
+Who owns what (Main, Dec 7): the Kaggle alignment agent runs the gate and writes the verdict files, because it holds the chapter on disk. This side reads the verdict and records it; it does not re-gate a chapter that already has one. If a verdict looks wrong, it goes to Main to arbitrate rather than becoming a second number on a board.
+
 A chapter is accepted when both hold: quiet-word rate under 1%, and no gross join left unfixed.
 Shape must be clean. Distance-to-pause stays a diagnostic.
+
 Unassigned speech in a gap is NOT a gate. It is expected at ayah ends where the reciter holds the
 final madd; `build_surah.py` draws one frame per word and holds the previous word through the gap
 (line 210), so the word on screen during a tail is the word still being recited. Record the
@@ -15,19 +18,27 @@ longest tail; do not gate on it, and do not run a coverage tool for it unless th
 changes to ayah-level text or blanking. Measured with `joins_check.py <chapter> [--min 0.5]`.
 
 ## Chapters
+
 | chapter | state | quiet | longest unassigned tail | verdict |
 |---------|-------|-------|------------------------|---------|
 | 003 | ACCEPTED (Main, Dec 7) | 0.144% | 2.23 s (135->136), per the canonical file | https://drive.google.com/file/d/1mWS-ZtbucLb77q9M_adumxLxXZRFtzSF/view |
 | 004 | ACCEPTED (Main, Dec 7) | 0.294% | 1.95 s (51->52), per the canonical file | https://drive.google.com/file/d/1K5zBRTYWckzkLpyQn1Eixh0Gwz6RRfNI/view |
-| 018 | accepted (Main) | 0.13% | 1.75 s (14->15) | Drive folder 018 || 036 | accepted on a recorded exception | 0.28% | 7.28 s across five runs (72->73) | Drive folder 036 |
+| 018 | accepted (Main) | 0.13% | 1.75 s (14->15) | Drive folder 018 |
+| 036 | accepted on a recorded exception | 0.28% | 7.28 s across five runs (72->73) | Drive folder 036 |
 | 055 | accepted (Main) | 0% | 2.25 s (54->55) | Drive folder 055 |
 | 056 | accepted on a recorded exception | 0% | not re-measured with joins_check | Drive folder 056 |
+| 010 | accepted (its verdict: quiet in the bar, shape clean, joins 100/108) | 0.11% | eight joins with 410-1245 ms of tail before the pause; longest speech-dense gap 90->91, 5.37 s at 68% | Drive folder 010 |
+| 011 | accepted (its verdict: quiet in the bar, shape clean, joins 107/122; the gate's own FAIL line comes from onset and ASR, which the settled rule treats as diagnostics) | 0.10% | fifteen joins with 430-1737 ms of tail before the pause, longest 49->50 at 1737 ms; largest speech-dense gap in the set so far 51->52, 9.86 s at 82%, which the verdict says is a targeted 51-52 re-alignment if the cut cannot hold it | Drive folder 011 |
+| 009 | accepted (its verdict: quiet in the bar, shape clean, joins 119/128; FAIL line from onset and ASR diagnostics only) | 0.16% | nine joins with 416-915 ms of tail before the pause, none near the gross bar; two tails measured in the audio, the 104->105 one a trailing breath 5 dB under speech but 20 dB over its pause; largest speech-dense gap 118->119, 4.78 s at 75% | Drive folder 009 |
+| 012 | accepted (its verdict: quiet in the bar, shape clean, joins 102/110) | 0.11% | seven joins with 495-1317 ms of tail before the pause, none gross; the eighth flagged join, 8->9, abuts at a 0 ms gap because the reciter runs ayah 8 into ayah 9 with no pause, measured as speech and called correct by the verdict; no speech-dense gap over 60%, the cleanest chapter in the set on that measure | Drive folder 012 |
 
 The canonical files name the tails confirmed by direct measurement (three in 003, two in 004).
-A 0.5 s threshold run of `joins_check.py` lists more joins carrying a shorter tail - 14 in 003 and13 in 004 - which is a difference of threshold, not of finding. Tails do not gate, so the index
+A 0.5 s threshold run of `joins_check.py` lists more joins carrying a shorter tail - 14 in 003 and
+13 in 004 - which is a difference of threshold, not of finding. Tails do not gate, so the index
 takes the canonical numbers and the wider count stays in the measurement, not the verdict.
 
 003 and 004 were WAITING for one round while a second targeted redo came back byte-identical.
 Main accepted both on quiet rate, clean shape and starts on onsets, with the tails recorded as a
 measured property of the span data rather than a defect. No further redos on either.
+
 The coverage tool and the union kernels are at the bottom of the queue, below the redo queue.

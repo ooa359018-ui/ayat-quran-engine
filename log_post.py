@@ -113,6 +113,20 @@ def add(args):
     if why:
         print(why)
         return 2
+    # A published video's background is retired for good (FORMAT.md rule 3), and this is the
+    # moment it counts: a render that never ships has not used its footage. The record goes in
+    # with the post, from the build folder's own base_ids.json, so nothing has to remember it.
+    try:
+        import backgrounds as BG
+        tree = os.path.dirname(rec['file']) if rec.get('file') else ''
+        ids_path = os.path.join(tree, 'base_ids.json') if tree else ''
+        if ids_path and os.path.exists(ids_path):
+            name = os.path.basename(tree)
+            if name not in BG.published()['videos']:
+                ids = json.load(open(ids_path, encoding='utf-8')).get('ids') or []
+                BG.mark_published(name, ids, note=rec.get('platform') or '')
+    except Exception as exc:                  # a registry write must not cost us the post record
+        print('warning: could not record the background as published: %s' % exc)
     with open(LOG, 'a', encoding='utf-8') as fh:
         fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
     print(json.dumps(rec, ensure_ascii=False))

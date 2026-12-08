@@ -5,13 +5,16 @@
  "probe": {
   "from": "2026-12-09T09:21",
   "slots": [
-   "10:00"
+   "16:00"
   ],
   "held": [
    "05:00",
-   "12:00"
+   "12:00",
+   "20:00",
+   "22:00",
+   "01:00"
   ],
-  "why": "shorts only, one a day, until a post shows it gets any distribution at all",
+  "why": "shorts only, one a day, until a post shows it gets any distribution at all; the probe slot moved from 10:00 to 16:00 when the board went to six slots on Dec 8, because 10:00 is no longer a slot (needs Main word)",
   "measure": {
    "views_at": [
     "6h",

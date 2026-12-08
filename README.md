@@ -1,12 +1,17 @@
 # ayat-quran-engine
 
+The video format (one background per video, no gaps between ayahs, no background ever reused,
+the @abo.3aid look) is in [FORMAT.md](FORMAT.md). It is the owner's, not a tuning knob.
+
 Daily Quran short-video and ayah-image generator for the آيات pages (TikTok, YouTube, Instagram, Facebook, X).
 
 ## Style (v2)
-- Shorts: 1080x1920 vertical (TikTok, YouTube Shorts, X, Threads, Pinterest), 0.3 s gap between
-  ayahs, the last word held through the gap so no frame goes empty, and a small surah label at the
-  top of every frame (owner's call, Dec 5: shorts only)
+- Shorts: 1080x1920 vertical (TikTok, YouTube Shorts, X, Threads, Pinterest), no gap between
+  ayahs (FORMAT.md: the recitation runs straight on; the last word is held so no frame goes
+  empty), and a small surah label at the top of every frame (owner's call, Dec 5: shorts only)
 - Long videos: 1024x576 16:9, same word-by-word text, no label; identity comes from the thumbnail
+- Backgrounds: one scene for the whole video, a scene no video has ever used, in the @abo.3aid
+  cinematic nature look - see FORMAT.md, rules 1, 3 and 4
 - Word-by-word Amiri Quran calligraphy synced to Abdul Basit (Murattal) recitation. The word is
   sized against the canvas, not the file: 150 px on 1080-wide vertical, 118 px on 1024-wide 16:9
   (78 until Dec 5, which read as a speck once the long was watched on a phone held upright), and

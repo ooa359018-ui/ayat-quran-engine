@@ -86,6 +86,16 @@ disabled for two to three minutes is the upload still running, not a failure: po
 media alone. Removing and re-attaching to "fix" it cost five minutes on this slot and changed
 nothing. No file picker appeared on this run, so no escape was needed before the click.
 
+**Measured Dec 8 04:52, the route that actually posted.** Open https://x.com/compose/post, click the
+sidebar "Post" link so the Create post dialog mounts, then `find "Add media"` and `upload-file` the
+mp4 against that ref *without clicking it* (no picker, no escape needed). Click the composer field
+(a `textarea`, not contenteditable) and `form-input --mode value` with the single-line caption; the
+value lands exactly once, so no keystroke workaround is needed. The dialog's Post button stays
+disabled while the video uploads, about two minutes for a 10 MB / 17.7 s short; poll it and never
+re-attach. The `<video>` element in the dialog shows the local blob with the right duration from the
+start, so duration alone does not prove the upload finished - the Post button is the signal. Read the
+dialog's own Post button ref from `read-page` and click it; the dialog closes, the URL goes to
+/home, and the new status appears at the top of https://x.com/ayat_tilawa within seconds.
 
 ## YouTube (@ayat_tilawa_quran)
 

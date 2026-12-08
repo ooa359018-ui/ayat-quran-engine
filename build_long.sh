@@ -20,7 +20,7 @@ cd "$(dirname "$0")"
 
 S=${1:?usage: build_long.sh SURAH NUM_AYAHS [N_CLIPS] [--dry-run]}
 N=${2:?usage: build_long.sh SURAH NUM_AYAHS [N_CLIPS] [--dry-run]}
-NC=${3:-6}
+NC=${3:-1}
 DRY=0
 for a in "$@"; do [ "$a" = "--dry-run" ] && DRY=1; done
 D=${AYAT_DIR:-/downloads/ayat}

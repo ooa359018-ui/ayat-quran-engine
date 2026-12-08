@@ -26,7 +26,11 @@ shows 94 is the error that costs credibility with this audience.
 | 036 | 73->74 | start +1144 ms | open | same class; this is the no-pause join already named in the verdict |
 | 036 | 81->82 | start +1185 ms | open | same class |
 | 056 | 3->4 | start -1100 ms | open | same class; accepted Dec 7, quiet 0% |
+| 011 | 3->4 | end 1590 ms from the nearest pause | open | accepted Dec 8, quiet 0.10%; verdict measured the tail in the audio, speech level to silence, so it is the reciter's madd and not a detector artefact |
+| 011 | 49->50 | end 1737 ms from the nearest pause | open | same class, the largest in this chapter; accepted Dec 8, quiet 0.10% |
 
 The four 036 rows and the 056 row are the same defect class as the two chapters Main named, on
 chapters that are also in the daily rotation, so they are queued at the same low priority. Strike
 them if that is not what was meant.
+
+010 (Dec 7, from its verdict.md): the aligner records eight joins where the last word ends 410-1245 ms before the nearest pause opens, and one speech-dense gap, 90->91 at 5.37 s and 68% speech. None of the eight reaches the 1.5 s end bar and no start in it is more than 800 ms off an onset (its onset max is 797 ms), so the chapter adds no row here. The eight are recorded in its verdict, which is where the measurement lives.

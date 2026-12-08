@@ -1,6 +1,7 @@
 # The day's board: which slots have gone out, which are still missing.
 #   python3 status.py [--day 2026-12-05] [--json] [--week N]
-# Slots are the owner's schedule in Cairo time (short 5:00, short 10:00, long 12:00). A slot whose
+# Slots are the owner's schedule in Cairo time: six a day since Dec 8 (Main, from the owner):
+# 05:00, 12:00, 16:00, 20:00, 22:00, 01:00, the long at noon and shorts in the other five. A slot whose
 # time has passed today with no post in posts.jsonl exits 1, so a missed slot shows up in the hourly
 # digest instead of being noticed by the owner first.
 import datetime, json, os, sys
@@ -8,21 +9,26 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import log_post
 import pause
 
-SLOTS = [('05:00', 'short'), ('10:00', 'short'), ('12:00', 'long')]
+SLOTS = [('01:00', 'short'), ('05:00', 'short'), ('12:00', 'short'),
+         ('16:00', 'short'), ('20:00', 'long'), ('22:00', 'short')]
 # Every slot is meant to reach all five pages. The digest reads this line, so a slot that went out
 # on YouTube only cannot read as complete just because the video exists somewhere.
 EXPECTED = ('youtube', 'tiktok', 'x', 'threads', 'pinterest')
 # A slot goes out a little early when the render and upload finish ahead of time, so a slot
 # owns posts from LEAD minutes before its start until LEAD before the next slot.
 LEAD = datetime.timedelta(minutes=30)
+# The six-slot board took effect at 04:55 on Dec 8 (Main, from the owner). A slot whose clock time
+# on that day fell before this moment was not a slot then, so the board reports it as pre-board
+# instead of MISSED - a board change must not manufacture a missed slot out of yesterday's schedule.
+BOARD_FROM = (2026, 12, 8, 4, 55)
 # Where the surah folders live. Read from the environment so a test can point the week view at a
 # scratch directory instead of the real library.
 AYAT = os.environ.get('AYAT_DIR', '/downloads/ayat')
 
 
 def board(date):
-    """A slot owns the posts logged between it and the next slot, so the 5am and 10am shorts
-    cannot both claim the same upload, and a backfilled log line lands where it actually went."""
+    """A slot owns the posts logged between it and the next slot, so two shorts cannot both claim
+    the same upload, and a backfilled log line lands where it actually went."""
     rows = [r for r in log_post.rows() if r.get('at', '').startswith(date.isoformat())]
     now = datetime.datetime.now().astimezone()
     out = []
@@ -33,11 +39,20 @@ def board(date):
         # the line a prep run would have reported, and a wrong one.
         start = now.replace(year=date.year, month=date.month, day=date.day,
                             hour=h, minute=m, second=0, microsecond=0)
+        cutoff = now.replace(year=BOARD_FROM[0], month=BOARD_FROM[1], day=BOARD_FROM[2],
+                             hour=BOARD_FROM[3], minute=BOARD_FROM[4], second=0, microsecond=0)
+        if start < cutoff:
+            out.append({'slot': hhmm, 'kind': kind, 'posts': [], 'state': 'pre-board',
+                        'coverage': [], 'paused': [], 'missing': []})
+            continue
         if i + 1 < len(SLOTS):
             nh, nm = (int(x) for x in SLOTS[i + 1][0].split(':'))
             end = start.replace(hour=nh, minute=nm)
         else:
-            end = start + datetime.timedelta(hours=12)
+            # The night slot runs into the next calendar day: its window ends where the next
+            # day's first slot begins, so no post is ever claimed by two slots.
+            nh, nm = (int(x) for x in SLOTS[0][0].split(':'))
+            end = start.replace(hour=nh, minute=nm) + datetime.timedelta(days=1)
         lead_start, lead_end = start - LEAD, end - LEAD
         # A record that names its slot belongs to that slot, whatever its timestamp says: a pause
         # written at 06:22 for the 10:00 slot otherwise lands in the 05:00 window and makes a
