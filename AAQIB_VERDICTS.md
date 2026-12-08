@@ -34,14 +34,17 @@ changes to ayah-level text or blanking. Measured with `joins_check.py <chapter> 
 | 002 | accepted (its verdict: quiet in the bar, shape clean, joins 223/285) | 0.34% | 17 flagged joins, all the held-madd tail; longest 1->2 at 3.93 s, next 4->5 at 1.94 s | [Drive folder 002](https://drive.google.com/drive/folders/1rIIaPyvF0tP2J_HviTodF2L3LvIC_5JB) |
 | 005 | accepted (its verdict: quiet in the bar, shape clean, joins 100/119) | 0.29% | twelve end-side tails, longest 111->112 at 2.24 s; one 13.66 s gap at 25->26 is in the recording, not the placement | [Drive folder 005](https://drive.google.com/drive/folders/1TxnOw3QeIQEV-eD16WZrgjhbzyOwtByo) |
 | 008 | accepted (its verdict: quiet in the bar, shape clean, joins 71/74) | 0.57% | eight end-side tails, longest 3->4 at 6.51 s, then 6->7 at 4.24 s and 29->30 at 3.93 s; the ninth flag is a start +1120 ms | [Drive folder 008](https://drive.google.com/drive/folders/1AJn5yQY6TnBkKsiTwAGu1Jsl3vIi6otp) |
+| 001 | accepted on the aligner's list (Dec 8); its folder holds the timings but no verdict.md | not in my copy | not in my copy | [Drive folder 001](https://drive.google.com/drive/folders/13kvUObt7Id0BeozYC9H95lISzdPXUOuk) |
+| 006 | accepted (its verdict: quiet in the bar, shape clean, joins 135/164) | 0.16% | eight end-side tails, longest 4->5 at 3.56 s, then 44->45 at 2.80 s; three start-side flags, largest 24->25 at +5255 ms | [Drive folder 006](https://drive.google.com/drive/folders/1Gbl7ZhKyPH6wqUBg8Zn8XEw4oe6avjXC) |
+| 007 | accepted (its verdict: quiet in the bar, shape clean, joins 194/205, 94.6% the highest so far) | 0.45% | 22 end-side tails, mostly 1.8-3.4 s, longest 3->4 at 3.54 s then 166->167 at 3.41 s; the 1->2 gap is 7.66 s at 83% | [Drive folder 007](https://drive.google.com/drive/folders/14rmpMLKNI4yQket5NQ22O7AqInYAspnp) |
 | 013 | accepted on the aligner's list (Dec 8); its verdict text is not in this side's copy of the folder | not in my copy | not in my copy | [Drive folder 013](https://drive.google.com/drive/folders/1A_S_PCCxD3g6kBM2erd9TKSLvlx28YyN) |
-| 067 | accepted before the AyatAlign handoff (built and aired); no verdict row held here | - | - | no Drive folder |
+| 067 | unconfirmed: not on the aligner's accepted list, so not accepted here, even though it was built and aired | - | - | no Drive folder |
 
 002, 005 and 008 were accepted on Dec 7 and their verdicts were downloaded and filed, but never
 added to this index until Dec 8, which is why the aligner's count of accepted chapters ran ahead of
 this page. 013 was accepted on the alignment side on Dec 8; its verdict.md is not in the copy of the
 folder this side sees, so the row carries the state and no numbers, and nothing is invented to fill
-the gap. 067 predates the handoff. Read the accepted list on the alignment side as the authority for
+the gap. 067 was built and aired before the handoff but is not on the accepted list, so it is recorded as unconfirmed rather than accepted. Read the accepted list on the alignment side as the authority for
 state, and this page as the index of what was read and recorded.
 
 The canonical files name the tails confirmed by direct measurement (three in 003, two in 004).
