@@ -8,7 +8,14 @@
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
 #   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
+#   python3 log_post.py claim --url URL --claimant NAME --content 'Al-Waqi'ah' [--matched Copyright] [--range '0:00-0:45']
+#   python3 log_post.py claim --url URL --claim none            # the check ran and found no claim
 #   python3 log_post.py verify [--day 2026-12-05 | --days 3]   # re-check recent URLs are live
+#
+# A copyright claim is a fact on the post, not a line in a report (Main, Dec 8). Every YouTube
+# upload carries one from the Aaqib collection, it is what decides whether the channel can ever
+# earn, and the owner will ask. Record it with --claim on `add`, or with `claim` after the fact.
+# Never dispute it and never edit the audio to dodge it.
 #
 # posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
 # `check` matches on the file path when one is given, otherwise on the title, because the same
@@ -73,6 +80,67 @@ def shape_refusal(platform, kind, path, size, slot=None):
             % (path or 'the file', w, h, slot or 'unknown'))
 
 
+def _claim_from_args(args):
+    """The claim as a fact on the post, from --claim or the structured --claim-* fields.
+
+    `--claim none` records that the check ran and found nothing: an empty field and a clean check
+    are different facts, and only one of them means the post is clear.
+    """
+    if args.get('claim') and args['claim'].strip().lower() in ('none', 'no', 'no claim', 'no-claim'):
+        return {'claimed': False}
+    fields = {}
+    for key in ('claimant', 'content', 'matched', 'range', 'impact'):
+        # main() strips the leading --, so the flags arrive as --claimant etc.; the prefixed
+        # spelling is accepted too so a caller that passes them through keeps working.
+        val = args.get(key) or args.get('claim-' + key)
+        if val:
+            fields[key] = val
+    if not fields and not args.get('claim'):
+        return None
+    out = {'claimed': True}
+    if args.get('claim'):
+        out['detail'] = args['claim'].strip()
+    out.update(fields)
+    return out
+
+
+def claims_map():
+    """url -> the latest claim recorded for it, from the post row or a later claim row."""
+    out = {}
+    for r in rows():
+        u = r.get('url')
+        if not u:
+            continue
+        if r.get('status') == 'claim':
+            out[u] = r.get('claim') or {'claimed': True}
+        elif r.get('claim'):
+            out[u] = r['claim']
+    return out
+
+
+def claim(args):
+    """Record a copyright claim on a post that is already logged.
+
+    Main, Dec 8: leave the claim alone, it is honest, and record it so the answer to "can this
+    channel ever earn" lives with the post instead of in one report nobody reads again. The post
+    row is never rewritten; the claim is a later row against the same url.
+    """
+    url = args.get('url')
+    if not url:
+        print('refusing a claim record with no url')
+        return 2
+    post = [r for r in rows() if r.get('url') == url and r.get('status') != 'claim']
+    if not post:
+        print('refusing to record a claim for a url that is not in the log:', url)
+        return 2
+    rec = {'at': _at(args.get('at')), 'platform': post[-1].get('platform'), 'url': url,
+           'status': 'claim', 'claim': _claim_from_args(args) or {'claimed': True}}
+    with open(LOG, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
 def add(args):
     rec = {'at': _at(args.get('at'))}
     url = args.get('url')
@@ -101,6 +169,9 @@ def add(args):
             print(e)
             return 2
         rec['caption'] = cap.strip()
+    cl = _claim_from_args(args)
+    if cl:
+        rec['claim'] = cl
     if rec.get('platform') not in PLATFORMS:
         print('unknown platform', rec.get('platform'), '- choose from', ', '.join(PLATFORMS))
         return 2
@@ -169,14 +240,21 @@ def main(argv):
         return add(args)
     if cmd == 'pause':
         return pause(args)
+    if cmd == 'claim':
+        return claim(args)
     if cmd == 'list':
         sel = [r for r in rows()
                if ('day' not in args or r['at'].startswith(args['day']))
                and ('platform' not in args or r.get('platform') == args['platform'])]
+        cm = claims_map()
         for r in sel:
-            print('%s  %-10s %s  %s' % (r['at'][:16], r.get('platform', '?'),
-                                        r.get('title', '')[:44], r.get('url', '')))
-        print('%d post(s)' % len(sel))
+            if r.get('status') == 'claim':
+                continue
+            c = cm.get(r.get('url')) or {}
+            mark = 'CLAIM ' if c.get('claimed') else ('clear ' if c else '      ')
+            print('%s  %-10s %s%s  %s' % (r['at'][:16], r.get('platform', '?'), mark,
+                                          r.get('title', '')[:44], r.get('url', '')))
+        print('%d post(s)' % len([r for r in sel if r.get('status') != 'claim']))
         return 0
     if cmd == 'verify':
         import verify_post

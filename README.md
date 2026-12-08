@@ -143,8 +143,17 @@ thumbnail; leave them to the auto frame.
     python3 log_post.py check --platform youtube --file FILE   # exit 1 = already posted there
     python3 log_post.py add --platform youtube --url URL --file FILE --title 'سورة X' --kind short \
                             --caption-file /tmp/cap.txt
+    python3 log_post.py claim --url URL --claimant 'Injaz Teqani' --content 'Ar-Rahman' \
+                              --matched Copyright [--range '0:00-0:21']   # or: --claim none
     python3 log_post.py list --day 2026-12-05
     python3 log_post.py verify --day 2026-12-05               # every URL still live, caption intact
+
+`claim` records a copyright claim against a post that is already logged, and `add --claim ...` does
+the same for a new one; the post row is never rewritten, the claim is a later row on the same url.
+`--claim none` records that the check ran and found nothing, because an unchecked post and a clean
+post are different facts and only one of them means the channel is clear. `list` marks a claimed
+post CLAIM. A claim is left alone: never dispute it and never edit the audio to dodge it (Main,
+Dec 8). It is the fact that decides whether the channel can ever earn, so it lives on the post.
 
 `add` refuses a record with no URL, because an unverified post is not a post, and refuses a URL
 that is already logged. `--caption-file` stores the caption with the record (and refuses one
@@ -246,6 +255,9 @@ because dissolving two different words on top of each other reads as garbled Ara
 stay hard-cut, and this file is what keeps that decision from being undone by accident.
 
 ## slot.py, the call a slot makes itself
+
+A slot time is a target, not a train (Main, Dec 8): publish as soon as the file verifies, early or
+late, and never hold a verified file back to hit a minute.
 
 `python3 slot.py --slot 05:00 [--day YYYY-MM-DD]` certifies one slot: it runs the board check for
 that slot and then the real `preflight.py`, and it prints CERTIFIED READY only when preflight itself

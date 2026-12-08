@@ -116,6 +116,15 @@ on a claim so a claimed upload cannot read as clean. Dec 7: the 05:00 short came
 audio claimed end to end while the source item is labelled CC0. Do not dispute or edit a claimed
 video; report the claimant to the owner.
 
+Record the claim on the post, every upload, claimed or clean:
+
+    python3 log_post.py claim --url URL --claimant 'Abdel Basset Abdel Samad' --content "Al-Waqi'ah" \
+                              --matched Copyright [--range '0:00-0:45']   # or: --claim none
+
+A claim left alone is honest, and it is the fact that decides whether the channel can ever earn, so
+it goes on the post rather than into one report (Main, Dec 8). Publish as soon as the file verifies:
+the slot time is a target, not a train, and a verified file is never held back to hit a minute.
+
 ## Uploading a file: the app has to say it took it
 
 **One rule, learned three times on Dec 6-7.** The upload call setting bytes on an input is not an

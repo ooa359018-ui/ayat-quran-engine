@@ -2400,6 +2400,38 @@ def t_backgrounds_keep_the_abo3aid_design():
     assert 'grade=True' in src.split('def make_background')[1][:200], 'a build can skip the grade'
 
 
+def t_a_claim_is_recorded_on_the_post():
+    """Main, Dec 8: a claim left alone is honest, and it is the fact that decides whether the
+    channel can ever earn, so it is recorded against the post instead of living in one report.
+    A post that has not been checked must not read as clear either."""
+    import log_post, tempfile, os
+    d = tempfile.mkdtemp(); p = os.path.join(d, 'posts.jsonl')
+    old = log_post.LOG
+    log_post.LOG = p
+    try:
+        url = 'https://youtu.be/XXXXXXXXXXX'
+        with open(p, 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps({'at': '2026-12-08T11:35:00+02:00', 'platform': 'youtube',
+                                 'url': url, 'title': 't', 'kind': 'short'}) + '\n')
+        assert log_post.claims_map().get(url) is None, 'an unchecked post must not read as clear'
+        rc = log_post.claim({'url': url, 'claimant': 'Injaz Teqani', 'content': 'Ar-Rahman',
+                             'matched': 'Copyright', 'range': '0:00-0:21'})
+        assert rc == 0, rc
+        c = log_post.claims_map()[url]
+        assert c['claimed'] is True and c['claimant'] == 'Injaz Teqani', c
+        assert c['range'] == '0:00-0:21', c
+        # a claim against a url that is not in the log is refused, not silently written
+        assert log_post.claim({'url': 'https://youtu.be/ZZZZZZZZZZZ', 'claimant': 'x'}) == 2
+        # a check that found nothing is a recorded fact too
+        assert log_post._claim_from_args({'claim': 'none'}) == {'claimed': False}
+        # and the inline form on add() records the same shape, from the flags main() really builds
+        assert log_post._claim_from_args({'claimant': 'X', 'content': 'Y'}) == \
+            {'claimed': True, 'claimant': 'X', 'content': 'Y'}, log_post._claim_from_args(
+                {'claimant': 'X', 'content': 'Y'})
+    finally:
+        log_post.LOG = old
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -2497,7 +2529,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
-                 ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day))
+                 ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day),
+                 ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
