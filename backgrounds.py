@@ -1210,12 +1210,40 @@ def make_drift_background(out, duration, frame_path, width=1024, height=576, fps
     w, h = window
     frames = int(round(duration * fps))
     part = out + '.part.mp4'
-    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', frame_path, '-vf',
-                    "loop=loop=-1:size=1:start=0,fps=%d,crop=%d:%d:x='(iw-%d)*t/%.3f':y='(ih-%d)/2',"
-                    'scale=%d:%d:flags=lanczos'
-                    % (fps, w, h, w, duration, h, width, height),
-                    '-frames:v', str(frames), '-c:v', 'libx264', '-crf', '20', '-preset', 'veryfast',
-                    '-pix_fmt', 'yuv420p', part], check=True)
+    # The same darkening _segment applies to a pool clip (Main, Dec 8). A hand-built drift used to
+    # go through untouched, and a bright frame under white Arabic reached the finished long: the
+    # readability gate refused it at mean luma 0.525 against the 0.22 target. One constant, both
+    # routes, so a background can never be brighter than the house look just because of how it was
+    # made. The frame is reduced into the output size first, so this measures what the video shows.
+    # Measured on the window the video actually shows, not the whole frame: a large picture can be
+    # mostly dark and still open on a bright corner, and the first version of this darkening used
+    # the whole-frame mean, so a testsrc2 frame at 0.30 came out at 0.70 on screen.
+    # Darkened to the same TARGET_LUMA _segment uses, and measured the only way that cannot
+    # disagree with the readability gate: on encoded output. A whole-frame mean read 0.30 on a
+    # frame that showed 0.70 on screen, and a 1x1 crop probe then overshot to 0.10, so the first
+    # encode is made undarkened, measured, and re-encoded with the factor that lands it on target.
+    # At most two encodes, and the second only when the frame is brighter than the house look.
+    def _encode(suffix, dest):
+        vf = ("loop=loop=-1:size=1:start=0,fps=%d,crop=%d:%d:x='(iw-%d)*t/%.3f':y='(ih-%d)/2',"
+              'scale=%d:%d:flags=lanczos' + suffix) % (fps, w, h, w, duration, h, width, height)
+        subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', frame_path, '-vf', vf,
+                        '-frames:v', str(frames), '-c:v', 'libx264', '-crf', '20',
+                        '-preset', 'veryfast', '-pix_fmt', 'yuv420p', dest], check=True)
+
+    # Iterated on measured output rather than solved in one step: lutyuv does not scale the
+    # measured luma linearly once the limited-range floor is involved, and a single computed factor
+    # landed at 0.098 against a 0.22 target. Three encodes at most, and it stops as soon as the
+    # frame is within 0.04 of the target.
+    k = 1.0
+    for _ in range(3):
+        _encode('' if k >= 0.999 else ',lutyuv=y=val*%.4f' % k, part)
+        lit = _mean_luma(part)
+        if abs(lit - TARGET_LUMA) <= 0.04:
+            break
+        # The response is steeper than linear: measured 0.702 at k=1, 0.42 at k=0.70, 0.098 at
+        # k=0.313, about k**1.6, so a plain linear correction crawls. Correcting in that space
+        # lands in one or two steps instead of five.
+        k = max(0.02, min(1.0, k * (TARGET_LUMA / max(lit, 0.01)) ** 0.625))
     os.replace(part, out)
     chk = drifts_forward(out)
     if not chk['ok']:

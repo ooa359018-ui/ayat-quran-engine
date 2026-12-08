@@ -134,6 +134,31 @@ def t_background_drift_goes_forward():
     assert not bad['ok'], 'a frozen still passed the drift test: %r' % bad
 
 
+def t_drift_background_is_darkened_like_a_pool_clip():
+    """A drift built from a bright frame lands at the same luma a pool background gets.
+
+    Main, Dec 8: the darkening _segment applies to a pool clip was missing from the drift route,
+    and a bright frame reached a finished 34 minute long at mean luma 0.525 against the 0.22
+    target. Only the readability gate caught it. One TARGET_LUMA, both routes, and this is the
+    test that would have caught it first.
+    """
+    import backgrounds as B, tempfile, os, subprocess
+    d = tempfile.mkdtemp()
+    png = os.path.join(d, 'bright.png')
+    # Bright AND textured: a flat colour has nothing for drifts_forward to track, so it would fail
+    # the travel test for the wrong reason and prove nothing about the darkening.
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                    'testsrc2=size=1920x1080', '-vf', 'eq=brightness=0.45:saturation=0.2',
+                    '-frames:v', '1', png], check=True)
+    out = os.path.join(d, 'drift.mp4')
+    # 180 s like the drift test above: drifts_forward needs enough samples and at least one step.
+    B.make_drift_background(out, 180.0, png, width=512, height=288, window=(960, 540))
+    got = B._mean_luma(out)
+    assert abs(got - B.TARGET_LUMA) <= 0.05, (
+        'a bright frame drifted to luma %.3f, target %.2f: the drift route is not darkened'
+        % (got, B.TARGET_LUMA))
+
+
 def t_no_ayah_airs_twice_in_a_day():
     """The owner's rule, enforced: a build whose ayahs already aired today is refused.
 
@@ -2542,6 +2567,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
+                 ('a drift is darkened to the text target',
+                  t_drift_background_is_darkened_like_a_pool_clip),
                  ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day),
                  ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post),
                  ('a pack can pin its rate and shape', t_pack_can_pin_its_shape))
