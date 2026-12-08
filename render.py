@@ -118,6 +118,11 @@ def normalize_audio(parts, channels=2, sr=44100):
 
 
 def _seg_filter(t_local, fps, fade_in, fade_out_st):
+    # A last segment shorter than the fade used to compute a negative start, which ffmpeg
+    # rejects outright ('Value -0.440000 for parameter st out of range') and the whole short
+    # failed after every other segment had rendered. Clamp the start at zero: a short tail
+    # then fades from its own beginning, which is what it should look like.
+    fade_out_st = None if fade_out_st is None else max(0.0, fade_out_st)
     chain = ("[1:v]format=gray[m];[0:v]format=yuv420p[f];[f][m]alphamerge[fm];"
              "color=black:s=%dx%d:r=%d[bg];"
              "[bg][fm]overlay=%d:%d:format=auto,format=yuv420p[a];"
