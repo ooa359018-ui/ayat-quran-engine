@@ -100,7 +100,17 @@ def latest_loudness(path=None):
 
 
 def commits(hours):
-    """Commits on origin/main inside the window, newest first, plus the count of unpushed local work."""
+    """Commits on origin/main inside the window, newest first, plus the count of unpushed local work.
+
+    origin/main is refreshed first. A push that goes to the URL directly (the deploy-key route this
+    box uses, because the configured remote cannot be changed) does not move the remote-tracking
+    ref, so without the fetch the digest kept reporting work as unpushed after it had shipped.
+    """
+    try:
+        subprocess.run(['git', 'fetch', '-q', 'origin'], cwd=HERE, timeout=25,
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except Exception:
+        pass
     try:
         out = subprocess.check_output(['git', 'log', 'origin/main', '--since=%d hours ago' % int(hours),
                                        '--pretty=%h\t%ad\t%s', '--date=format:%H:%M'],

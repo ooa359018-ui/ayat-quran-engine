@@ -244,6 +244,25 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
         if stale_upload(video):
             blockers.append('the browser copy is older than the master it is packed from: '
                             'rebuild it with pack_chunked.py')
+        # The picture check belongs on the file that uploads, every time (Main, Dec 8 06:53): a pack
+        # can be small enough, the right shape, and still have thrown the picture away. The first
+        # Al-Hadid pack was 864x486 at 131 kbps and turned the lake into flat blocks; nothing here
+        # would have stopped it.
+        master = os.path.join(os.path.dirname(video), 'small.mp4')   # the long's master sits beside the pack
+        if os.path.exists(master) and dur:
+            try:
+                import packcheck
+                pk = packcheck.compare(master, video)
+                if pk.get('ok') is False:
+                    blockers.append(pk['why'])
+                elif pk.get('ok') is True:
+                    notes.append('picture holds: %s' % pk['why'])
+                else:
+                    blockers.append('picture check could not run: %s' % pk.get('why'))
+            except Exception as exc:            # a broken check must not read as a pass
+                blockers.append('picture check failed to run: %s' % exc)
+        else:
+            blockers.append('no master beside the pack, so the picture check cannot run')
         # A long's custom thumbnail is the part of the upload that decides whether anyone clicks,
         # and the step lived only in an instruction: the Dec 5 long's thumb.jpg was built and
         # never uploaded, so Studio still offered "Set a thumbnail" on a published video. Making

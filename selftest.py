@@ -167,6 +167,33 @@ def t_no_ayah_airs_twice_in_a_day():
         DR.D = was
 
 
+def t_pack_keeps_the_picture():
+    """The picture check runs on the file that uploads, and it can tell a bad pack from a good one.
+
+    Main, Dec 8 06:53: a pack can be small enough and the right shape and still have thrown the
+    picture away. The floor is measured on the real Al-Hadid long: the rejected pack scored 0.59 of
+    the master's detail, the accepted one 0.82. Here the same source is packed twice, once with
+    plenty of bitrate and once starved, and the starved one must be refused.
+    """
+    import packcheck, tempfile, os, subprocess
+    d = tempfile.mkdtemp()
+    master = os.path.join(d, 'master.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                    'testsrc2=size=1024x576:rate=24:duration=12', '-c:v', 'libx264',
+                    '-crf', '18', '-preset', 'ultrafast', master], check=True)
+    good = os.path.join(d, 'good.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', master, '-c:v', 'libx264',
+                    '-crf', '20', '-preset', 'ultrafast', good], check=True)
+    bad = os.path.join(d, 'bad.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-i', master, '-vf', 'scale=864:486',
+                    '-b:v', '40k', '-maxrate', '40k', '-bufsize', '80k', '-preset', 'ultrafast',
+                    '-r', '24', bad], check=True)
+    ok = packcheck.compare(master, good)
+    assert ok['ok'] is True, 'a clean pack was refused: %r' % ok
+    no = packcheck.compare(master, bad)
+    assert no['ok'] is False, 'a starved pack passed the picture check: %r' % no
+
+
 def t_slice_list():
     # A segmented render must start and end on the same frames the single pass would have.
     import tempfile, render
@@ -2370,6 +2397,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('digest skips non-posts', t_digest_skips_non_posts),
                  ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
                  ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
+                 ('a pack keeps the picture', t_pack_keeps_the_picture),
                  ('certification knows the audio floor', t_certification_knows_the_audio_floor),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
                  ('a title cannot name ayahs the video lacks', t_title_range_guard),
