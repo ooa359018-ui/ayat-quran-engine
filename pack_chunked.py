@@ -116,14 +116,34 @@ def word_frames(path, n=8):
     return got
 
 
+def pin_plan(kbps, w, h, video_kbps=None, width=None, height=None):
+    """The plan a caller pinned, or the one the cap and the master agreed on.
+
+    budget() clamps the video rate to the master's OWN stream rate, and shape_for() then picks the
+    largest 16:9 canvas that rate pays for. On a mostly-static master carrying white text ffprobe
+    reports a low rate (Ta-Ha 720, Dec 8: ~159 kbps), so a 140 MB target on a 29-minute long bought
+    1024x576 and the 720 render would have shipped as 576. The clamp is there to stop paying for
+    upscaling, not to overrule a caller who knows the canvas is the point, so a caller may pin the
+    rate, the shape, or both. Nothing else moves: the size cap and every gate still run on the
+    result. No pin means exactly the old behaviour.
+    """
+    if video_kbps:
+        kbps = int(video_kbps)
+    if width and height:
+        w, h = int(width), int(height)
+    return kbps, w, h
+
+
 def plan(src, target_mb):
     info = probe(src)
     a_kbps, v_kbps, w, h = budget(info['duration'], target_mb, info)
     return info, a_kbps, v_kbps, w, h
 
 
-def main(src, out, target_mb=22.0, budget_s=None, nchunks=None, audio_master=None):
+def main(src, out, target_mb=22.0, budget_s=None, nchunks=None, audio_master=None,
+         video_kbps=None, width=None, height=None):
     info, a_kbps, kbps, w, h = plan(src, target_mb)
+    kbps, w, h = pin_plan(kbps, w, h, video_kbps, width, height)
     T = info['duration']
     # A slice is a unit of work that fits one tool call on one core: about two minutes of content.
     n = nchunks or max(3, int(math.ceil(T / 120.0)))
@@ -218,8 +238,12 @@ if __name__ == '__main__':
                              if a.startswith('--') and '=' in a)}
     if len(args) < 2:
         raise SystemExit('usage: python3 pack_chunked.py MASTER.mp4 OUT.mp4 '
-                         '[--target-mb=22] [--budget=90] [--nchunks=6] [--audio-master=FILE]')
+                         '[--target-mb=22] [--budget=90] [--nchunks=6] [--audio-master=FILE] '
+                         '[--video-kbps=N --width=W --height=H]')
     main(args[0], args[1], float(opt.get('target-mb', 22.0)),
          float(opt['budget']) if 'budget' in opt else None,
          int(opt['nchunks']) if 'nchunks' in opt else None,
-         opt.get('audio-master'))
+         opt.get('audio-master'),
+         int(opt['video-kbps']) if 'video-kbps' in opt else None,
+         int(opt['width']) if 'width' in opt else None,
+         int(opt['height']) if 'height' in opt else None)

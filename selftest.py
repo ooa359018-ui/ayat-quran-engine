@@ -2432,6 +2432,19 @@ def t_a_claim_is_recorded_on_the_post():
         log_post.LOG = old
 
 
+def t_pack_can_pin_its_shape():
+    """Main, Dec 8: the 140 MB target on the 29-minute Ta-Ha long bought 1024x576, because budget()
+    clamps the video rate to the master's own stream rate and shape_for() walks the canvas down to
+    fit. The 720 render would have shipped as 576 and only a frame grab would have shown it. A
+    caller may pin the rate and the shape; with no pin the clamp decides exactly as before."""
+    import pack_chunked as pc
+    assert pc.pin_plan(159, 1024, 576) == (159, 1024, 576), pc.pin_plan(159, 1024, 576)
+    assert pc.pin_plan(159, 1024, 576, 514, 1280, 720) == (514, 1280, 720), \
+        pc.pin_plan(159, 1024, 576, 514, 1280, 720)
+    assert pc.pin_plan(159, 1024, 576, 514) == (514, 1024, 576)
+    assert pc.pin_plan(159, 1024, 576, None, 1280, 720) == (159, 1280, 720)
+
+
 REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_font_scale),
                  ('segment slice keeps sync', t_slice_list),
                  ('board reads the asked date', t_status_dates),
@@ -2530,7 +2543,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a background never repeats', t_background_never_repeats),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
                  ('no ayah airs twice in a day', t_no_ayah_airs_twice_in_a_day),
-                 ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post))
+                 ('a claim is recorded on the post', t_a_claim_is_recorded_on_the_post),
+                 ('a pack can pin its rate and shape', t_pack_can_pin_its_shape))
 # The runner is this list, not discovery, so a test defined below it - or one simply forgotten - runs
 # nowhere and the suite still says "all checks passed". That happened: the BY-SA refusal test and the
 # three cut-plan tests sat below this line and never executed. Every t_ function must be registered.
