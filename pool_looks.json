@@ -1,4 +1,12 @@
 {
+ "pexels-10758009-video": {
+  "at": "2026-12-09T21:38",
+  "bright": 0.021375868055555556,
+  "glare": 0.0020306299603174605,
+  "mtime": 1796747171,
+  "size": 60239852,
+  "warm": 0.09923735119047619
+ },
  "pexels-11631252-above-clouds-cloud-cloud-formation-clouds": {
   "at": "2026-12-09T20:09",
   "bright": 0.006597222222222222,
@@ -6,6 +14,14 @@
   "mtime": 1796747169,
   "size": 44495146,
   "warm": 0.006944444444444444
+ },
+ "pexels-30667556-aerial-view-of-snowy-frozen-river-landscape": {
+  "at": "2026-12-09T21:33",
+  "bright": 0.17370090996168583,
+  "glare": 8.979885057471264e-05,
+  "mtime": 1796825216,
+  "size": 132776887,
+  "warm": 0.029454022988505746
  },
  "pexels-40526616-scenic-coastal-view-of-irish-meadows-and-sea": {
   "at": "2026-12-09T19:39",
