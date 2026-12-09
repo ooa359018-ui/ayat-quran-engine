@@ -1,5 +1,5 @@
 {
- "source": "https://cdn.coverr.co/videos/<slug>/1080p.mp4 (Coverr, free licence). This is the approved list: a clip is here only if it passed both the slug guard in backgrounds.py and a frame check with vet_clips.py. Run `python3 vet_clips.py --audit` after any fetch.",
+ "source": "Coverr (https://cdn.coverr.co/videos/<slug>/1080p.mp4), Pexels (https://videos.pexels.com, Pexels License) and Pixabay (https://cdn.pixabay.com, Pixabay Content License) - all free for commercial use, no attribution required. This is the approved list: a clip is here only if it passed both the slug guard in backgrounds.py and a frame check with vet_clips.py. Run `python3 vet_clips.py --audit` after any fetch. Per-clip licence, source and approval record: pool_licences.json.",
  "clips": [
   "pexels-5763036-video",
   "pexels-6308964-brook-mountain",
@@ -343,6 +343,26 @@
   "pexels-29142356-serene-autumn-forest-canopy-view",
   "pexels-2920545-a-water-fall-cascading-down-a-big-rock-formation",
   "pexels-29266251-autumn-forest-path-with-fallen-leaves",
-  "pexels-29285421-dynamic-ocean-waves-captured-from-above"
+  "pexels-29285421-dynamic-ocean-waves-captured-from-above",
+  "pexels-19196128-canada-vancouver",
+  "pexels-1238852-free-video",
+  "pexels-14171672-branches-cold-autumn-creek-evening",
+  "pexels-14171679-branches-cold-autumn-creek-evening",
+  "pexels-4856378-raccoon",
+  "pexels-8526531-aerial-video-aerial-view-at-the-beach-beach",
+  "pexels-10440582-4k-beach-beach-life-beautiful",
+  "pexels-16351929-blue-sky-dark-water-green-hills-lake",
+  "pexels-15237801-9-16-full-hd-icse-scenice",
+  "pexels-17730747-beautiful-beauty-calming-cascade",
+  "pexels-16332024-4k-video-background-beautiful-beauty",
+  "pixabay-258799",
+  "pixabay-203768-922186965",
+  "pixabay-154601-808146394",
+  "pixabay-245991",
+  "pixabay-267095",
+  "pixabay-267101",
+  "pixabay-119131-716960463",
+  "pixabay-202811-918944364",
+  "pixabay-197525-905005651"
  ]
 }
