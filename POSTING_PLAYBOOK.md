@@ -20,6 +20,26 @@ is evidence of a page still booting. When it happens:
 What getting this wrong cost: Threads sat "broken" for three days, TikTok Studio was reported blank
 all morning on Dec 9, and Instagram was called unreadable at 09:15 while it was publishing fine.
 
+## Judging a background: the loop guard cannot judge a drift (Main, Dec 9 19:15)
+
+`backgrounds.never_repeats` is the loop guard for pool footage, and only for pool footage. It
+cannot judge a still-drift, and `backgrounds.drifts_forward` says so in its own docstring: a slow
+drift across one large frame makes frames seconds apart look nearly identical on purpose, so the
+loop guard reports a repeat that is not there. On a drift-built long the guard returns
+`{'ok': False, 'repeat_at_s': (0, 3)}` on a file that travels forward perfectly.
+
+- Pool-clip background: judge with `never_repeats(base.mp4)`; it must print ok True.
+- Drift background (`base_ids.json` starts with `drift:`): judge with `drifts_forward` on a 300 s
+  slice, because the full-length run needs about 2 GB and this box kills it. Slice with
+  `ffmpeg -ss <start> -t 300 -i base.mp4 -c copy /tmp/slice.mp4`, then require ok True, no still
+  steps, and every step forward. A short slice can fail the 0.25 x width total-travel floor while
+  the full video clears it, so read the steps, not only `ok`.
+
+What getting this wrong cost: at 19:05 on Dec 9 the evening long (surah 17, 2042 s) was pulled from
+its slot as "a three-second loop". The real reading was 4 px of forward travel every 30 s with no
+still step, and the slot was restored at 19:15. A held slot on a bad reading is the same defect as
+a shipped loop, just pointed the other way.
+
 ## Threads (@ayattilawa)
 
 **The app does render; the empty tree was the fault (Dec 9 13:43).** On config-c,
