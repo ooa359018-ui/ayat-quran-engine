@@ -1,0 +1,146 @@
+{
+ "dropped_at": "2026-12-09T19:26+02:00",
+ "why": "Main, Dec 9 19:15: landscape 4K clips are unusable for the vertical format without brutal cropping and are the most expensive to decode; dropped from the pool list, files kept on disk",
+ "clips": [
+  {
+   "slug": "pexels-10027098-aerial-footage-of-a-lake",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-10161606-snow-falling-from-trees-in-forest",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-10550175-fog-over-forest",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-10671886-trees-in-forest-in-winter",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-11264043-beautiful-waterfalls-and-vegetation",
+   "w": 4096,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-11773130-time-lapse-of-a-night-sky-full-of-stars",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-14172557-clouds-over-hills",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-16381948-drone-footage-of-a-sand-dune-under-a-blue-sky",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-16905150-windy-sand-dunes-at-sunrise",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-17302276-video",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-17833698-flying-with-a-drone-above-a-dune-lighted-by-the-sunset-gran-",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-20100164-a-black-and-white-photo-of-a-forest-in-the-fog",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-20600550-mountains-reflection-in-pristine-moraine-lake",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-20698334-blue-lake-timelapse",
+   "w": 3240,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-25949583-a-cloudy-sky-with-fog-and-trees-on-a-hill",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28036564-green-foliage-being-hit-with-raindrops",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28036566-colorful-leaves-with-rain-falling-in-the-background",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28100361-big-bear-lake-flyover-winter-mountains-southern-california",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28220859-a-large-rock-in-the-middle-of-a-forest",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28303678-a-view-of-the-mountains-and-valleys-from-a-helicopter",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28303706-a-view-of-the-clouds-and-mountains-from-a-helicopter",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28570000-dynamic-ocean-waves-breaking-on-shore",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28759832-scenic-mountain-and-lake-view-timelapse",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-28903381-misty-pines-in-washington-national-forest",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-29083446-tranquil-rock-creek-flowing-in-nature-setting",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-2920545-a-water-fall-cascading-down-a-big-rock-formation",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-29266251-autumn-forest-path-with-fallen-leaves",
+   "w": 3840,
+   "h": 2160
+  },
+  {
+   "slug": "pexels-5006135-dji-drone-forest-jungle",
+   "w": 3840,
+   "h": 2160
+  }
+ ]
+}

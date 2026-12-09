@@ -664,13 +664,54 @@ WARM_PER_SET = 1
 GLARE_SHARE_LIMIT = 0.10      # this much near-white in the lower two thirds is a blown highlight
 
 
+LOOK_CACHE = os.path.join(HERE, 'pool_looks.json')
+
+
+def _look_cache_load():
+    try:
+        return json.load(open(LOOK_CACHE, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
 def _look(clip):
-    """(bright, warm, glare) shares for a clip, or (None, None, None) if unmeasurable."""
+    """(bright, warm, glare) shares for a clip, or (None, None, None) if unmeasurable.
+
+    Cached by slug in pool_looks.json (Main, Dec 9 19:15: "compute each clip's look verdict once,
+    store it by slug, and reuse it"). The look rule decodes a whole clip to keep one frame every
+    three seconds, and it ran that same computation on the same unchanged file on every pick: a
+    4K clip cost about 40 s of the one core each time, which is what stopped five short builds in
+    their tracks on Dec 9. The verdict is now computed once and reused.
+
+    The key carries the file's size and mtime, so a clip that is replaced - a downscale, a re-fetch
+    - is measured again rather than trusted. Same guard, same frames, same answer, paid for once.
+    A verdict that could not be measured is never cached, so a transient ffmpeg failure cannot
+    freeze into a permanent None.
+    """
     try:
         import framecheck
-        return framecheck.look_stats(clip)
+        st = os.stat(framecheck._clip_path(clip))
+        size, mtime = st.st_size, int(st.st_mtime)
     except Exception:
         return None, None, None
+    got = _look_cache_load().get(clip)
+    if isinstance(got, dict) and got.get('size') == size and got.get('mtime') == mtime:
+        return got.get('bright'), got.get('warm'), got.get('glare')
+    try:
+        bright, warm, glare = framecheck.look_stats(clip)
+    except Exception:
+        return None, None, None
+    if bright is None:
+        return bright, warm, glare
+    cache = _look_cache_load()
+    cache[clip] = {'bright': bright, 'warm': warm, 'glare': glare, 'size': size, 'mtime': mtime,
+                   'at': datetime.datetime.now().strftime('%Y-%m-%dT%H:%M')}
+    try:
+        json.dump(cache, open(LOOK_CACHE, 'w', encoding='utf-8'), ensure_ascii=False, indent=1,
+                  sort_keys=True)
+    except OSError:
+        pass
+    return bright, warm, glare
 
 
 def reserve(video_name, n, need_s=None, want_s=None):

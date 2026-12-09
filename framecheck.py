@@ -259,6 +259,16 @@ def approve(clips, by, note):
     return rows
 
 
+REFUSAL_CACHE = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'pool_refusals.json')
+
+
+def _refusal_cache_load():
+    try:
+        return json.load(open(REFUSAL_CACHE, encoding='utf-8'))
+    except (OSError, ValueError):
+        return {}
+
+
 def refusal(clip):
     """Why this clip may not be rendered at all, or None when it may.
 
@@ -266,6 +276,13 @@ def refusal(clip):
     gate refuses but the reservation keeps handing back is a video that can never build. That
     happened twice on Dec 6, once with a deny and once with a palette break, so the refusal now
     lives in one function and both callers ask it.
+
+    Cached by slug in pool_refusals.json (Main, Dec 9 19:15: "compute each clip's look verdict once,
+    store it by slug, and reuse it"). palette_break decodes the clip, which is the expensive half of
+    a pick, and it was re-run on the same unchanged file on every attempt - five builds on Dec 9
+    never got past the pick because of it. Same guard, same frames, same answer, paid for once.
+    The key carries size and mtime so a replaced file is judged again; a transient ffmpeg failure
+    ('ffmpeg could not read') is never cached, so a hiccup cannot become a permanent refusal.
     """
     import backgrounds as b
     if clip in b.MANUAL_DENY:
@@ -276,12 +293,29 @@ def refusal(clip):
     p = _clip_path(clip)
     if not os.path.exists(p):
         return 'no file at %s' % p
+    try:
+        st = os.stat(p)
+        size, mtime = st.st_size, int(st.st_mtime)
+    except OSError:
+        size = mtime = None
+    if size is not None:
+        got = _refusal_cache_load().get(clip)
+        if isinstance(got, dict) and got.get('size') == size and got.get('mtime') == mtime:
+            return got.get('why')
     broken, detail = palette_break(p)
     if broken is None:
         return detail
-    if broken:
-        return 'palette break - %s' % detail
-    return None
+    why = 'palette break - %s' % detail if broken else None
+    if size is not None:
+        cache = _refusal_cache_load()
+        cache[clip] = {'why': why, 'size': size, 'mtime': mtime,
+                       'at': datetime.now().strftime('%Y-%m-%dT%H:%M')}
+        try:
+            json.dump(cache, open(REFUSAL_CACHE, 'w', encoding='utf-8'), ensure_ascii=False,
+                      indent=1, sort_keys=True)
+        except OSError:
+            pass
+    return why
 
 
 def gate(clips, build_dir=None):
