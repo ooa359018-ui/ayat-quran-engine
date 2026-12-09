@@ -849,6 +849,14 @@ def _segment(clip, out, grade, maxlen=10):
     # 120 s would take about two and a half minutes and could never finish. 60 s halves the slow
     # factor a 110 s background needs (3.67x becomes 1.83x), and slowing is what turns a brief still
     # passage into a visible freeze that the no-repeat check then refuses.
+    # Measured Dec 9 on the real canvas (1044x1878 inset, crf 18 veryfast): one 10 s chunk costs
+    # 21-27 s of wall clock, about 0.4x realtime, so 60 s of vertical source is roughly 145 s of
+    # encoding and cannot land inside one tool call. The chunks are cached, so that cost is paid
+    # once and resumes after a kill; the cap stays because it bounds one call, not because 60 s is
+    # a hard limit. A source shorter than maxlen yields empty chunks past its end and a segment
+    # shorter than asked (measured: a 17.8 s clip asked for 60 s gave 20 s of picture in two chunks
+    # and four empty ones). _piece then slows what it got by share/seg_s, so the pool picker still
+    # has to prefer clips at least as long as the short.
     maxlen = min(maxlen, 120 if W > H else 60)
     src = f'{D}/pool/{clip}.mp4'
     cache = os.path.join(CACHE, '%s_%dx%d_%d_%d_pass2.mp4' % (clip, W, H, maxlen, 1 if grade else 0))
