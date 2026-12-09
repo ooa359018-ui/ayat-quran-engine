@@ -2456,6 +2456,34 @@ def t_a_published_background_is_never_reused():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def t_a_range_that_already_aired_is_refused():
+    """The rebuild check has to answer for the range, and for an overlapping one.
+
+    A slot folder keeps its build.json, so a rebuild for a later day inherits the range it was
+    first built with. On Dec 9 that put Ya-Sin 21-26 and Al-Mulk 13-16 back on the channel a
+    second time: the background was new so the reuse guard passed, and the day guard only compares
+    inside one day. aired.py reads what actually shipped and refuses the range.
+    """
+    import aired as A
+    real = A.HERE
+    tmp = tempfile.mkdtemp()
+    try:
+        json.dump({'rotation': [{'n': 36, 'name': '\u064a\u0633'}]},
+                  open(os.path.join(tmp, 'surah_queue.json'), 'w', encoding='utf-8'), ensure_ascii=False)
+        with open(os.path.join(tmp, 'posts.jsonl'), 'w', encoding='utf-8') as fh:
+            fh.write(json.dumps({'at': '2026-12-08T21:43', 'platform': 'youtube',
+                                 'title': '\u0633\u0648\u0631\u0629 \u064a\u0633 21-26 | \u0631\u0627\u062d\u0629',
+                                 'url': 'https://example.invalid/s'}, ensure_ascii=False) + '\n')
+        A.HERE = tmp
+        assert A.aired(36, 21, 26), 'the shipped range was not found'
+        assert A.aired(36, 20, 22), 'an overlapping range was not found'
+        assert not A.aired(36, 27, 32), 'a clean range was reported as aired'
+        assert not A.aired(67, 21, 26), 'a different surah was matched'
+    finally:
+        A.HERE = real
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def t_a_published_reservation_is_replaced():
     """A reservation whose clip has since published is dropped, not handed back.
 
@@ -2740,6 +2768,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('no silence inserted between ayahs', t_no_inserted_silence_between_ayahs),
                  ('a published background is never reused', t_a_published_background_is_never_reused),
                  ('a published reservation is replaced', t_a_published_reservation_is_replaced),
+                 ('a range that already aired is refused', t_a_range_that_already_aired_is_refused),
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
