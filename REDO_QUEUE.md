@@ -36,6 +36,7 @@ shows 94 is the error that costs credibility with this audience.
 | 061 | 9->10 | end 4512 ms from the nearest pause | open | accepted Dec 9, quiet 0.00%; the largest end distance recorded so far and the one worth looking at first, since the pause it is measured against (221.20-223.55 s) sits 4.5 s before the end |
 | 061 | 13->14 | end 1928 ms from the nearest pause | open | accepted Dec 9, quiet 0.00%; same class as the rest |
 | 068 | 36->37 | end 2269 ms from the nearest pause | open | accepted Dec 9, quiet 0.00%; the join itself is 20 ms, so this is a tail measured far from any pause rather than a moved ayah |
+| 090 | 9->10 | end 1525 ms from the nearest pause | open | accepted Dec 9, quiet 0.00%; 25 ms past the 1.5 s bar, so it is queued on the measurement and not on a judgement. The verdict reads it as a drawn-out ending: last word ends 65.80 s, the pause it is measured against is 67.33-68.98 s, the next ayah starts 69.05 s, and no two ayahs overlap |
 
 The four 036 rows and the 056 row are the same defect class as the two chapters Main named, on
 chapters that are also in the daily rotation, so they are queued at the same low priority. Strike
