@@ -298,5 +298,905 @@
    "by": "pool vetting pass (Instinct task agent)",
    "note": "four frames across the clip reviewed: no people, no text, no watermark, nature only; palette/pale/glare/rule-5/motion measured with the engine functions"
   }
+ },
+ "pexels-10757943-stream-in-forest-during-winter": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/10757943/",
+  "source_file_url": "https://videos.pexels.com/video-files/10757943/10757943-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 58.03,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:16:27+02:00",
+   "by": "background pool task agent",
+   "note": "nature scene, no people or structures; white glyphs read on the engine-graded frame (snow/winter and aerial gorge)"
+  }
+ },
+ "pexels-10787354-snow-on-branches-in-forest-near-stream": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/10787354/",
+  "source_file_url": "https://videos.pexels.com/video-files/10787354/10787354-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 58.03,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:21:50+02:00",
+   "by": "background pool task agent",
+   "note": "snow-laden branches over a winter stream, no people or structures; white glyphs read on the graded frame (darken x0.39)"
+  }
+ },
+ "pexels-10975376-river-flowing-in-winter-forest": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/10975376/",
+  "source_file_url": "https://videos.pexels.com/video-files/10975376/10975376-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 50.03,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:51:59+02:00",
+   "by": "background pool task agent",
+   "note": "snow-laden winter forest with a stream, soft light; white glyphs read cleanly on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-11414722-river-in-forest-in-snow": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/11414722/",
+  "source_file_url": "https://videos.pexels.com/video-files/11414722/11414722-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 58.03,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:27:13+02:00",
+   "by": "background pool task agent",
+   "note": "snowy riverbank with pines and a fallen branch, no people; white glyphs read on the graded frame (darken x0.55)"
+  }
+ },
+ "pexels-12078535-winter-in-forest": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/12078535/",
+  "source_file_url": "https://videos.pexels.com/video-files/12078535/12078535-hd_1080_1920_25fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 54.29,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:29:40+02:00",
+   "by": "background pool task agent",
+   "note": "aerial over a snow-covered forest canopy, no people or structures; white glyphs read on the graded frame (darken x0.60)"
+  }
+ },
+ "pexels-14171674-snowflakes-falling-on-a-flowing-creek": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/14171674/",
+  "source_file_url": "https://videos.pexels.com/video-files/14171674/14171674-hd_1080_1920_24fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 48.73,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:17:07+02:00",
+   "by": "background pool task agent",
+   "note": "dark creek with snow falling, low-key blue with soft speckle; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-16582413-drone-footage-of-sambhar-salt-lake-at-sunset": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/16582413/",
+  "source_file_url": "https://videos.pexels.com/video-files/16582413/16582413-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 80.85,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:59:43+02:00",
+   "by": "background pool task agent",
+   "note": "drone view of a dark salt lake with a sunset gradient above the band; white glyphs read cleanly on the graded frame (darken x0.54)"
+  }
+ },
+ "pexels-16582414-drone-view-of-sambhar-salt-lake-in-jaipur-india": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/16582414/",
+  "source_file_url": "https://videos.pexels.com/video-files/16582414/16582414-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 77.31,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:57:31+02:00",
+   "by": "background pool task agent",
+   "note": "wide drone view of a dark salt lake at dusk with a low ridge, very plain field under the band; white glyphs read cleanly on the graded frame (darken x0.60)"
+  }
+ },
+ "pexels-18153135-kanyon": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/18153135/",
+  "source_file_url": "https://videos.pexels.com/video-files/18153135/18153135-hd_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 51.08,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:16:50+02:00",
+   "by": "background pool task agent",
+   "note": "canyon walls over a turquoise river, band on shaded rock; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-18625908-a-view-of-a-forest-with-snow-on-the-ground": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/18625908/",
+  "source_file_url": "https://videos.pexels.com/video-files/18625908/18625908-hd_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 54.7,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:34:23+02:00",
+   "by": "background pool task agent",
+   "note": "snow-dusted spruce forest with a river, overcast; white glyphs read on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-20490396-beautiful-waterfall-in-the-forest": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/20490396/",
+  "source_file_url": "https://videos.pexels.com/video-files/20490396/20490396-hd_1080_1920_25fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.92,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:22:15+02:00",
+   "by": "background pool task agent",
+   "note": "tall waterfall between mossy cliffs into a turquoise pool, reads as a scene; white glyphs read on the graded frame (darken x0.70)"
+  }
+ },
+ "pexels-25857692-a-tall-pine-tree-in-the-woods-with-a-trail": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/25857692/",
+  "source_file_url": "https://videos.pexels.com/video-files/25857692/11915160_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 52.19,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:16:02+02:00",
+   "by": "background pool task agent",
+   "note": "forest scene, no people or structures; white glyphs read on the engine-graded frame"
+  }
+ },
+ "pexels-26618516-lago-oculto-azul": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/26618516/",
+  "source_file_url": "https://videos.pexels.com/video-files/26618516/11975647_1080_1920_24fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 64.81,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:00:08+02:00",
+   "by": "background pool task agent",
+   "note": "forested hills above a hidden blue lake, band on shaded hillside; glyphs read on the graded frame (darken x0.50). A thin service track runs along the bottom edge"
+  }
+ },
+ "pexels-28074815-beautiful-waterfall": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28074815/",
+  "source_file_url": "https://videos.pexels.com/video-files/28074815/12294363_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.89,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T12:54:18+02:00",
+   "by": "background pool task agent",
+   "note": "woodland waterfall with a pool and mossy rock, wide enough to read as a scene, no people, no text; bright 0.01 glare 0.00 band mean 0.30 p95 0.70, warm share 0.33"
+  }
+ },
+ "pexels-28075160-beautiful-waterfall-in-the-mountain": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28075160/",
+  "source_file_url": "https://videos.pexels.com/video-files/28075160/12294412_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.83,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:06:06+02:00",
+   "by": "background pool task agent",
+   "note": "tall waterfall between mossy rock and vegetation, reads as a scene; white glyphs read on the graded frame (darken x1.00), bright 0.02 glare 0.00"
+  }
+ },
+ "pexels-28106436-a-mountain-with-clouds-above-it-and-a-blue-sky": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28106436/",
+  "source_file_url": "https://videos.pexels.com/video-files/28106436/12301215_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 51.75,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:41:45+02:00",
+   "by": "background pool task agent",
+   "note": "mountain ridge above a sea of cloud under clear blue sky, band on cloud and sky; glyphs read on the graded frame (darken x0.61)"
+  }
+ },
+ "pexels-28195838-beautiful-sea-and-huge-rocks": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28195838/",
+  "source_file_url": "https://videos.pexels.com/video-files/28195838/12324660_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.77,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:57:06+02:00",
+   "by": "background pool task agent",
+   "note": "sea stack and open dark-blue water, band reads clean; white glyphs legible on the graded frame (darken x0.48)"
+  }
+ },
+ "pexels-28213255-beautiful-cliffs-and-calming-sea-waves": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28213255/",
+  "source_file_url": "https://videos.pexels.com/video-files/28213255/12329980_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.8,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:53:29+02:00",
+   "by": "background pool task agent",
+   "note": "sea cliffs with open water, mid-dark blue across the band; white glyphs read on the graded frame (darken x0.58)"
+  }
+ },
+ "pexels-28435596-a-waterfall-is-shown-in-this-aerial-photo": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28435596/",
+  "source_file_url": "https://videos.pexels.com/video-files/28435596/12381589_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 53.79,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:25:21+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of a tall waterfall in a green gorge, band on shaded rock with the fall crossing it; glyphs read on the graded frame (darken x0.46)"
+  }
+ },
+ "pexels-28647802-serene-foggy-lake-at-dawn-in-halifax": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28647802/",
+  "source_file_url": "https://videos.pexels.com/video-files/28647802/12442283_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 48.28,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:06:25+02:00",
+   "by": "background pool task agent",
+   "note": "misty lake at dawn, wide and still; on the graded frame (darken x0.46) the white glyphs read clearly. Dark benches sit along the bottom edge only, outside the text band"
+  }
+ },
+ "pexels-28850812-tranquil-cloudy-coastal-cliffside-view": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/28850812/",
+  "source_file_url": "https://videos.pexels.com/video-files/28850812/12495617_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.83,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:16:33+02:00",
+   "by": "background pool task agent",
+   "note": "moody sea under a heavy cloud sky with cliffs, band on dark water; glyphs read on the graded frame (darken x0.44)"
+  }
+ },
+ "pexels-29115034-lush-green-forest-canopy-on-a-sunny-day": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/29115034/",
+  "source_file_url": "https://videos.pexels.com/video-files/29115034/12580161_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.87,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:29:29+02:00",
+   "by": "background pool task agent",
+   "note": "green canopy against blue sky, band on foliage; glyphs read on the graded frame (darken x0.75)"
+  }
+ },
+ "pexels-29279062-stunning-aerial-view-of-taghan-waterfall": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/29279062/",
+  "source_file_url": "https://videos.pexels.com/video-files/29279062/12628860_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.86,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:17:15+02:00",
+   "by": "background pool task agent",
+   "note": "nature scene, no people or structures; white glyphs read on the engine-graded frame (snow/winter and aerial gorge)"
+  }
+ },
+ "pexels-30667556-aerial-view-of-snowy-frozen-river-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/30667556/",
+  "source_file_url": "https://videos.pexels.com/video-files/30667556/13123694_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 86.92,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:14:05+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of a frozen snow-covered river valley, dark blue and white across the band; glyphs read on the graded frame (darken x0.31)"
+  }
+ },
+ "pexels-30744363-steaming-sulfur-vent-in-volcanic-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/30744363/",
+  "source_file_url": "https://videos.pexels.com/video-files/30744363/13151625_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 60.9,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:59:32+02:00",
+   "by": "background pool task agent",
+   "note": "steam drifting over mossy volcanic ground, no people in frame, band on the grey steam wash; glyphs read on the graded frame (darken x0.35)"
+  }
+ },
+ "pexels-30767620-tranquil-forest-waterfall-cascade": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/30767620/",
+  "source_file_url": "https://videos.pexels.com/video-files/30767620/13161185_1080_2048_25fps.mp4",
+  "w": 1080,
+  "h": 2048,
+  "dur_s": 59.88,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:26:19+02:00",
+   "by": "background pool task agent",
+   "note": "broad waterfall over mossy cliff into a blue pool; white glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-30780731-serene-waterfall-in-lush-forest-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/30780731/",
+  "source_file_url": "https://videos.pexels.com/video-files/30780731/13166285_1080_1920_25fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.04,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:15:14+02:00",
+   "by": "background pool task agent",
+   "note": "forest scene, no people or structures; white glyphs read on the engine-graded frame"
+  }
+ },
+ "pexels-31117953-scenic-rock-formation-overlooking-blue-ocean": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/31117953/",
+  "source_file_url": "https://videos.pexels.com/video-files/31117953/13296689_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.26,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:59:17+02:00",
+   "by": "background pool task agent",
+   "note": "sea stack against deep blue water, band on rock and open sea; white glyphs read cleanly on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-31310985-tranquil-forest-stream-with-mossy-rocks": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/31310985/",
+  "source_file_url": "https://videos.pexels.com/video-files/31310985/13367827_1080_2048_30fps.mp4",
+  "w": 1080,
+  "h": 2048,
+  "dur_s": 59.76,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:24:58+02:00",
+   "by": "background pool task agent",
+   "note": "mossy rocks with a stream running over them under green growth, band on the moss and water; glyphs read on the graded frame (darken x0.70)"
+  }
+ },
+ "pexels-32486368-stunning-snowy-mountain-peaks-under-blue-sky": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/32486368/",
+  "source_file_url": "https://videos.pexels.com/video-files/32486368/13853127_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 44.69,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:00:55+02:00",
+   "by": "background pool task agent",
+   "note": "snowy rock faces under a deep blue sky, band on shaded snow and rock; glyphs read on the graded frame (darken x0.43)"
+  }
+ },
+ "pexels-33301289-stunning-aerial-view-of-rocky-seaside-coastline": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/33301289/",
+  "source_file_url": "https://videos.pexels.com/video-files/33301289/14184727_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 60.66,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:54:45+02:00",
+   "by": "background pool task agent",
+   "note": "top-down aerial of turquoise water over a rocky coast, band on dark rock; glyphs read on the graded frame (darken x0.58)"
+  }
+ },
+ "pexels-33332047-stunning-coastal-arch-with-waves-in-summer": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/33332047/",
+  "source_file_url": "https://videos.pexels.com/video-files/33332047/14194020_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.59,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:24:30+02:00",
+   "by": "background pool task agent",
+   "note": "dark coastal arch over the sea, band on shaded rock with the sunlit water only at its left edge; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-34191993-young-spruce-tree-in-dense-forest-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/34191993/",
+  "source_file_url": "https://videos.pexels.com/video-files/34191993/14492846_1080_2048_25fps.mp4",
+  "w": 1080,
+  "h": 2048,
+  "dur_s": 59.96,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:21:18+02:00",
+   "by": "background pool task agent",
+   "note": "dense forest with a young spruce in the foreground, no people; white glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pexels-34251923-tranquil-sunlit-forest-scenery-in-drenthe": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/34251923/",
+  "source_file_url": "https://videos.pexels.com/video-files/34251923/14513706_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 50.32,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:30:50+02:00",
+   "by": "background pool task agent",
+   "note": "sunlit forest interior with low sun rays, no people; white glyphs read on the graded frame (darken x1.00) apart from the small sun glow"
+  }
+ },
+ "pexels-34635906-aerial-view-of-snowcapped-mountain-peaks": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/34635906/",
+  "source_file_url": "https://videos.pexels.com/video-files/34635906/14680041_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 60.87,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:55:11+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of snowcapped peaks above a sea of cloud, band on cloud and snow; glyphs read on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-34716308-scenic-winter-view-of-swiss-alps-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/34716308/",
+  "source_file_url": "https://videos.pexels.com/video-files/34716308/14715668_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 40.9,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:38:02+02:00",
+   "by": "background pool task agent",
+   "note": "snow-covered alpine peak above a dark lake, band on shaded snow and rock; glyphs read on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-34912710-aerial-view-of-arizona-s-rocky-desert-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/34912710/",
+  "source_file_url": "https://videos.pexels.com/video-files/34912710/14789334_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 60.08,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:37:20+02:00",
+   "by": "background pool task agent",
+   "note": "aerial over desert scrub and dry ridges under a blue sky, band on shaded ground; glyphs read on the graded frame (darken x0.51)"
+  }
+ },
+ "pexels-35321589-serene-snowy-park-landscape-in-winter-season": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/35321589/",
+  "source_file_url": "https://videos.pexels.com/video-files/35321589/14964861_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.4,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:49:16+02:00",
+   "by": "background pool task agent",
+   "note": "snowy park with bare trees and autumn leaves, snow falling; white glyphs read cleanly on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-35504127-serene-sunlit-boreal-forest-scene": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/35504127/",
+  "source_file_url": "https://videos.pexels.com/video-files/35504127/15040887_1080_2048_25fps.mp4",
+  "w": 1080,
+  "h": 2048,
+  "dur_s": 59.88,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T12:41:52+02:00",
+   "by": "background pool task agent",
+   "note": "sunlit pine forest, wide straight-on view, no people, no text; bright 0.00 glare 0.00 band mean 0.34 p95 0.54"
+  }
+ },
+ "pexels-35846101-aerial-view-of-scenic-river-canyon-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/35846101/",
+  "source_file_url": "https://videos.pexels.com/video-files/35846101/15200124_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 52.97,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:22:06+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of a river cutting a dark canyon with a green plateau above, band on shaded rock; glyphs read on the graded frame (darken x0.53)"
+  }
+ },
+ "pexels-35909724-majestic-winter-mountain-landscape-aerial-view": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/35909724/",
+  "source_file_url": "https://videos.pexels.com/video-files/35909724/15232237_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 58.35,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:56:07+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of snowy fields and scattered trees under a blue dusk sky, band on shaded snow; glyphs read on the graded frame (darken x0.68)"
+  }
+ },
+ "pexels-36345569-aerial-view-of-snowy-mountain-landscape": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/36345569/",
+  "source_file_url": "https://videos.pexels.com/video-files/36345569/15415665_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 49.65,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:39:24+02:00",
+   "by": "background pool task agent",
+   "note": "aerial of snow-covered ridges under broken cloud, band on shaded snow; glyphs read on the graded frame (darken x0.49)"
+  }
+ },
+ "pexels-37153420-misty-fanal-forest-in-madeira-portugal": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/37153420/",
+  "source_file_url": "https://videos.pexels.com/video-files/37153420/15739783_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 44.4,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:37:39+02:00",
+   "by": "background pool task agent",
+   "note": "mossy laurel trees in mist over a green meadow, the classic Madeira fanal look; glyphs read on the graded frame (darken x0.86)"
+  }
+ },
+ "pexels-38731246-sunlight-streaming-through-misty-forest": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/38731246/",
+  "source_file_url": "https://videos.pexels.com/video-files/38731246/16455067_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 45.8,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T12:37:46+02:00",
+   "by": "background pool task agent",
+   "note": "wide misty forest interior, sunbeams through green canopy, no people, no text, no watermark; bright 0.04 glare 0.00 band p95 0.80, motion 3.4"
+  }
+ },
+ "pexels-39607781-majestic-mountain-landscape-on-a-clear-day": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/39607781/",
+  "source_file_url": "https://videos.pexels.com/video-files/39607781/16882106_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 55.5,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:57:09+02:00",
+   "by": "background pool task agent",
+   "note": "green alpine meadow below a forested mountain under a clear sky, band on meadow; glyphs read on the graded frame (darken x0.50). A distant farm hut sits at the meadow edge"
+  }
+ },
+ "pexels-39619493-majestic-mountain-stream-flowing-over-rocks": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/39619493/",
+  "source_file_url": "https://videos.pexels.com/video-files/39619493/16888098_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 56.06,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:30:20+02:00",
+   "by": "background pool task agent",
+   "note": "glacial river of grey boulders under a green slope, wide establishing; white glyphs read on the graded frame (darken x0.54)"
+  }
+ },
+ "pexels-40526616-scenic-coastal-view-of-irish-meadows-and-sea": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/40526616/",
+  "source_file_url": "https://videos.pexels.com/video-files/40526616/17317833_1080_1920_120fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 115.48,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:21:46+02:00",
+   "by": "background pool task agent",
+   "note": "green cliff meadow above a turquoise sea and headland, band on the water; glyphs read on the graded frame (darken x0.42)"
+  }
+ },
+ "pexels-40951653-breathtaking-aerial-view-of-lush-green-valley": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/40951653/",
+  "source_file_url": "https://videos.pexels.com/video-files/40951653/17513056_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 102.1,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:35:07+02:00",
+   "by": "background pool task agent",
+   "note": "wide aerial of a green valley under a cloudy sky, judged on the engine-graded frame (darken x1.00); glyphs read, one small bright town cluster at the band's right edge"
+  }
+ },
+ "pexels-40951815-misty-mountain-with-dense-fog-and-clouds": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/40951815/",
+  "source_file_url": "https://videos.pexels.com/video-files/40951815/17513363_1080_1920_30fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 41.37,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T14:39:35+02:00",
+   "by": "background pool task agent",
+   "note": "dense fog over a mountain shoulder, plain grey wash under the band; glyphs read cleanly on the graded frame (darken x0.58)"
+  }
+ },
+ "pexels-40983409-aerial-view-of-misty-forest-at-twilight": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/40983409/",
+  "source_file_url": "https://videos.pexels.com/video-files/40983409/17531544_1080_1920_60fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 50.72,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T12:59:46+02:00",
+   "by": "background pool task agent",
+   "note": "aerial over dark forest with fog banks at twilight, wide establishing, no people, no text; bright 0.00 glare 0.00 motion 0.4 (slow drone move)"
+  }
+ },
+ "pexels-41303152-waves-crashing-against-rocky-shoreline": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/41303152/",
+  "source_file_url": "https://videos.pexels.com/video-files/41303152/17701918_1080_1920_24fps.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 51.33,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T12:52:59+02:00",
+   "by": "background pool task agent",
+   "note": "turquoise surf breaking over dark rocks, no people, no text; bright 0.04 glare 0.00 band mean 0.59 p95 0.83, motion 4.4"
+  }
+ },
+ "pexels-6320378-waves-hitting-the-rocks": {
+  "licence": "Pexels License",
+  "licence_url": "https://www.pexels.com/license/",
+  "source_page": "https://www.pexels.com/video/6320378/",
+  "source_file_url": "https://videos.pexels.com/video-files/6320378/6320378-hd_1080_2048_25fps.mp4",
+  "w": 1080,
+  "h": 2048,
+  "dur_s": 49.08,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T13:25:06+02:00",
+   "by": "background pool task agent",
+   "note": "surf breaking over a dark rocky shoreline with the sea behind, reads as a scene; white glyphs read on the graded frame (darken x0.51)"
+  }
+ },
+ "pixabay-149459-797188993-trees-forest-haze-fog-nature-green": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-149459/",
+  "source_file_url": "https://cdn.pixabay.com/video/2023/02/05/149459-797188993_large.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 40.21,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:05:13+02:00",
+   "by": "background pool task agent",
+   "note": "hazy treeline with soft light behind, band on the dark trees; glyphs read on the graded frame (darken x0.52)"
+  }
+ },
+ "pixabay-154601-808146394-sunrise-forest-snow-winter-cold": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-154601/",
+  "source_file_url": "https://cdn.pixabay.com/video/2023/03/13/154601-808146394_large.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 48.23,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:04:52+02:00",
+   "by": "background pool task agent",
+   "note": "snowy forest at sunrise with a small sun flare at the band's edge, glyphs read on the graded frame (darken x0.46)"
+  }
+ },
+ "pixabay-220344-trail-trees-forest-woods-sunrise": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-220344/",
+  "source_file_url": "https://cdn.pixabay.com/video/2024/07/09/220344_large.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 59.29,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:07:02+02:00",
+   "by": "background pool task agent",
+   "note": "forest trail with low sun breaking through trunks, band on shaded trees; glyphs read on the graded frame (darken x0.45)"
+  }
+ },
+ "pixabay-220351-trees-sunrise-forest-woods-morning": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-220351/",
+  "source_file_url": "https://cdn.pixabay.com/video/2024/07/09/220351_large.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 56.96,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:11:38+02:00",
+   "by": "background pool task agent",
+   "note": "forest edge with sun through the trees, band on shaded trunks and canopy; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pixabay-258791-morning-fog-winter-forest": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-258791/",
+  "source_file_url": "https://cdn.pixabay.com/video/2025/02/17/258791_large.mp4",
+  "w": 1080,
+  "h": 1920,
+  "dur_s": 46.08,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:04:26+02:00",
+   "by": "background pool task agent",
+   "note": "bare winter trees in morning fog, band on the grey mist between trunks; glyphs read on the graded frame (darken x0.41)"
+  }
+ },
+ "pixabay-356384-river-moonlight-nature-canyon-night": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-356384/",
+  "source_file_url": "https://cdn.pixabay.com/video/2026/06/03/356384_large.mp4",
+  "w": 2160,
+  "h": 3840,
+  "dur_s": 40.77,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:10:45+02:00",
+   "by": "background pool task agent",
+   "note": "moonlit river in a dark canyon, band on shaded rock and water; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pixabay-380011-aerial-camera-rises-revealing-vast-forest-valley-and-mountai": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-380011/",
+  "source_file_url": "https://cdn.pixabay.com/video/2026/09/30/380011_large.mp4",
+  "w": 2160,
+  "h": 3832,
+  "dur_s": 45.0,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:12:51+02:00",
+   "by": "background pool task agent",
+   "note": "aerial rising over a vast forested valley toward mountain ridges, band on canopy and sky; glyphs read on the graded frame (darken x1.00)"
+  }
+ },
+ "pixabay-380559-energetic-cloudscape-above-mountains-covered-by-drifting-low": {
+  "licence": "Pixabay Content License",
+  "licence_url": "https://pixabay.com/service/license-summary/",
+  "source_page": "https://pixabay.com/videos/id-380559/",
+  "source_file_url": "https://cdn.pixabay.com/video/2026/10/03/380559_large.mp4",
+  "w": 2160,
+  "h": 3840,
+  "dur_s": 41.43,
+  "approval": {
+   "ok": true,
+   "at": "2026-12-09T15:05:55+02:00",
+   "by": "background pool task agent",
+   "note": "cloudscape drifting over dark mountains, band on the cloud layer; glyphs read on the graded frame (darken x0.51)"
+  }
  }
 }
