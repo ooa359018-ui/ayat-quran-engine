@@ -403,6 +403,17 @@ def pool_line():
     # A short runs up to 60 s, so a clip needs 60 / MAX_SLOW seconds of source.
     need = float(os.environ.get('AYAT_MAX_SHORT_S', '54')) / backgrounds.MAX_SLOW
     durs = backgrounds._clip_durations()
+    fresh = False
+    for c in free_list:                           # measure a new clip once; the cache keeps it
+        if c not in durs:
+            d = backgrounds._dur(os.path.join(backgrounds.D, 'pool', c + '.mp4'))
+            if d:
+                durs[c] = round(d, 3); fresh = True
+    if fresh:
+        try:
+            json.dump(durs, open(backgrounds.DUR_CACHE, 'w'), indent=0, sort_keys=True)
+        except Exception:
+            pass
     buildable = sum(1 for c in free_list if durs.get(c, 0.0) >= need)
     unmeasured = sum(1 for c in free_list if c not in durs)
     free = len(free_list)
