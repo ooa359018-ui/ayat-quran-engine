@@ -2485,6 +2485,14 @@ def t_an_excluded_ayah_refuses_the_build():
     assert 'surah 23 ayah 31' in m and 'Nothing was rendered' in m, m
     assert excluded.refusal(23, 1, 30) is None and excluded.refusal(23, 32, 40) is None
     assert excluded.refusal(24, 31, 31) is None
+    # A shorts-only entry refuses a short and leaves the full build alone (Main, Dec 9, for 091:
+    # a quiet word matters where a highlight lands on it, and should not cost a whole chapter).
+    m91 = excluded.refusal(91, 3, 3, kind='short')
+    assert m91 and 'every shorts build' in m91, m91
+    assert excluded.refusal(91, 5, 5, kind='short') and excluded.refusal(91, 7, 7, kind='short')
+    assert excluded.refusal(91, 3, 3, kind='full') is None
+    assert excluded.refusal(91, 1, 10, kind='full') is None
+    assert excluded.refusal(91, 1, 10) is None, 'an unscoped call must not refuse a shorts-only entry'
     for script in ('make_short.py', 'make_part.py'):
         r = subprocess.run([sys.executable, script, '23', '118', '30', '32', 'gtag'], capture_output=True,
                            text=True, cwd=os.path.dirname(os.path.abspath(__file__)),

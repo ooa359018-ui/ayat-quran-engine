@@ -21,6 +21,11 @@ still carry ayahs that must never be highlighted, and those ayahs are the rows i
 list, not the quiet rate, is the protection. 071 is the worked example: accepted at 1.33% quiet
 because 071:5 is excluded.
 
+A row may also carry `scope: "shorts"`, which refuses a short and leaves a full-surah or long build
+alone (Main, Dec 9, for 091). 091 is the worked example of that half: 091:3, 091:5 and 091:7 are
+excluded from shorts only, so the full chapter stays buildable while no short can highlight a word
+that sits over silence. The file holds 44 entries across 27 chapters.
+
 Unassigned speech in a gap is NOT a gate. It is expected at ayah ends where the reciter holds the
 final madd; `build_surah.py` draws one frame per word and holds the previous word through the gap
 (line 210), so the word on screen during a tail is the word still being recited. Record the
@@ -114,7 +119,7 @@ changes to ayah-level text or blanking. Measured with `joins_check.py <chapter> 
 | 088 | accepted (its verdict, Dec 9 7:51:56 AM: shape clean, no quiet words of 92, joins 23/25, 92.0%) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/1Q4UP6t0UAi5YxUtu9PQv1VlV_-KakHzs |
 | 089 | accepted (its verdict, Dec 9 7:52:03 AM: shape clean, no quiet words of 137, joins 24/29, 82.8%) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/1Ja5eBenGwwUTiNs-BBYJtEFRM685K5vl |
 | 090 | accepted (its verdict, Dec 9 7:52:10 AM: shape clean, no quiet words of 82, joins 17/19, 89.5%; one flagged join, 9->10, has its last word end 1525 ms from the nearest pause, 25 ms past the 1.5 s gross bar, so it goes on the redo queue with the verdict's own reading (a drawn-out ending, no overlap, no implausible ayah)) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/13nhvMfVU95ikYTW8rRJle_1lnyLRb09g |
-| 091 | accepted (its verdict, Dec 9 8:08:05 AM: shape clean, 3 quiet words of 54, joins 3/14, 21.4%; its three quiet words are 091:3:2, 091:5:2 and 091:7:2, word starts inside a measured silence, and none of those ayahs is on the exclusion list yet - flagged to Main rather than added here) | 5.56% | see the verdict | Drive folder https://drive.google.com/drive/folders/1YH8g8yEjuTMyynxrIaqXT3snEV6mtW7w |
+| 091 | accepted (its verdict, Dec 9 8:08:05 AM: shape clean, 3 quiet words of 54, joins 3/14, 21.4%; its three quiet words are 091:3:2, 091:5:2 and 091:7:2, word starts inside a measured silence, and Main ruled on Dec 9 that ayahs 3, 5 and 7 go on the exclusion list as shorts-only entries, so 091 is still buildable as a full surah and no short may include those three ayahs) | 5.56% | see the verdict | Drive folder https://drive.google.com/drive/folders/1YH8g8yEjuTMyynxrIaqXT3snEV6mtW7w |
 | 092 | accepted (its verdict, Dec 9 7:52:23 AM: shape clean, no quiet words of 71, joins 11/20, 55.0%) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/1JKl2sspkBmXjuwdEDwgxxJ7_90r4Pe_g |
 | 094 | accepted (its verdict, Dec 9 8:10:41 AM: shape clean, no quiet words of 27, joins 7/7, 100.0%) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/1M0ERvdFaSii7AMVkRA_2NEHWw3g9JVcj |
 | 103 | accepted (its verdict, Dec 9 8:10:48 AM: shape clean, no quiet words of 14, joins 1/2, 50.0%) | 0.00% | see the verdict | Drive folder https://drive.google.com/drive/folders/1QfhGz_410Q4nbAowx3WQoQMqQrLHNwG- |

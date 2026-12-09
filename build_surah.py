@@ -31,7 +31,7 @@ A1 = int(sys.argv[5]) if len(sys.argv) > 5 else N
 TAG = sys.argv[6] if len(sys.argv) > 6 else ''
 # The one prep every build goes through, so the excluded-ayah guard sits here as well as in the
 # two builders: a direct call is refused before the tag folder is even made.
-import excluded; excluded.guard(S, A0, A1)
+import excluded; excluded.guard(S, A0, A1, kind='full')
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 M = f'{D}/surah{S}'; PM = f'{M}/{TAG}'
 os.makedirs(PM, exist_ok=True)

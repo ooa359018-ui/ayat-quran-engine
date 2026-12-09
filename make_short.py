@@ -7,7 +7,7 @@
 import os, shutil, sys, json, subprocess, time, urllib.request
 os.environ.setdefault('AYAT_ASPECT', 'vertical')  # shorts are 1080x1920
 S, N, A0, A1, TAG = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
-import excluded; excluded.guard(S, A0, A1)  # refuse an excluded ayah before any work
+import excluded; excluded.guard(S, A0, A1, kind='short')  # refuse an excluded ayah before any work
 D = os.environ.get('AYAT_DIR', '/downloads/ayat'); HERE = os.path.dirname(os.path.abspath(__file__))
 M = f'{D}/surah{S}'; os.makedirs(M, exist_ok=True)
 UA = {'User-Agent': 'Mozilla/5.0'}

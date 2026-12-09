@@ -244,5 +244,26 @@
   "first": 5,
   "last": 5,
   "why": "excluded ayah (certain): two words are highlighted at 84.62 s and 85.04 s inside dead air (span peaks 0.0034 and 0.0025 RMS, nothing above the speech bar in the 300 ms before either); the ayah speech arrives 1.48 s and 1.06 s later"
+ },
+ {
+  "surah": 91,
+  "first": 3,
+  "last": 3,
+  "scope": "shorts",
+  "why": "quiet word 091:3:2 is a word start inside a measured silence (23.00-24.83 s), so a highlight on this ayah would sit over silence; added Main, Dec 9 as a shorts-only exclusion so the full chapter stays buildable"
+ },
+ {
+  "surah": 91,
+  "first": 5,
+  "last": 5,
+  "scope": "shorts",
+  "why": "quiet word 091:5:2 is a word start inside a measured silence (35.27-37.35 s); shorts-only exclusion, Main Dec 9"
+ },
+ {
+  "surah": 91,
+  "first": 7,
+  "last": 7,
+  "scope": "shorts",
+  "why": "quiet word 091:7:2 is a word start inside a measured silence (47.05-48.93 s); shorts-only exclusion, Main Dec 9"
  }
 ]
