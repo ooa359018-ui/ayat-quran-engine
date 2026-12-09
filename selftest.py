@@ -2456,6 +2456,38 @@ def t_a_published_background_is_never_reused():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def t_a_published_reservation_is_replaced():
+    """A reservation whose clip has since published is dropped, not handed back.
+
+    The 01:00 short on Dec 9 published its own clip while that build was being repaired, so the
+    sticky reservation handed the published clip straight back, assert_fresh raised, and the slot
+    had no way to build at all. reserve() now drops it the same way it drops a refused clip and
+    picks a replacement, instead of failing on the reuse guard every time.
+    """
+    import backgrounds as BG
+    real_pub, real_reg, real_refusal = BG.PUBLISHED, BG.REG, BG._refusal
+    tmp = tempfile.mkdtemp()
+    BG.PUBLISHED = os.path.join(tmp, 'published.jsonl')
+    BG.REG = os.path.join(tmp, 'used.json')
+    BG._refusal = lambda clip: None           # the palette gate is a different check
+    try:
+        clips = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))['clips']
+        on_disk = [c for c in clips if os.path.exists(f'{BG.D}/pool/{c}.mp4')]
+        if len(on_disk) < 2:
+            return                            # no footage on this box
+        pub_clip, spare = on_disk[0], on_disk[1]
+        BG.mark_published('shipped-video', [pub_clip], note='selftest')
+        BG._save({'used': [{'video': 'short-x', 'clip': pub_clip},
+                           {'video': 'short-x', 'clip': spare}]})
+        got = BG.reserve('short-x', 1)
+        assert got == [spare], 'a published clip was handed back: %r' % (got,)
+        left = [u['clip'] for u in BG._load()['used']]
+        assert pub_clip not in left, 'the published clip is still reserved: %r' % (left,)
+    finally:
+        BG.PUBLISHED, BG.REG, BG._refusal = real_pub, real_reg, real_refusal
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def t_prune_names_only_shipped_backgrounds():
     """A cleanup may remove a background only when the video it went into has shipped.
 
@@ -2707,6 +2739,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('one background per video', t_one_background_per_video),
                  ('no silence inserted between ayahs', t_no_inserted_silence_between_ayahs),
                  ('a published background is never reused', t_a_published_background_is_never_reused),
+                 ('a published reservation is replaced', t_a_published_reservation_is_replaced),
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),

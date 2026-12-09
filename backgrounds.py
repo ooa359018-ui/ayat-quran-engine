@@ -735,8 +735,22 @@ def reserve(video_name, n, need_s=None, want_s=None):
     # pool stops being this video's clip, and a replacement is picked in its place.
     denied = _denied()
     pool_now = set(json.load(open(POOL))['clips'])
+    # A reservation that has since shipped is dead too. The reservation is recorded before the
+    # render and only retired when the post goes out, so a short that published while its own
+    # build was being repaired kept the clip reserved: the rebuild picked the published clip
+    # again, assert_fresh raised, and the slot had no way back (the 01:00 short on Dec 9). The
+    # clip is published, not refused, so it is dropped here and a replacement is picked.
+    pub = published()
     poisoned = [c for c in mine if c in MANUAL_DENY or c in denied or _banned(c)
-                or c not in pool_now]
+                or c not in pool_now or c in pub['clips']]
+    for c in mine:
+        if c in poisoned:
+            continue
+        try:
+            if fingerprint(c) in pub['fingerprints']:
+                poisoned.append(c)
+        except OSError:
+            poisoned.append(c)
     # The palette tripwire too. A replacement picked in a hurry tripped it (34% of a frame red),
     # and because the reservation was sticky the build looped between picking it and refusing it.
     for c in mine:
@@ -747,7 +761,7 @@ def reserve(video_name, n, need_s=None, want_s=None):
             print('  reservation drops %s: %s' % (c, why), flush=True)
             poisoned.append(c)
     if poisoned:
-        print('  reservation dropped %d refused clip(s): %s' % (len(poisoned), ', '.join(poisoned)),
+        print('  reservation dropped %d unusable clip(s): %s' % (len(poisoned), ', '.join(poisoned)),
               flush=True)
         reg['used'] = [u for u in reg['used'] if u['clip'] not in poisoned]
         _save(reg)
