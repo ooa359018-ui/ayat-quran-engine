@@ -27,7 +27,7 @@
   "surah": 3,
   "first": 159,
   "last": 159,
-  "why": "excluded ayah (certain): the ayah holds 8.8 words per second of actual speech; two runs inside it, 9 words in 1.14 s (127 ms each) and 9 words in 1.50 s (167 ms each)"
+  "why": "excluded ayah (certain): the ayah holds 8.8 words per second of actual speech"
  },
  {
   "surah": 4,
@@ -103,6 +103,12 @@
  },
  {
   "surah": 30,
+  "first": 11,
+  "last": 11,
+  "why": "excluded ayah (certain): the first word is highlighted at 226.12 s over 1.74 s of dead air (peak 0.013 RMS) and the ayah speech starts 1.75 s later"
+ },
+ {
+  "surah": 30,
   "first": 54,
   "last": 54,
   "why": "excluded ayah (certain): the ayah averages 0.8 s of speech per word yet the run is 152 ms per word; a 6x-median word sits beside the run"
@@ -150,10 +156,28 @@
   "why": "excluded ayah (certain): the run is 6 words in 0.72 s, 120 ms each; the ayah averages 0.4 s of speech per word yet the run is 120 ms per word; a 4x-median word sits beside the run"
  },
  {
+  "surah": 38,
+  "first": 65,
+  "last": 65,
+  "why": "excluded ayah (certain): the first word is highlighted at 901.06 s and the ayah first speech arrives 1.85 s later; the highlighted stretch peaks at 0.010 RMS against 0.13 for the ayah"
+ },
+ {
   "surah": 42,
   "first": 20,
   "last": 20,
   "why": "excluded ayah (certain): the run is 5 words in 0.38 s, 76 ms each; the ayah averages 0.5 s of speech per word yet the run is 76 ms per word; a 3x-median word sits beside the run"
+ },
+ {
+  "surah": 44,
+  "first": 2,
+  "last": 2,
+  "why": "excluded ayah (certain): BORDERLINE 0.75 s - the first word is highlighted at 10.96 s; speech starts 0.75 s later and the stretch peaks at 0.018 RMS, so faint audio cannot be fully ruled out"
+ },
+ {
+  "surah": 53,
+  "first": 14,
+  "last": 14,
+  "why": "excluded ayah (certain): BORDERLINE 0.55 s - the first word is highlighted at 85.28 s over dead air (peak 0.0013 RMS); speech starts 0.55 s later"
  },
  {
   "surah": 54,
@@ -165,12 +189,12 @@
   "surah": 58,
   "first": 4,
   "last": 4,
-  "why": "excluded ayah (certain): the first two words sit inside a 1.87 s pause, up to 1.7 s early"
+  "why": "excluded ayah (certain): the first two words are highlighted from 104.01 s over dead air (peak 0.0022 RMS against 0.14 for the ayah); the ayah first speech arrives 2.82 s later"
  },
  {
   "surah": 58,
   "first": 13,
   "last": 13,
-  "why": "excluded ayah (certain): the first word sits inside a pause from 434.78 s to 437.10 s, about 2 s early"
+  "why": "excluded ayah (certain): the first word is highlighted at 435.03 s over 2.38 s of near silence (one 0.31 spike, otherwise 0.015 RMS against 0.22 for the ayah); the next word speech arrives 3.77 s later"
  }
 ]
