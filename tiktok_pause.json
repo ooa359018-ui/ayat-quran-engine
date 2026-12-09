@@ -23,7 +23,29 @@
    "search": "does the post appear in TikTok search for its own handle",
    "visibility": "does it land at Everyone straight away, or sit under review again",
    "stop_rule": "still zero views and still invisible: the browser route is finished for this account, and slots stop being spent on it"
-  }
+  },
+  "readings": [
+   {
+    "at": "2026-12-09T08:40",
+    "views": 1,
+    "src": "public grid, config-c"
+   },
+   {
+    "at": "2026-12-09T09:05",
+    "views": 46,
+    "src": "public grid, config-c"
+   },
+   {
+    "at": "2026-12-09T10:45",
+    "views": 98,
+    "src": "public grid, config-c"
+   },
+   {
+    "at": "2026-12-09T16:00",
+    "views": null,
+    "src": "UNREADABLE: profile rendered blank, body 0 chars at readyState complete after ~60s of re-reads; one lease, one config, no reload"
+   }
+  ]
  },
  "rules": {
   "one_post_a_day": "one TikTok post a day, no more, until a post shows distribution",
