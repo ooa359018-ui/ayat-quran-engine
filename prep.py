@@ -390,17 +390,30 @@ def pool_line():
     # numbers are still separate here. Both are one now, and the split stays so the board keeps
     # reading the right number if a build ever asks for more again.
     long_clips = int(os.environ.get('AYAT_LONG_CLIPS', '1'))
-    shorts = int(os.environ.get('AYAT_SHORTS_PER_DAY', '2'))
+    # Five shorts and the long make the six slots of a day (Main, Dec 9); the old default of 2
+    # was the three-slot day.
+    shorts = int(os.environ.get('AYAT_SHORTS_PER_DAY', '5'))
     per_day = per_video * shorts + long_clips
     try:
-        free = len(backgrounds.free_clips())
+        free_list = backgrounds.free_clips()
     except Exception as exc:                      # a broken pool must not stop a prep run
         return 'pool  ? clips free (could not read pool.json: %s)' % exc, []
-    videos, days = free // per_video, free // per_day
-    line = ('pool  %d clips free = %d video(s) = %d day(s) of backgrounds (a day costs %d)'
-            % (free, videos, days, per_day))
+    # The number that matters is the clips that can carry a short without a stretch past the
+    # ceiling (Main, Dec 9): 176 free clips read as 58 days when the buildable truth was about 10.
+    # A short runs up to 60 s, so a clip needs 60 / MAX_SLOW seconds of source.
+    need = float(os.environ.get('AYAT_MAX_SHORT_S', '54')) / backgrounds.MAX_SLOW
+    durs = backgrounds._clip_durations()
+    buildable = sum(1 for c in free_list if durs.get(c, 0.0) >= need)
+    unmeasured = sum(1 for c in free_list if c not in durs)
+    free = len(free_list)
+    videos, days = buildable // per_video, buildable // per_day
+    line = ('pool  %d clips free, %d long enough for a %.0f s short (need %.0f s of source at %.1fx) = '
+            '%d day(s) buildable at %d clips a day'
+            % (free, buildable, need * backgrounds.MAX_SLOW, need, backgrounds.MAX_SLOW, days, per_day))
+    if unmeasured:
+        line += ' (%d clip(s) not measured yet, counted as too short)' % unmeasured
     warn = []
-    if days < 3:
+    if days < 5:
         warn.append('background pool has %d day(s) left: fetch and vet clips before it runs dry'
                     % days)
     return line, warn

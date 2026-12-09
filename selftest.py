@@ -593,7 +593,9 @@ def t_sync_keeps_posts():
 
 
 def t_pool_runway():
-    """A day costs twelve clips, not nine: the noon long asks for six.
+    """A day costs twelve clips, not nine: the noon long asks for six. The line now also counts only
+    clips long enough to carry a short under the 1.5x ceiling (Main, Dec 9: 176 free read as 58 days
+    when the buildable truth was about 10).
 
     The board counted three clips per video, so it read a third more runway than the pool had and
     the first sign of a dry pool would have been a build with nothing to draw on.
@@ -603,7 +605,7 @@ def t_pool_runway():
         os.environ[k] = v
     try:
         line, _ = prep.pool_line()
-        assert '(a day costs 12)' in line, line
+        assert 'at 12 clips a day' in line, line
     finally:
         for k in ('AYAT_CLIPS_PER_VIDEO', 'AYAT_SHORTS_PER_DAY', 'AYAT_LONG_CLIPS'):
             os.environ.pop(k, None)
