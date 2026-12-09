@@ -217,3 +217,26 @@ So the short render must cap its bitrate rather than let the background's detail
 size. s4 on Dec 9 rendered at 5.4 Mbps and came out 36.2 MB; s1 to s3 were 10 to 21 MB and posted to
 X without trouble. The cap belongs in render.py where the short's video bitrate is chosen, and
 `prep.py` should say so when a short is over 25 MB instead of only flagging the long.
+
+## X: the Post button is blocked by an unfinished upload (Dec 10 01:00)
+
+The 01:00 short went to X on the first try. Attach the 22.5 MB file with the one-step attach on
+"Add media", type the caption, and wait for the composer's own progress bar to clear. At 60 percent
+the Post button's aria-disabled read "true"; once the bar was gone it read null, and the click
+posted. The Dec 9 failures clicked Post at 60-90 seconds while the bar was still running, then
+closed the composer. Never click Post while the bar is visible, and never close the composer on a
+disabled button that is still uploading.
+
+## Threads: the composer closes without publishing (Dec 10 01:07)
+
+Three attempts at the 01:00 short. New thread from the profile, reveal the hidden file input with
+JS, upload-file against its ref, dispatch input and change, and the dialog holds one `<video>` with
+the caption reading back at its full length (94 chars). The Post click then closes the dialog and
+nothing appears on the profile, which still shows the two Dec 5 posts. No error banner and no toast.
+The dialog closing is not a post; the profile list is the evidence. Cause not found yet.
+
+## Pinterest: both configs failed on Dec 10 (Dec 10 01:10)
+
+config-c is logged out: /ayattilawa redirected to /?show_error=true with "Log in / Sign up".
+config-b never hydrates: the home page and the profile render 26 to 41 characters of body text
+("Skip to content Sponsored"). Two configs were tried, so the site was left for the night.
