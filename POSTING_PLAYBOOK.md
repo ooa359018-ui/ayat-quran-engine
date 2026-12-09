@@ -2,6 +2,24 @@
 
 What actually works on each platform, learned by doing it. Update this when a route changes.
 
+## Reading a page: an empty tree is not a broken site (Main, Dec 9 13:44)
+
+This rule comes before every platform section below, and applies to every site.
+
+An empty accessibility tree, or a tree holding only images, is not evidence that the page failed. It
+is evidence of a page still booting. When it happens:
+
+1. Read `document.body.innerText` with execute-js. On Threads that held 1,624 characters of the For
+   You feed while the tree held two images.
+2. If that is also empty, re-read every few seconds for up to about thirty seconds before calling
+   anything unreadable. `readyState: interactive` with an empty tree is the middle of a boot, not
+   the end of one.
+3. Only then is the page UNREADABLE, and it is said once, with the URL and what the last read
+   showed.
+
+What getting this wrong cost: Threads sat "broken" for three days, TikTok Studio was reported blank
+all morning on Dec 9, and Instagram was called unreadable at 09:15 while it was publishing fine.
+
 ## Threads (@ayattilawa)
 
 **The app does render; the empty tree was the fault (Dec 9 13:43).** On config-c,
