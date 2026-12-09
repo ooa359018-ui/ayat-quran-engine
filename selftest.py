@@ -86,7 +86,16 @@ def t_background_never_repeats():
     produced, must be refused, and a piece built the current way must pass.
     """
     import backgrounds as B, tempfile, os, subprocess
-    clip = 'coverr-foggy-forest-8688'
+    # Any real clip on disk: the test is about the passage shape, not about which footage carries
+    # it. A hardcoded slug turns a pool cleanup into a red suite, which is what happened on Dec 9
+    # when the first prune removed the published clips and this test kept naming one of them.
+    pool = json.load(open(os.path.join(HERE, 'pool.json'), encoding='utf-8'))['clips']
+    on_disk = [c for c in pool if os.path.exists(os.path.join(B.D, 'pool', c + '.mp4'))]
+    if not on_disk:
+        return
+    # Smallest on disk: the ping-pong half of this test reverses every frame, so a 900 MB source
+    # would turn a guard check into a minutes-long encode.
+    clip = min(on_disk, key=lambda c: os.path.getsize(os.path.join(B.D, 'pool', c + '.mp4')))
     d = tempfile.mkdtemp()
     seg = os.path.join(d, 'seg.mp4')
     B._segment(clip, seg, True)
@@ -2404,6 +2413,48 @@ def t_a_published_background_is_never_reused():
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def t_prune_names_only_shipped_backgrounds():
+    """A cleanup may remove a background only when the video it went into has shipped.
+
+    The first prune rule read backgrounds_published.jsonl alone. That file only starts on Dec 8,
+    when mark_published landed, so it named 6 clips while the used registry already held 146
+    across 54 videos: a prune driven by it would have freed footage that is already on screen in
+    an earlier video, and the next build could have picked it again. The rule now starts from the
+    registry and the published record, and keeps back every clip a draft build still claims.
+    """
+    import backgrounds as BG
+    tmp = tempfile.mkdtemp()
+    real = (BG.D, BG.REG, BG.PUBLISHED, BG.HERE)
+    try:
+        pool = os.path.join(tmp, 'pool')
+        os.makedirs(pool)
+        for c in ('draftclip', 'shippedclip'):
+            open(os.path.join(pool, c + '.mp4'), 'wb').write(b'x' * 16)
+        for folder, clip in (('surah01/s1', 'draftclip'), ('surah01/s2', 'shippedclip')):
+            d = os.path.join(tmp, folder)
+            os.makedirs(d)
+            json.dump({'name': folder.split('/')[1], 'ids': [clip]},
+                      open(os.path.join(d, 'base_ids.json'), 'w'))
+        json.dump({'used': [{'clip': 'draftclip', 'video': 's1', 'date': '2026-12-09'},
+                            {'clip': 'shippedclip', 'video': 's2', 'date': '2026-12-09'}]},
+                  open(os.path.join(tmp, 'reg.json'), 'w'))
+        open(os.path.join(tmp, 'published.jsonl'), 'w').close()
+        with open(os.path.join(tmp, 'posts.jsonl'), 'w') as fh:
+            fh.write(json.dumps({'platform': 'youtube',
+                                 'file': os.path.join(tmp, 'ayat', 'surah01/s2/short.mp4')}) + '\n')
+        BG.D = tmp
+        BG.REG = os.path.join(tmp, 'reg.json')
+        BG.PUBLISHED = os.path.join(tmp, 'published.jsonl')
+        BG.HERE = tmp
+        rows = BG.retired()
+        assert [r['clip'] for r in rows] == ['shippedclip'], rows
+        assert rows[0]['bytes'] == 16, rows[0]
+        # A clip nothing records as burned is never offered for deletion either.
+        assert 'draftclip' not in [r['clip'] for r in rows]
+    finally:
+        BG.D, BG.REG, BG.PUBLISHED, BG.HERE = real
+        shutil.rmtree(tmp, ignore_errors=True)
+
 
 def t_backgrounds_keep_the_abo3aid_design():
     """Every background is the @abo.3aid look (FORMAT.md rule 4): cinematic nature, one grade.
@@ -2604,6 +2655,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('one background per video', t_one_background_per_video),
                  ('no silence inserted between ayahs', t_no_inserted_silence_between_ayahs),
                  ('a published background is never reused', t_a_published_background_is_never_reused),
+                 ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
@@ -2623,6 +2675,15 @@ if _declared != _registered:
     print('UNREGISTERED TESTS: %s' % ', '.join(sorted(set(_declared) - set(_registered))))
     print('REGISTERED BUT MISSING: %s' % ', '.join(sorted(set(_registered) - set(_declared))))
     sys.exit(2)
+# A foreground run on this box is capped at 120 s and the full suite now takes longer than that,
+# so named checks can be run on their own while iterating: `selftest.py drift "a claim"`. The
+# default with no arguments is still every check, which is what a prune or a render day runs.
+if len(sys.argv) > 1:
+    _wants = sys.argv[1:]
+    REGISTERED = [(n, f) for n, f in REGISTERED if any(w in n for w in _wants)]
+    print('running %d of the registered checks: %s'
+          % (len(REGISTERED), ', '.join(n for n, _ in REGISTERED)))
+
 for name, fn in REGISTERED:
     check(name, fn)
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')

@@ -17,7 +17,7 @@
 # Clips are only marked used after the background file exists and is non-empty, so a failed
 # render no longer burns three clips. release(video_name) frees a build's clips on failure,
 # and `python3 backgrounds.py --check` prints how many clips are still free.
-import glob, hashlib, shutil, json, os, subprocess, datetime, tempfile, math
+import glob, hashlib, shutil, json, os, re, subprocess, datetime, tempfile, math
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REG = os.path.join(HERE, 'backgrounds_used.json')
@@ -485,6 +485,65 @@ def free_clips():
             REFUSED.append((c, 'denied by a build gate or a sheet review'))
         else:
             out.append(c)
+    return out
+
+
+def _shipped_folders():
+    """Build folders whose video has actually gone out, read from each post's own file path.
+
+    posts.jsonl is the record of what shipped; the folder a post's file sits in (surah67/s5) is
+    the build that produced it. A folder with no post behind it is a draft and still needs its
+    clips, so it can never appear here.
+    """
+    out = set()
+    p = os.path.join(HERE, 'posts.jsonl')
+    if not os.path.exists(p):
+        return out
+    for line in open(p, encoding='utf-8'):
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            r = json.loads(line)
+        except Exception:
+            continue
+        m = re.search(r'/ayat/(surah[^/]+/[^/]+)/', (r.get('file') or '').replace('\\', '/'))
+        if m:
+            out.add(m.group(1))
+    return out
+
+
+def retired(root=None):
+    """The clips a disk cleanup may remove, and nothing else.
+
+    The first prune rule read backgrounds_published.jsonl alone. That file only starts on Dec 8,
+    when mark_published landed, so it names 6 clips while the used registry already records 146
+    across 54 videos - a prune driven by it would have called 140 burned clips free, and the next
+    build could have picked footage that is already on screen in an earlier video.
+
+    So the burned set is the registry plus the published record, and the clips kept back are the
+    ones a build folder still claims where that folder's video has NOT shipped (a draft needs its
+    background to be re-rendered). Everything else is safe: a shipped video is never re-rendered,
+    the pool is re-downloadable by slug from pool.json, and the record of what went where stays in
+    backgrounds_used.json and backgrounds_published.jsonl.
+    """
+    root = root or D
+    burned = {u['clip'] for u in _load().get('used', [])} | published()['clips']
+    shipped = _shipped_folders()
+    keep = set()
+    for p in glob.glob(os.path.join(root, 'surah*', '*', 'base_ids.json')):
+        rel = os.path.relpath(os.path.dirname(p), root).replace(os.sep, '/')
+        if rel in shipped:
+            continue
+        try:
+            keep.update(json.load(open(p, encoding='utf-8')).get('ids') or [])
+        except Exception:
+            continue
+    out = []
+    for c in sorted(burned - keep):
+        fp = os.path.join(root, 'pool', c + '.mp4')
+        out.append({'clip': c, 'path': fp,
+                    'bytes': os.path.getsize(fp) if os.path.exists(fp) else 0})
     return out
 
 
@@ -1153,6 +1212,16 @@ if __name__ == '__main__':
         out['free_clips'] = free
         print(json.dumps(out, indent=1))
         sys.exit(1 if (need is not None and len(free) < need) else 0)
+    if len(sys.argv) > 1 and sys.argv[1] == '--retired':
+        rows = retired()
+        total = sum(r['bytes'] for r in rows)
+        if '--json' in sys.argv:
+            print(json.dumps({'count': len(rows), 'bytes': total, 'clips': rows}, indent=1))
+        else:
+            for r in rows:
+                print('%-64s %8.1f MB' % (r['clip'], r['bytes'] / 1e6))
+            print('%d clip(s), %.2f GB' % (len(rows), total / 1e9))
+        sys.exit(0)
     # usage: backgrounds.py OUT SECONDS NAME [N_CLIPS]
     n = int(sys.argv[4]) if len(sys.argv) > 4 else CLIPS_PER_VIDEO
     print(make_background(sys.argv[1], float(sys.argv[2]), sys.argv[3], n))
