@@ -2,3 +2,4 @@ __pycache__/
 *.pyc
 loudness_log.jsonl
 slots_log.jsonl
+pool_durations.json
