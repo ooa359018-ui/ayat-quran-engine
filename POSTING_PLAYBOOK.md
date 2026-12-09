@@ -227,6 +227,23 @@ posted. The Dec 9 failures clicked Post at 60-90 seconds while the bar was still
 closed the composer. Never click Post while the bar is visible, and never close the composer on a
 disabled button that is still uploading.
 
+## Threads and Pinterest rules after Dec 10 01:07 (Main, Dec 10 01:11)
+
+**Threads: one attempt per slot, judged only by the profile grid.** Open the composer, attach, type,
+click Post once, then reload https://www.threads.com/@ayattilawa and look for the new post in the
+grid. If the composer closes and nothing appears, stop for that slot, log it, and move on. Never
+spend three attempts on it again. After two consecutive slots with the silent close, write the list
+of what differs between the Dec 5 posts that landed and the attempts that did not, instead of
+retrying.
+
+**Pinterest is out of the rotation until the session is back (Main, Dec 10 01:11).** config-c is
+logged out and config-b never hydrates, so a retry is not a step problem. Skip Pinterest in every
+slot, and keep each short's YouTube link recorded in `pins_pending.jsonl` so the pins can be
+backfilled in one go once it works. Signing back in is a daytime job on config-c: confirm the
+profile grid renders before calling it fixed, and stop to ask Main if it needs a password or a
+verification code from the owner. Do not change the slot wakes for any of this; the skipping is
+inside the slot.
+
 ## Threads: the composer closes without publishing (Dec 10 01:07)
 
 Three attempts at the 01:00 short. New thread from the profile, reveal the hidden file input with
