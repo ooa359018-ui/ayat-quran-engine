@@ -205,3 +205,15 @@ YouTube and X get every short and every long. Instagram, Threads and Pinterest g
 05:10 shorts only, plus the Friday Al-Kahf long. TikTok is on the probe pause: the 16:00 short only,
 and only when Main says so. Snapchat needs the owner's phone, since the web app has no file input
 for an existing video. Facebook stays closed by the owner's decision.
+
+## A short must land under 25 MB (Main, Dec 9 22:44)
+
+X's one-step attach refuses a file over 25 MB, and the fallback (building the File inside the page
+from base64 chunks) attaches the video but left X's Post button disabled for minutes on Dec 9, so
+the short never reached X at all. The browser attach is the only path that works reliably, and it
+has a hard 25 MB ceiling.
+
+So the short render must cap its bitrate rather than let the background's detail decide the file
+size. s4 on Dec 9 rendered at 5.4 Mbps and came out 36.2 MB; s1 to s3 were 10 to 21 MB and posted to
+X without trouble. The cap belongs in render.py where the short's video bitrate is chosen, and
+`prep.py` should say so when a short is over 25 MB instead of only flagging the long.
