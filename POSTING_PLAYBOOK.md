@@ -4,6 +4,14 @@ What actually works on each platform, learned by doing it. Update this when a ro
 
 ## Threads (@ayattilawa)
 
+**The app does render; the empty tree was the fault (Dec 9 13:43).** On config-c,
+https://www.threads.com/ loads signed in as @ayattilawa, but the accessibility tree can come back
+with nothing but two images while the app has in fact painted: `document.body.innerText` held 1,624
+characters of the For You feed at the same moment, and the profile and a Dec 5 post
+(https://www.threads.com/@ayattilawa/post/DgjP194ALTx, 14 views, its video intact) both read
+normally. So: wait about ten seconds and read with body innerText before calling the app broken.
+Threads was never down; the read was.
+
 Composer: open it from the profile page ("New thread"), then attach the video before typing.
 
 Video attach, two steps, both required:
@@ -152,3 +160,10 @@ below failed once because we trusted our own return value.
 (`render.lead_fade()` returns 0). Frame 0 used to be pure black, which made the poster on X, the
 default cover on Pinterest and the first frame on Instagram black. Measure it before shipping:
 frame 0 brightness should match the rest of the first second, not zero.
+
+## Rotation (Main, Dec 9 13:42)
+
+YouTube and X get every short and every long. Instagram, Threads and Pinterest get the 01:10 and
+05:10 shorts only, plus the Friday Al-Kahf long. TikTok is on the probe pause: the 16:00 short only,
+and only when Main says so. Snapchat needs the owner's phone, since the web app has no file input
+for an existing video. Facebook stays closed by the owner's decision.
