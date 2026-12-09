@@ -11,6 +11,16 @@ Who owns what (Main, Dec 7): the Kaggle alignment agent runs the gate and writes
 A chapter is accepted when both hold: quiet-word rate under 1%, and no gross join left unfixed.
 Shape must be clean. Distance-to-pause stays a diagnostic.
 
+**The quiet bar is not an acceptance rule for highlighting (Main, Dec 9 07:22).** The quiet words the
+gate counts and the words that highlight over dead air are the same population, so passing the 1%
+bar never proved a chapter's ayahs were safe to highlight. A chapter is accepted on shape and on no
+gross join left unfixed; the quiet rate stays recorded as a diagnostic. Where this file or a verdict
+still says the gate is "quiet under 1%", that line is describing a screen, not the bar that decides
+acceptance. What protects the output is `excluded_ranges.json`: a chapter can pass everything and
+still carry ayahs that must never be highlighted, and those ayahs are the rows in that file. The
+list, not the quiet rate, is the protection. 071 is the worked example: accepted at 1.33% quiet
+because 071:5 is excluded.
+
 Unassigned speech in a gap is NOT a gate. It is expected at ayah ends where the reciter holds the
 final madd; `build_surah.py` draws one frame per word and holds the previous word through the gap
 (line 210), so the word on screen during a tail is the word still being recited. Record the
