@@ -2468,7 +2468,7 @@ def t_a_range_that_already_aired_is_refused():
     real = A.HERE
     tmp = tempfile.mkdtemp()
     try:
-        json.dump({'rotation': [{'n': 36, 'name': '\u064a\u0633'}]},
+        json.dump({'rotation': [{'n': 36, 'name': '\u064a\u0633'}, {'n': 67, 'name': '\u0627\u0644\u0645\u0644\u0643'}]},
                   open(os.path.join(tmp, 'surah_queue.json'), 'w', encoding='utf-8'), ensure_ascii=False)
         with open(os.path.join(tmp, 'posts.jsonl'), 'w', encoding='utf-8') as fh:
             fh.write(json.dumps({'at': '2026-12-08T21:43', 'platform': 'youtube',
