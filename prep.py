@@ -207,6 +207,13 @@ def check_slot(slot, kind, rel, prefix, media_dir, captions_prefix):
     size_mb = os.path.getsize(video) / 1e6
     if size_mb <= 0:
         blockers.append('file is empty')
+    if kind == 'short' and size_mb > BROWSER_MB_CAP:
+        # X's one-step attach stops at 25 MB (Main, Dec 9 22:44). Over it a short needs the
+        # in-page chunk route, which attached the file on Dec 9 but left X's Post button
+        # disabled for minutes, so the short never reached X. A note, not a blocker: YouTube
+        # takes the file either way, and the fix is a capped short render.
+        notes.append('%.1f MB is over the %.0f MB X attach cap, so X needs the in-page route '
+                     'that failed on Dec 9' % (size_mb, BROWSER_MB_CAP))
     info = probe(video)
     dur = info['duration']
     if not dur:
