@@ -553,7 +553,61 @@ def refusal_report():
     return {'refused': len(REFUSED), 'free': None, 'clips': [{'clip': c, 'reason': r} for c, r in REFUSED]}
 
 
-def pick(video_name, n):
+def _clip_durations():
+    """Clip slug -> source seconds, cached on disk: probing 176 clips on every pick is 10 s of ffprobe."""
+    try:
+        got = json.load(open(DUR_CACHE))
+        return got if isinstance(got, dict) else {}
+    except Exception:
+        return {}
+
+
+def _log_slow_refusal(video_name, need, want, longest):
+    try:
+        with open(SLOW_LOG, 'a') as fh:
+            fh.write(json.dumps({'ts': datetime.datetime.now().astimezone().isoformat(timespec='seconds'),
+                                 'video': video_name, 'need_s': round(need, 2),
+                                 'want_s': round(want, 2), 'max_slow': MAX_SLOW,
+                                 'longest_free': longest[1], 'longest_s': round(longest[0], 2)},
+                                ensure_ascii=False) + '\n')
+    except Exception as exc:
+        print('  warning: could not write slow_refusals.jsonl: %s' % exc, flush=True)
+
+
+def _only_long_enough(free, need_s, video_name, want_s):
+    """Drop clips too short to carry `want_s` s under a MAX_SLOW stretch. Refuse if none is left."""
+    if not need_s:
+        return free
+    durs = _clip_durations()
+    dirty = False
+    ok = []
+    for c in free:
+        d = durs.get(c)
+        if d is None:
+            d = _dur(os.path.join(D, 'pool', c + '.mp4')) or 0.0
+            durs[c] = round(d, 3)
+            dirty = True
+        if d >= need_s:
+            ok.append(c)
+    if dirty:
+        try:
+            json.dump(durs, open(DUR_CACHE, 'w'), indent=0, sort_keys=True)
+        except Exception:
+            pass
+    if not ok:
+        longest = max(((durs.get(c, 0.0), c) for c in free), default=(0.0, ''))
+        _log_slow_refusal(video_name, need_s, want_s, longest)
+        raise RuntimeError(
+            'no free clip long enough for %s: carrying %.1f s of background under a %.1fx slow needs '
+            '%.1f s of source, and the longest free clip is %s at %.1f s. This is a pool shortage, not '
+            'a stretch: grow the pool with python3 fetch_pool.py --discover, vet.py on the contact '
+            'sheet, then pool.json.' % (video_name, want_s, MAX_SLOW, need_s, longest[1], longest[0]))
+    # Longest first, then the same every-k-th spread so neighbouring videos still differ in scene.
+    ok.sort(key=lambda c: -durs.get(c, 0.0))
+    return ok
+
+
+def pick(video_name, n, need_s=None, want_s=None):
     """Choose n unused clips. Does NOT record them: call commit() after a good render."""
     free = free_clips()
     if len(free) < n:
@@ -577,6 +631,9 @@ def pick(video_name, n):
     cooler = [c for c in free if not any(t in c.lower() for t in skip)]
     if len(cooler) >= n:
         free = cooler
+    # The slow ceiling comes after every existing filter, so a clip that fails the look rule is
+    # never offered on the strength of its length (Main, Dec 9).
+    free = _only_long_enough(free, need_s, video_name, want_s if want_s is not None else (need_s or 0) * MAX_SLOW)
     # deterministic but spread out: take every k-th unused clip so neighbours differ in scene
     step = max(1, len(free) // n)
     return [free[i * step] for i in range(n)]
@@ -616,7 +673,7 @@ def _look(clip):
         return None, None, None
 
 
-def reserve(video_name, n):
+def reserve(video_name, n, need_s=None, want_s=None):
     """Pick n unused clips and record them at once, before anything renders.
 
     Recording used to wait for a good render (commit at the end of make_background), so a build
@@ -664,7 +721,7 @@ def reserve(video_name, n):
     tried = set(mine)
     for _ in range(8):
         try:
-            batch = pick(video_name, need - len(got))
+            batch = pick(video_name, need - len(got), need_s, want_s)
         except RuntimeError as exc:
             # The pool ran dry mid-pick. The message the picker raised is the useful one, so it is
             # re-raised with what this reservation managed to hold rather than swallowed.
@@ -798,6 +855,12 @@ def deny(clips, reason):
 
 # Prepared segments live here: see _segment for why this cache exists.
 CACHE = os.path.join(D, '.bgcache')
+# A background may not be stretched more than this (Main, Dec 9): the look he approved is natural
+# continuous footage, and a clip slowed 4x is slow motion, which nobody notices until a viewer sees
+# the trees moving wrong. Over this the slot is refused by name, never quietly stretched.
+MAX_SLOW = 1.5
+SLOW_LOG = os.path.join(D, 'slow_refusals.jsonl')
+DUR_CACHE = os.path.join(HERE, 'pool_durations.json')
 
 TARGET_LUMA = 0.22  # white Arabic text must stay readable: darken bright clips down to this mean
 # The format, not a tuning knob: one clip per video. A build that asks for more is a build that
@@ -1143,10 +1206,13 @@ def _make_background_once(out, duration, video_name, n_clips=CLIPS_PER_VIDEO, gr
             'one background per video is the format (FORMAT.md, owner Dec 8): asked for %d clips '
             'for %s. Pass one clip; a video that cuts between shots must not be built.'
             % (n_clips, video_name))
-    clips = list(clips) if clips else reserve(video_name, n_clips)
+    share = duration / n_clips
+    # The slow ceiling, applied where the pick happens: a clip shorter than share/MAX_SLOW would
+    # have to be stretched past the approved look, so the picker refuses it by name (Main, Dec 9).
+    need_s = share / MAX_SLOW
+    clips = list(clips) if clips else reserve(video_name, n_clips, need_s=need_s, want_s=share)
     assert_fresh(clips, video_name)          # never build on a background that has been published
     tmp = tempfile.mkdtemp()
-    share = duration / n_clips
     pieces = []
     statuses = {}
     for i, c in enumerate(clips):

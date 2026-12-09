@@ -1268,6 +1268,47 @@ def t_certification_knows_the_audio_floor():
     assert 'audio_floor_blocker' in src, 'certification no longer consults the audio floor'
 
 
+def t_a_short_clip_cannot_be_stretched_past_the_ceiling():
+    """Main, Dec 9: a background may not be slowed past 1.5x, and the refusal names the numbers.
+
+    A 12 s clip carried a 54 s short at 4.2x on Dec 9, which is slow motion rather than the natural
+    continuous footage the look was approved on, and nothing downstream refused it. The picker now
+    drops a clip that would need more than MAX_SLOW, sorts what is left longest first, and refuses
+    the slot by name when nothing qualifies.
+    """
+    import backgrounds as B
+    assert B.MAX_SLOW == 1.5, B.MAX_SLOW
+    d = tempfile.mkdtemp()
+    old = (B.DUR_CACHE, B.SLOW_LOG)
+    B.DUR_CACHE, B.SLOW_LOG = os.path.join(d, 'dur.json'), os.path.join(d, 'slow.jsonl')
+    try:
+        json.dump({'short-one': 10.0, 'long-one': 40.0, 'mid-one': 30.0}, open(B.DUR_CACHE, 'w'))
+        # 54 s of background needs 36 s of source at 1.5x, so only long-one may be used.
+        got = B._only_long_enough(['short-one', 'mid-one', 'long-one'], 36.0, 'v', 54.0)
+        assert got == ['long-one'], got
+        # Longest first, so the picker prefers the least-stretched clip.
+        json.dump({'a': 40.0, 'b': 60.0, 'c': 45.0}, open(B.DUR_CACHE, 'w'))
+        assert B._only_long_enough(['a', 'b', 'c'], 36.0, 'v', 54.0)[0] == 'b'
+        # Nothing long enough is a refusal that says what it needed and what it had, not a stretch.
+        json.dump({'short-one': 10.0}, open(B.DUR_CACHE, 'w'))
+        try:
+            B._only_long_enough(['short-one'], 36.0, 'v', 54.0)
+        except RuntimeError as exc:
+            msg = str(exc)
+            assert 'no free clip long enough' in msg and '36.0' in msg and '10.0' in msg, msg
+        else:
+            raise AssertionError('a 10 s clip must not be stretched to carry 54 s')
+        rows = [json.loads(l) for l in open(B.SLOW_LOG).read().strip().split(chr(10)) if l.strip()]
+        assert len(rows) == 1, rows
+        assert rows[0]['longest_s'] == 10.0 and rows[0]['need_s'] == 36.0, rows[0]
+        # The ceiling is wired into the build, not just available to callers.
+        src = open(os.path.join(HERE, 'backgrounds.py')).read()
+        assert 'need_s = share / MAX_SLOW' in src, 'the ceiling is not wired into _make_background_once'
+        assert 'reserve(video_name, n_clips, need_s=need_s, want_s=share)' in src
+    finally:
+        B.DUR_CACHE, B.SLOW_LOG = old
+        shutil.rmtree(d, ignore_errors=True)
+
 def t_pack_chunked_shares_the_audio_rule():
     """The resumable packer must not drift back to its own bitrate maths.
 
@@ -2612,6 +2653,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('comment page is read before it is zero', t_comment_page_is_read_before_it_is_zero),
                  ('pack_chunked shares the audio rule', t_pack_chunked_shares_the_audio_rule),
                  ('a pack keeps the picture', t_pack_keeps_the_picture),
+                 ('a short clip cannot be stretched past the ceiling', t_a_short_clip_cannot_be_stretched_past_the_ceiling),
                  ('queue follows the board', t_queue_follows_the_board),
                  ('certification knows the audio floor', t_certification_knows_the_audio_floor),
                  ('slot names the clean upload', t_slot_names_the_clean_upload),
