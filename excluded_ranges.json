@@ -3,162 +3,174 @@
   "surah": 2,
   "first": 16,
   "last": 16,
-  "why": "crammed ayah (certain): words sit in a mostly silent ayah window (0% speech)"
+  "why": "excluded ayah (certain): words sit in a mostly silent ayah window (0% speech)"
  },
  {
   "surah": 2,
   "first": 123,
   "last": 123,
-  "why": "crammed ayah (certain): the run is 7 words in 0.44 s, 63 ms each; the ayah averages 0.6 s of speech per word yet the run is 63 ms per word; a 3x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 7 words in 0.44 s, 63 ms each; the ayah averages 0.6 s of speech per word yet the run is 63 ms per word; a 3x-median word sits beside the run"
  },
  {
   "surah": 2,
   "first": 276,
   "last": 276,
-  "why": "crammed ayah (certain): words sit in a mostly silent ayah window (23% speech); the ayah holds 10.7 words per second of actual speech"
+  "why": "excluded ayah (certain): words sit in a mostly silent ayah window (23% speech); the ayah holds 10.7 words per second of actual speech"
  },
  {
   "surah": 3,
   "first": 158,
   "last": 158,
-  "why": "crammed ayah (certain): the ayah holds 10.8 words per second of actual speech; the run is 5 words in 0.58 s, 116 ms each"
+  "why": "excluded ayah (certain): the ayah holds 10.8 words per second of actual speech; the run is 5 words in 0.58 s, 116 ms each"
  },
  {
   "surah": 3,
   "first": 159,
   "last": 159,
-  "why": "crammed ayah (certain): the ayah holds 8.8 words per second of actual speech"
+  "why": "excluded ayah (certain): the ayah holds 8.8 words per second of actual speech; two runs inside it, 9 words in 1.14 s (127 ms each) and 9 words in 1.50 s (167 ms each)"
  },
  {
   "surah": 4,
   "first": 13,
   "last": 13,
-  "why": "crammed ayah (certain): the run is 6 words in 0.52 s, 87 ms each; the ayah averages 0.7 s of speech per word yet the run is 87 ms per word; a 5x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 6 words in 0.52 s, 87 ms each; the ayah averages 0.7 s of speech per word yet the run is 87 ms per word; a 5x-median word sits beside the run"
  },
  {
   "surah": 4,
   "first": 29,
   "last": 29,
-  "why": "crammed ayah (certain): the ayah averages 0.7 s of speech per word yet the run is 148 ms per word"
+  "why": "excluded ayah (certain): the ayah averages 0.7 s of speech per word yet the run is 148 ms per word"
  },
  {
   "surah": 4,
   "first": 129,
   "last": 129,
-  "why": "crammed ayah (certain): the run is 5 words in 0.50 s, 100 ms each; the ayah averages 0.7 s of speech per word yet the run is 100 ms per word; a 4x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 5 words in 0.50 s, 100 ms each; the ayah averages 0.7 s of speech per word yet the run is 100 ms per word; a 4x-median word sits beside the run"
  },
  {
   "surah": 5,
   "first": 26,
   "last": 26,
-  "why": "crammed ayah (unverified): run of 5 words in 0.62 s (124 ms each) inside an ayah that is itself fast (4.5 words per second of speech)"
+  "why": "excluded ayah (unverified): run of 5 words in 0.62 s (124 ms each) inside an ayah that is itself fast (4.5 words per second of speech)"
  },
  {
   "surah": 5,
   "first": 27,
   "last": 27,
-  "why": "crammed ayah (certain): the run is 5 words in 0.10 s, 20 ms each; the ayah averages 0.4 s of speech per word yet the run is 20 ms per word; a 3x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 5 words in 0.10 s, 20 ms each; the ayah averages 0.4 s of speech per word yet the run is 20 ms per word; a 3x-median word sits beside the run"
  },
  {
   "surah": 12,
   "first": 9,
   "last": 9,
-  "why": "crammed ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 132 ms per word"
+  "why": "excluded ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 132 ms per word"
  },
  {
   "surah": 19,
   "first": 93,
   "last": 93,
-  "why": "crammed ayah (certain): the ayah averages 0.7 s of speech per word yet the run is 156 ms per word"
+  "why": "excluded ayah (certain): the ayah averages 0.7 s of speech per word yet the run is 156 ms per word"
  },
  {
   "surah": 20,
   "first": 98,
   "last": 98,
-  "why": "crammed ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 136 ms per word"
+  "why": "excluded ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 136 ms per word"
  },
  {
   "surah": 21,
   "first": 55,
   "last": 55,
-  "why": "crammed ayah (certain): the ayah holds 8.0 words per second of actual speech; the run is 5 words in 0.54 s, 108 ms each"
+  "why": "excluded ayah (certain): the ayah holds 8.0 words per second of actual speech; the run is 5 words in 0.54 s, 108 ms each"
  },
  {
   "surah": 23,
   "first": 31,
   "last": 31,
-  "why": "crammed ayah (certain): the ayah holds 14.1 words per second of actual speech; the run is 5 words in 0.26 s, 51 ms each. Also the aligner's verdict for chapter 023 (Dec 8) found ayah 31 squeezed into 0.86 s and overlapping ayah 30 by 0.24 s; a window redo over ayahs 29-33 is queued and not yet run (REDO_QUEUE.md)"
+  "why": "excluded ayah (certain): the ayah holds 14.1 words per second of actual speech; the run is 5 words in 0.26 s, 51 ms each. Also the aligner's verdict for chapter 023 (Dec 8) found ayah 31 squeezed into 0.86 s and overlapping ayah 30 by 0.24 s; a window redo over ayahs 29-33 is queued and not yet run (REDO_QUEUE.md)"
  },
  {
   "surah": 26,
   "first": 4,
   "last": 4,
-  "why": "crammed ayah (certain): the run is 8 words in 0.82 s, 103 ms each; the ayah averages 0.7 s of speech per word yet the run is 103 ms per word"
+  "why": "excluded ayah (certain): the run is 8 words in 0.82 s, 103 ms each; the ayah averages 0.7 s of speech per word yet the run is 103 ms per word"
  },
  {
   "surah": 29,
   "first": 51,
   "last": 51,
-  "why": "crammed ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 134 ms per word; a 4x-median word sits beside the run"
+  "why": "excluded ayah (certain): the ayah averages 0.5 s of speech per word yet the run is 134 ms per word; a 4x-median word sits beside the run"
  },
  {
   "surah": 30,
   "first": 54,
   "last": 54,
-  "why": "crammed ayah (certain): the ayah averages 0.8 s of speech per word yet the run is 152 ms per word; a 6x-median word sits beside the run"
+  "why": "excluded ayah (certain): the ayah averages 0.8 s of speech per word yet the run is 152 ms per word; a 6x-median word sits beside the run"
  },
  {
   "surah": 34,
   "first": 34,
   "last": 34,
-  "why": "crammed ayah (certain): the ayah holds 10.4 words per second of actual speech; the run is 6 words in 0.62 s, 103 ms each"
+  "why": "excluded ayah (certain): the ayah holds 10.4 words per second of actual speech; the run is 6 words in 0.62 s, 103 ms each"
  },
  {
   "surah": 34,
   "first": 36,
   "last": 36,
-  "why": "crammed ayah (certain): the run is 7 words in 0.48 s, 69 ms each"
+  "why": "excluded ayah (certain): the run is 7 words in 0.48 s, 69 ms each"
  },
  {
   "surah": 34,
   "first": 37,
   "last": 37,
-  "why": "crammed ayah (certain): the run is 8 words in 0.16 s, 20 ms each; a 5x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 8 words in 0.16 s, 20 ms each; a 5x-median word sits beside the run"
  },
  {
   "surah": 34,
   "first": 39,
   "last": 39,
-  "why": "crammed ayah (certain): the run is 5 words in 0.24 s, 48 ms each; a 3x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 5 words in 0.24 s, 48 ms each; a 3x-median word sits beside the run"
  },
  {
   "surah": 34,
   "first": 42,
   "last": 42,
-  "why": "crammed ayah (certain): the run is 5 words in 0.46 s, 92 ms each"
+  "why": "excluded ayah (certain): the run is 5 words in 0.46 s, 92 ms each"
  },
  {
   "surah": 34,
   "first": 54,
   "last": 54,
-  "why": "crammed ayah (certain): the run is 5 words in 0.40 s, 81 ms each; the ayah averages 0.4 s of speech per word yet the run is 81 ms per word; a 4x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 5 words in 0.40 s, 81 ms each; the ayah averages 0.4 s of speech per word yet the run is 81 ms per word; a 4x-median word sits beside the run"
  },
  {
   "surah": 35,
   "first": 31,
   "last": 31,
-  "why": "crammed ayah (certain): the run is 6 words in 0.72 s, 120 ms each; the ayah averages 0.4 s of speech per word yet the run is 120 ms per word; a 4x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 6 words in 0.72 s, 120 ms each; the ayah averages 0.4 s of speech per word yet the run is 120 ms per word; a 4x-median word sits beside the run"
  },
  {
   "surah": 42,
   "first": 20,
   "last": 20,
-  "why": "crammed ayah (certain): the run is 5 words in 0.38 s, 76 ms each; the ayah averages 0.5 s of speech per word yet the run is 76 ms per word; a 3x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 5 words in 0.38 s, 76 ms each; the ayah averages 0.5 s of speech per word yet the run is 76 ms per word; a 3x-median word sits beside the run"
  },
  {
   "surah": 54,
   "first": 19,
   "last": 19,
-  "why": "crammed ayah (certain): the run is 8 words in 0.68 s, 85 ms each; the ayah averages 0.9 s of speech per word yet the run is 85 ms per word; a 3x-median word sits beside the run"
+  "why": "excluded ayah (certain): the run is 8 words in 0.68 s, 85 ms each; the ayah averages 0.9 s of speech per word yet the run is 85 ms per word; a 3x-median word sits beside the run"
+ },
+ {
+  "surah": 58,
+  "first": 4,
+  "last": 4,
+  "why": "excluded ayah (certain): the first two words sit inside a 1.87 s pause, up to 1.7 s early"
+ },
+ {
+  "surah": 58,
+  "first": 13,
+  "last": 13,
+  "why": "excluded ayah (certain): the first word sits inside a pause from 434.78 s to 437.10 s, about 2 s early"
  }
 ]
