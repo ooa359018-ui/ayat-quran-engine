@@ -14,6 +14,23 @@ SLOTS = [('01:00', 'short'), ('05:00', 'short'), ('12:00', 'short'),
 # Every slot is meant to reach all five pages. The digest reads this line, so a slot that went out
 # on YouTube only cannot read as complete just because the video exists somewhere.
 EXPECTED = ('youtube', 'tiktok', 'x', 'threads', 'pinterest')
+# Instagram is not a every-slot platform. Main routed it to the 01:10 and 05:10 shorts and to the
+# Friday Al-Kahf long (Dec 9 13:42). Leaving it out of EXPECTED made a day read "complete" while
+# Instagram had two of six slots (auditor, Dec 11), and adding it everywhere would report four
+# slots missing it every day - a coverage line nobody can act on. So a slot's expectation is
+# computed, not fixed.
+IG_SHORT_SLOTS = ('01:00', '05:00')
+IG_LONG_SURAH = 18          # the Friday Al-Kahf long; the three Kahf parts are shorts on other days
+
+
+def expected_for(kind, hhmm, surah=None):
+    """The platforms this slot is supposed to carry."""
+    out = list(EXPECTED)
+    if kind == 'short' and hhmm in IG_SHORT_SLOTS:
+        out.append('instagram')
+    elif kind == 'long' and surah == IG_LONG_SURAH:
+        out.append('instagram')
+    return tuple(out)
 # A slot goes out a little early when the render and upload finish ahead of time, so a slot
 # owns posts from LEAD minutes before its start until LEAD before the next slot.
 LEAD = datetime.timedelta(minutes=30)
@@ -24,6 +41,40 @@ BOARD_FROM = (2026, 12, 8, 4, 55)
 # Where the surah folders live. Read from the environment so a test can point the week view at a
 # scratch directory instead of the real library.
 AYAT = os.environ.get('AYAT_DIR', '/downloads/ayat')
+
+
+
+def _slot_surah(day, hhmm):
+    """The chapter a slot is built from, or None when nothing on disk says.
+
+    Read the same way day_ranges reads it: the day's plan names the folder, and that folder's
+    build.json says what was really built there. A build.json that names another day describes a
+    different video in a folder keyed by surah, so it is not this slot's chapter.
+    """
+    try:
+        plan = json.load(open(os.path.join(AYAT, 'plan', '%s.json' % day.isoformat()),
+                              encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    import prep
+    hit = next(((rel, p) for slot, kind, rel, p in prep.SLOTS if slot == hhmm), None)
+    if not hit:
+        return None
+    # The tag is what the plan and the log call the slot; the folder is the first part of the
+    # slot's file path, which for the long is 'full' while its tag is 'long'.
+    rel, tag = hit
+    sub = rel.split('/')[0]
+    folder = plan.get(tag) or plan.get(sub)
+    if not folder:
+        return None
+    try:
+        b = json.load(open(os.path.join(folder, sub, 'build.json'), encoding='utf-8'))
+    except (OSError, ValueError):
+        return None
+    owner = b.get('day')
+    if owner and owner != day.isoformat():
+        return None
+    return b.get('surah')
 
 
 def board(date):
@@ -43,7 +94,8 @@ def board(date):
                              hour=BOARD_FROM[3], minute=BOARD_FROM[4], second=0, microsecond=0)
         if start < cutoff:
             out.append({'slot': hhmm, 'kind': kind, 'posts': [], 'state': 'pre-board',
-                        'coverage': [], 'paused': [], 'missing': []})
+                        'coverage': [], 'paused': [], 'missing': [],
+                        'want': list(expected_for(kind, hhmm))})
             continue
         if i + 1 < len(SLOTS):
             nh, nm = (int(x) for x in SLOTS[i + 1][0].split(':'))
@@ -67,18 +119,20 @@ def board(date):
                                         ('MISSED' if now >= start else 'upcoming'))
         # A pause row is a decision, not a post: counting it as coverage made a slot that
         # posted nowhere read as 1/5.
-        have = [p for p in EXPECTED if any(r.get('platform') == p for r in real)]
+        want = expected_for(kind, hhmm, _slot_surah(date, hhmm))
+        have = [p for p in want if any(r.get('platform') == p for r in real)]
         # Main, Dec 6: a platform we are deliberately not posting to is not a missing platform.
         # Read from the pause terms as well as the log: a slot nobody remembered to write a pause
         # row for still must not read as a gap, and a pause row for a slot that posted must not
         # make a complete slot look held.
         held = pause.held(kind, hhmm, start)
-        paused = [p for p in EXPECTED if p not in have and (
+        paused = [p for p in want if p not in have and (
             p in held or any(r.get('platform') == p and r.get('status') == 'paused'
                              for r in posts))]
         out.append({'slot': hhmm, 'kind': kind, 'posts': posts, 'state': state,
                     'coverage': have, 'paused': paused,
-                    'missing': [p for p in EXPECTED if p not in have and p not in paused]})
+                    'want': list(want),
+                    'missing': [p for p in want if p not in have and p not in paused]})
     return out
 
 
@@ -163,7 +217,7 @@ def main(argv):
         for s in b:
             detail = '  '.join('%s %s' % (p.get('platform'), p.get('url'))
                                for p in [r for r in s['posts'] if r.get('status') != 'paused'][:3])
-            cov = '%d/%d' % (len(s['coverage']), len(EXPECTED))
+            cov = '%d/%d' % (len(s['coverage']), len(s.get('want') or EXPECTED))
             if s.get('paused'):
                 cov += ' (paused ' + ', '.join(s['paused']) + ')'
             if s['missing'] and s['state'] != 'upcoming':

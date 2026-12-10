@@ -147,6 +147,23 @@ def t_background_never_repeats():
     assert not chk['ok'], 'the guard let a ping-pong background through: %r' % chk
 
 
+def t_instagram_is_expected_where_it_is_routed():
+    """Instagram is not an every-slot platform, and both wrong readings cost the board its meaning.
+
+    Leaving it out of EXPECTED made a day read "complete" while Instagram had two of six slots
+    (auditor, Dec 11). Expecting it everywhere would report four slots missing it every single day.
+    The routing is Main's (Dec 9 13:42): the 01:10 and 05:10 shorts and the Friday Al-Kahf long.
+    """
+    import status
+    assert 'instagram' in status.expected_for('short', '01:00'), 'the 01:00 short carries Instagram'
+    assert 'instagram' in status.expected_for('short', '05:00'), 'the 05:00 short carries Instagram'
+    assert 'instagram' not in status.expected_for('short', '12:00'), 'no Instagram at 12:00'
+    assert 'instagram' not in status.expected_for('short', '22:00'), 'no Instagram at 22:00'
+    assert 'instagram' in status.expected_for('long', '20:00', 18), 'the Kahf long carries Instagram'
+    assert 'instagram' not in status.expected_for('long', '20:00', 56), 'a non-Kahf long does not'
+    assert 'instagram' not in status.expected_for('long', '20:00', None), 'an unknown chapter is not Kahf'
+
+
 def t_a_supplied_background_must_fit_the_inset():
     """A background handed in at the canvas size cannot be alpha-merged with the inset mask.
 
@@ -3004,6 +3021,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
+                 ('instagram is expected only where it is routed',
+                  t_instagram_is_expected_where_it_is_routed),
                  ('a supplied background must fit the inset',
                   t_a_supplied_background_must_fit_the_inset),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
