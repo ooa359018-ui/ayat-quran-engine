@@ -147,6 +147,35 @@ def t_background_never_repeats():
     assert not chk['ok'], 'the guard let a ping-pong background through: %r' % chk
 
 
+def t_a_threads_text_post_is_not_a_short():
+    """A Threads post with no video is a text post, and the log called those 'short'.
+
+    'short' was the default kind, so four text rows read as videos to every coverage line that
+    reads kind (auditor, Dec 11). The kind now follows what the row carries, and a row that really
+    carries a video keeps its own kind.
+    """
+    import log_post, tempfile, os, json
+    d = tempfile.mkdtemp()
+    log = os.path.join(d, 'posts.jsonl')
+    was = log_post.LOG
+    log_post.LOG = log
+    try:
+        assert log_post.add({'platform': 'threads',
+                             'url': 'https://www.threads.com/@ayattilawa/post/TEST1',
+                             'kind': 'short', 'title': 't', 'day': '2026-12-11'}) == 0, \
+            'a threads text post was refused'
+        rec = json.loads(open(log, encoding='utf-8').read().strip())
+        assert rec['kind'] == 'text', rec
+        assert log_post.add({'platform': 'threads',
+                             'url': 'https://www.threads.com/@ayattilawa/post/TEST2',
+                             'kind': 'long', 'file': '/downloads/ayat/surah18/full/small.mp4',
+                             'day': '2026-12-11'}) == 0, 'a threads video post was refused'
+        recs = [json.loads(l) for l in open(log, encoding='utf-8') if l.strip()]
+        assert recs[1]['kind'] == 'long', recs[1]
+    finally:
+        log_post.LOG = was
+
+
 def t_instagram_is_expected_where_it_is_routed():
     """Instagram is not an every-slot platform, and both wrong readings cost the board its meaning.
 
@@ -3021,6 +3050,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
+                 ('a threads text post is not a short', t_a_threads_text_post_is_not_a_short),
                  ('instagram is expected only where it is routed',
                   t_instagram_is_expected_where_it_is_routed),
                  ('a supplied background must fit the inset',

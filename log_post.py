@@ -319,6 +319,14 @@ def add(args):
             print(e)
             return 2
         rec['caption'] = cap.strip()
+    # A Threads post with no video is a text post, and the log called those 'short' because that
+    # was the default. Every coverage line that reads kind then counted a text post as a video
+    # (auditor, Dec 11). The kind follows what the row actually carries.
+    if rec.get('platform') == 'threads' and not rec.get('file'):
+        if rec.get('kind') not in (None, 'text'):
+            print('threads text post: kind %r recorded as text (no video is attached)'
+                  % rec.get('kind'))
+        rec['kind'] = 'text'
     cl = _claim_from_args(args)
     if cl:
         rec['claim'] = cl
