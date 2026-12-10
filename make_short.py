@@ -4,7 +4,7 @@
 # Steps: fetch Abdul Basit ayah audio + text if missing, build frames/audio with build_surah.py,
 # make a fresh never-used background (backgrounds.py), render through render.py, then gate the
 # result (duration matches the audio, white text readable) before printing the path.
-import os, shutil, sys, json, subprocess, time, urllib.request
+import os, shutil, sys, json, subprocess, time, urllib.request, datetime
 os.environ.setdefault('AYAT_ASPECT', 'vertical')  # shorts are 1080x1920
 S, N, A0, A1, TAG = int(sys.argv[1]), int(sys.argv[2]), int(sys.argv[3]), int(sys.argv[4]), sys.argv[5]
 import excluded; excluded.guard(S, A0, A1, kind='short')  # refuse an excluded ayah before any work
@@ -104,12 +104,24 @@ else:
     # on the aaqib path is where the basmala belongs.
     subprocess.run([sys.executable, f'{HERE}/build_surah.py', str(S), str(N), '0', str(A0), str(A1), TAG,
                     '--no-basmala'], check=True)
+# Which day this build is FOR. A slot folder is keyed by surah and tag, not by date, so two days
+# that use the same surah share one folder: on Dec 10 the Friday Al-Waqi'ah shorts were written
+# over tonight's READY files in surah56/s4 and s5, and only a hand-restore put them back. Recording
+# the day in build.json is what lets the guard below tell "my own rebuild" from "another day's
+# video".
+DAY = os.environ.get('AYAT_DAY') or datetime.date.today().isoformat()
+try:
+    _was = json.load(open(f'{P}/build.json', encoding='utf-8'))
+except (OSError, ValueError):
+    _was = {}
+import slot_guard
+slot_guard.refuse(P, TAG, DAY)
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 # What this short was built for, beside the file. slot.py checks the caption's ayah range against
 # it, so a title written for a different range (the Dec 7 05:00 title read 9-15 for a 5-8 video)
 # fails certification instead of going out with the wrong ayat in the name.
-json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG},
+json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG, 'day': DAY},
           open(f'{P}/build.json', 'w'), ensure_ascii=False)
 # The owner's no-repeat rule, checked in code before a frame is rendered (Dec 8): an ayah may air
 # once a day. A rebuild of this same slot is not a clash, so its own tag is skipped.

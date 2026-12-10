@@ -858,6 +858,39 @@ def t_reserve_lets_go_of_a_denied_clip():
         shutil.rmtree(d, ignore_errors=True)
 
 
+def t_a_build_refuses_another_days_slot():
+    """Building into a folder another day owns must stop the build, not overwrite it.
+
+    Dec 10: Friday's Al-Waqi'ah shorts were built into surah56/s1..s5, the same folders tonight's
+    READY files lived in, and overwrote them. The folders are keyed by surah and slot, so the only
+    thing that can prevent it is a refusal in the build itself. This proves the refusal fires, that
+    it does not fire for the folder's own day, and that AYAT_OVERWRITE=1 is the deliberate way past
+    it.
+    """
+    import tempfile, slot_guard
+    d = tempfile.mkdtemp()
+    try:
+        json.dump({'surah': 56, 'a0': 18, 'a1': 23, 'tag': 's4', 'day': '2026-12-10'},
+                  open(os.path.join(d, 'build.json'), 'w'))
+        assert slot_guard.other_day(d, 's4', '2026-12-10') is None, 'its own day must be free'
+        # No finished file yet: the folder is not holding anything a later day needs.
+        assert slot_guard.other_day(d, 's4', '2026-12-11') is None, 'an unfinished folder is free'
+        open(os.path.join(d, 'short_s4.mp4'), 'w').close()
+        assert slot_guard.other_day(d, 's4', '2026-12-11') == '2026-12-10', 'the owner must show'
+        try:
+            slot_guard.refuse(d, 's4', '2026-12-11')
+        except SystemExit as exc:
+            assert '2026-12-10' in str(exc) and '2026-12-11' in str(exc), str(exc)
+        else:
+            raise AssertionError('the build did not refuse another day\'s folder')
+        os.environ['AYAT_OVERWRITE'] = '1'
+        try:
+            assert slot_guard.refuse(d, 's4', '2026-12-11') is True, 'the override must pass'
+        finally:
+            del os.environ['AYAT_OVERWRITE']
+    finally:
+        shutil.rmtree(d, ignore_errors=True)
+
 def t_gate_runs_before_the_background_build():
     """The look must gate the build, not follow it.
 
@@ -2694,6 +2727,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('background piece cache', t_piece_cache),
                  ('background clips are held at pick', t_background_reserve),
                  ('a denied clip leaves its reservation', t_reserve_lets_go_of_a_denied_clip),
+                 ('a build refuses another day\'s slot folder', t_a_build_refuses_another_days_slot),
                  ('the look gates the build', t_gate_runs_before_the_background_build),
                  ('segments follow their background', t_segments_do_not_cross_a_base_change),
                  ('every clip in a set is scanned', t_every_clip_in_a_set_is_scanned),
