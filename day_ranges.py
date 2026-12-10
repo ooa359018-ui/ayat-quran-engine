@@ -92,6 +92,19 @@ def check_free(surah, a0, a1, day=None, tag=None):
     """Refuse a build whose ayahs already aired today. Raises SystemExit with the clash named."""
     hits = clashes(surah, a0, a1, day, tag)
     if hits:
+        # One build can be opened by a decision the owner actually made, and only by naming that
+        # decision on the command line. The Friday long is the whole of Al-Kahf, and the day's own
+        # Kahf parts come from the same chapter by design: on Dec 10 23:41 Main decided that the
+        # Friday 20:00 long airs as the full chapter. A silent exception would make the rule
+        # unenforceable, so the reason is required, printed with what it shares, and written into
+        # build.json.
+        reason = (os.environ.get('AYAT_REPEAT_OK') or '').strip()
+        if reason:
+            print('repeat allowed by a recorded decision: %s' % reason, flush=True)
+            print('  it shares ayahs with: %s'
+                  % ', '.join('%s %d-%d (%s)' % (h['surah'], h['a0'], h['a1'], h['tag'])
+                              for h in hits), flush=True)
+            return True
         raise SystemExit(
             'refused: %s %d-%d shares ayahs with what is already on %s: %s. The owner\'s rule is '
             'that no ayah airs twice in a day - build a different range or a different chapter.'

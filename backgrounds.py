@@ -1218,6 +1218,21 @@ class Rule5Error(RuntimeError):
         self.check = check
 
 
+def shape(path):
+    """The "W,H" of a file's first video stream, or '' when it cannot be read.
+
+    A supplied background has to be the inset the render draws it into, not the canvas around it:
+    on Dec 11 a drift built at 1024x576 (the canvas) was handed to a render whose mask is 988x534
+    (the inset), and the alphamerge filter refused every frame - after the prep and the background
+    had been built. Fail before the copy, not inside the render.
+    """
+    r = subprocess.run(['ffprobe', '-v', 'error', '-select_streams', 'v:0', '-show_entries',
+                        'stream=width,height', '-of', 'csv=p=0', path],
+                       capture_output=True, text=True)
+    out = (r.stdout or '').strip()
+    return out.splitlines()[0].strip() if out else ''
+
+
 def judge_base(path, ids=None):
     """Judge a background that is already on disk, by the rule its kind is judged by.
 
@@ -1385,17 +1400,33 @@ def drifts_forward(path, size=512, step=30, min_total_frac=0.25):
     A frozen still scores zero; a pan that reverses or returns scores a negative step.
     """
     import numpy as np
-    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', path, '-vf',
-                          'fps=1,scale=%d:%d,format=gray' % (size, size), '-f', 'rawvideo', '-'],
-                         capture_output=True).stdout
-    # Squared on purpose: the test only measures how far the picture moved sideways, and a fixed
-    # output shape keeps the buffer reshape exact for any source aspect (a 988x534 long scaled to
-    # 512 wide came back 277 high, which broke the reshape).
-    h = size
-    frames = np.frombuffer(raw, dtype=np.uint8).reshape(-1, h, size).astype(np.float32)
-    if len(frames) <= step + 1:
-        return {'ok': False, 'why': 'only %d samples' % len(frames)}
-    prof = frames.mean(axis=1)                     # one column profile per sampled second
+    # Read the samples as they arrive and keep only one column profile per second. The first
+    # version held every frame twice - 578 MB of raw bytes, then 2.3 GB as float32 - so a full
+    # 2204 s long could not be judged on this box at all ("needs about 2 GB and gets killed"), and
+    # a drift long was judged on a 300 s slice instead. A slice cannot pass a whole-video travel
+    # threshold, so the test had to be skipped exactly where it mattered most. Streaming costs
+    # 4.5 MB for the same length and judges the whole thing.
+    proc = subprocess.Popen(['ffmpeg', '-v', 'error', '-i', path, '-vf',
+                             'fps=1,scale=%d:%d,format=gray' % (size, size), '-f', 'rawvideo', '-'],
+                            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+    n = size * size
+    prof = []
+    buf = b''
+    while True:
+        chunk = proc.stdout.read(n * 32)
+        if not chunk:
+            break
+        buf += chunk
+        k = len(buf) // n
+        for i in range(k):
+            f = np.frombuffer(buf[i * n:(i + 1) * n], dtype=np.uint8).reshape(size, size)
+            prof.append(f.mean(axis=0, dtype=np.float32))
+        buf = buf[k * n:]
+    proc.stdout.close()
+    proc.wait()
+    if len(prof) <= step + 1:
+        return {'ok': False, 'why': 'only %d samples' % len(prof)}
+    prof = np.stack(prof)
     shifts = []
     for i in range(0, len(prof) - step, step):
         a, b = prof[i], prof[i + step]
@@ -1410,7 +1441,7 @@ def drifts_forward(path, size=512, step=30, min_total_frac=0.25):
     total = sum(shifts)
     still = [s for s in shifts if s <= 0]
     ok = total >= min_total_frac * size and not still
-    return {'ok': ok, 'samples': len(frames), 'steps': shifts, 'total_px': total,
+    return {'ok': ok, 'samples': len(prof), 'steps': shifts, 'total_px': total,
             'size': size, 'still_steps': len(still)}
 
 

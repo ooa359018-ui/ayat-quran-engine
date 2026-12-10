@@ -75,6 +75,16 @@ json.dump(_plan, open(_plan_path, 'w', encoding='utf-8'), ensure_ascii=False, in
 # same slot is not a clash, so its own tag is skipped.
 import day_ranges
 day_ranges.check_free(S, A0, A1, tag=TAG)
+# A build opened by a recorded decision says so in its own build.json: the reason travels with the
+# file, so nobody has to remember which build was allowed and why.
+_repeat_ok = (os.environ.get('AYAT_REPEAT_OK') or '').strip()
+if _repeat_ok:
+    try:
+        _b = json.load(open(f'{P}/build.json', encoding='utf-8'))
+    except (OSError, ValueError):
+        _b = {'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG, 'day': DAY}
+    _b['repeat_ok'] = _repeat_ok
+    json.dump(_b, open(f'{P}/build.json', 'w', encoding='utf-8'), ensure_ascii=False)
 from framecheck import gate as frame_gate
 import render as R
 
@@ -174,8 +184,18 @@ elif os.environ.get('AYAT_BG_FILE'):
     # clip to reserve and no palette gate to run; it carries its own proof from the builder
     # (backgrounds.drifts_forward), which is the only test that can judge a slow move.
     import shutil as _sh
+    import geom as _g
+    import backgrounds as _bgshape
     src = os.environ['AYAT_BG_FILE']
-    print('background supplied:', src, flush=True)
+    _want = '%d,%d' % (_g.W, _g.H)
+    _got = _bgshape.shape(src)
+    if _got != _want:
+        raise SystemExit(
+            'refused: the supplied background is %s but the render draws it into the %s inset '
+            '(geom.W x geom.H). A background built at the canvas size (%d,%d) cannot be '
+            'alpha-merged with the mask: build it at the inset size.'
+            % (_got or 'unreadable', _want, _g.CW, _g.CH))
+    print('background supplied:', src, _got, flush=True)
     _sh.copy2(src, f'{P}/base.mp4')
     ids = ['drift:' + os.path.basename(src)]
     json.dump({'ids': ids, 'supplied': src}, open(f'{P}/base_ids.json', 'w'))

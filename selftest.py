@@ -147,6 +147,23 @@ def t_background_never_repeats():
     assert not chk['ok'], 'the guard let a ping-pong background through: %r' % chk
 
 
+def t_a_supplied_background_must_fit_the_inset():
+    """A background handed in at the canvas size cannot be alpha-merged with the inset mask.
+
+    On Dec 11 a drift was built 1024x576 (the canvas) for a render whose mask is 988x534 (the
+    inset): the alphamerge filter refused every frame, and the build only said so after prep and
+    the background were paid for. shape() is what the build now checks before the copy.
+    """
+    import tempfile, subprocess, geom
+    d = tempfile.mkdtemp()
+    p = os.path.join(d, 'bg.mp4')
+    subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
+                    'color=c=black:s=%dx%d:r=5' % (geom.CW, geom.CH), '-frames:v', '2', p],
+                   check=True)
+    assert B.shape(p) == '%d,%d' % (geom.CW, geom.CH), B.shape(p)
+    assert B.shape(os.path.join(d, 'no-such-file.mp4')) == '', 'an unreadable file reported a shape'
+
+
 def t_background_drift_goes_forward():
     """A still-drift background is proved by travel, not by the loop guard.
 
@@ -243,6 +260,22 @@ def t_no_ayah_airs_twice_in_a_day():
             assert 'no ayah airs twice' in str(exc), str(exc)
         else:
             raise AssertionError('a range recorded only in the log was allowed through')
+        # A recorded decision opens the rule for one build, and only by naming itself.
+        os.environ['AYAT_REPEAT_OK'] = 'Friday Kahf: the whole chapter airs as itself'
+        try:
+            assert DR.check_free(56, 1, 9, '2026-12-08', tag='long')
+        finally:
+            del os.environ['AYAT_REPEAT_OK']
+        os.environ['AYAT_REPEAT_OK'] = '   '
+        try:
+            try:
+                DR.check_free(56, 1, 9, '2026-12-08', tag='long')
+            except SystemExit as exc:
+                assert 'no ayah airs twice' in str(exc), str(exc)
+            else:
+                raise AssertionError('a blank reason opened the no-repeat rule')
+        finally:
+            del os.environ['AYAT_REPEAT_OK']
     finally:
         DR.D, DR.LOG = was, was_log
 
@@ -2971,6 +3004,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
+                 ('a supplied background must fit the inset',
+                  t_a_supplied_background_must_fit_the_inset),
                  ('a still drift is proved by travel', t_background_drift_goes_forward),
                  ('a drift is darkened to the text target',
                   t_drift_background_is_darkened_like_a_pool_clip),
