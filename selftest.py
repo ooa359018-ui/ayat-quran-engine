@@ -147,6 +147,31 @@ def t_background_never_repeats():
     assert not chk['ok'], 'the guard let a ping-pong background through: %r' % chk
 
 
+def t_a_rangeless_post_blocks_its_chapter():
+    """A row that names a chapter and no range covers that whole chapter.
+
+    day_ranges skipped those rows, so the no-repeat rule was blind to every post whose title named
+    only the chapter - six of them on Dec 5 and 6 (auditor, Dec 11). A rangeless row now fails
+    closed: a build on that chapter that day is refused, and the hit says the range was unknown.
+    """
+    import day_ranges as DR, tempfile, os, json
+    d = tempfile.mkdtemp()
+    os.makedirs(os.path.join(d, 'plan'))
+    log = os.path.join(d, 'posts.jsonl')
+    with open(log, 'w', encoding='utf-8') as fh:
+        fh.write(json.dumps({'at': '2026-12-05T06:16:33+02:00', 'day': '2026-12-05',
+                             'platform': 'x', 'title': 'سورة الكهف 3/3', 'surah': 18}) + '\n')
+    was, was_log = DR.D, DR.LOG
+    DR.D, DR.LOG = d, log
+    try:
+        hits = DR.clashes(18, 60, 70, '2026-12-05')
+        assert any(h.get('range_unknown') for h in hits), hits
+        # another chapter that day is untouched
+        assert not DR.clashes(36, 1, 5, '2026-12-05'), 'a different chapter was blocked'
+    finally:
+        DR.D, DR.LOG = was, was_log
+
+
 def t_a_threads_text_post_is_not_a_short():
     """A Threads post with no video is a text post, and the log called those 'short'.
 
@@ -3050,6 +3075,8 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a prune names only shipped backgrounds', t_prune_names_only_shipped_backgrounds),
                  ('backgrounds keep the abo.3aid design', t_backgrounds_keep_the_abo3aid_design),
                  ('a background never repeats', t_background_never_repeats),
+                 ('a rangeless post blocks its whole chapter',
+                  t_a_rangeless_post_blocks_its_chapter),
                  ('a threads text post is not a short', t_a_threads_text_post_is_not_a_short),
                  ('instagram is expected only where it is routed',
                   t_instagram_is_expected_where_it_is_routed),

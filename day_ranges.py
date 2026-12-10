@@ -61,6 +61,18 @@ def ranges_for_day(day=None):
                 continue
             if r.get('day') != day:
                 continue
+            if r.get('surah') and not (r.get('a0') and r.get('a1')):
+                # A row that names a chapter and no range could have carried any ayah of it, so it
+                # is treated as the whole chapter. Skipping it - which is what happened until now -
+                # made the owner's no-repeat rule blind to every post whose title named only the
+                # chapter (auditor, Dec 11). Fail closed: the build is refused and says why.
+                key = (r['surah'], 'unknown')
+                if not any(x.get('surah') == r['surah'] and x.get('a0') == 1
+                           and x.get('a1', 0) >= 999 for x in out if x['source'] == 'posts.jsonl'):
+                    out.append({'surah': r['surah'], 'a0': 1, 'a1': 999,
+                                'tag': r.get('slot') or 'published', 'source': 'posts.jsonl',
+                                'range_unknown': True})
+                continue
             if r.get('surah') and r.get('a0') and r.get('a1'):
                 # One video lands on several platforms, so the same range appears three or four
                 # times. It aired once; count it once.
