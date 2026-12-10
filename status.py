@@ -15,20 +15,21 @@ SLOTS = [('01:00', 'short'), ('05:00', 'short'), ('12:00', 'short'),
 # on YouTube only cannot read as complete just because the video exists somewhere.
 EXPECTED = ('youtube', 'tiktok', 'x', 'threads', 'pinterest')
 # Instagram is not a every-slot platform. Main routed it to the 01:10 and 05:10 shorts and to the
-# Friday Al-Kahf long (Dec 9 13:42). Leaving it out of EXPECTED made a day read "complete" while
-# Instagram had two of six slots (auditor, Dec 11), and adding it everywhere would report four
-# slots missing it every day - a coverage line nobody can act on. So a slot's expectation is
-# computed, not fixed.
+# Instagram, computed per slot (Dec 9 13:42, auditor Dec 11). Leaving it out of EXPECTED made a day
+# read "complete" while Instagram had two of six slots, and adding it everywhere would report four
+# slots missing it every day - a coverage line nobody can act on.
+#
+# The long never goes to Instagram (owner decision, Dec 11 01:54): Instagram refuses any video over
+# 20 minutes ("Videos must be 20 minutes or less", measured on the 35:53 Al-Kahf long), and the
+# owner's rule is that the video is never trimmed, compressed or split to fit a platform. The long
+# airs on YouTube, X and Threads only, so Instagram is expected only for the two short slots.
 IG_SHORT_SLOTS = ('01:00', '05:00')
-IG_LONG_SURAH = 18          # the Friday Al-Kahf long; the three Kahf parts are shorts on other days
 
 
 def expected_for(kind, hhmm, surah=None):
     """The platforms this slot is supposed to carry."""
     out = list(EXPECTED)
     if kind == 'short' and hhmm in IG_SHORT_SLOTS:
-        out.append('instagram')
-    elif kind == 'long' and surah == IG_LONG_SURAH:
         out.append('instagram')
     return tuple(out)
 # A slot goes out a little early when the render and upload finish ahead of time, so a slot

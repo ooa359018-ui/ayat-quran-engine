@@ -4,6 +4,17 @@ Choices the owner made, written down so they are not opened again. Newest first.
 who decided, when, and what it settles; a decision that only one person can make does not belong
 here as an inference.
 
+## 2026-12-11 Instagram never takes the long - it refuses anything over 20 minutes
+
+- **Decided:** the owner, Dec 11 01:54 (via Main), after Instagram refused the complete Al-Kahf with
+  "File couldn't be uploaded - Videos must be 20 minutes or less. .mp4 is too long."
+- **What it settles:** the long (35:53) does not go to Instagram at all. It is never trimmed,
+  compressed or split to fit: the video is what the owner asked to publish. The long airs on
+  YouTube, X and Threads only, and Instagram keeps the 01:00 and 05:00 shorts.
+- **In the code:** `status.py` no longer expects Instagram for a long slot, so the board cannot
+  report a missing Instagram post that is never coming. `POSTING_PLAYBOOK.md` records the ceiling so
+  no later wake spends an upload learning it again.
+
 ## 2026-12-11 Friday Al-Kahf — the whole chapter, three times, never in parts
 
 - **Decided:** the owner, Dec 11 01:18-01:19 (via Main).

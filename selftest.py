@@ -254,9 +254,11 @@ def t_instagram_is_expected_where_it_is_routed():
     assert 'instagram' in status.expected_for('short', '05:00'), 'the 05:00 short carries Instagram'
     assert 'instagram' not in status.expected_for('short', '12:00'), 'no Instagram at 12:00'
     assert 'instagram' not in status.expected_for('short', '22:00'), 'no Instagram at 22:00'
-    assert 'instagram' in status.expected_for('long', '20:00', 18), 'the Kahf long carries Instagram'
-    assert 'instagram' not in status.expected_for('long', '20:00', 56), 'a non-Kahf long does not'
-    assert 'instagram' not in status.expected_for('long', '20:00', None), 'an unknown chapter is not Kahf'
+    # Instagram refuses anything over 20 minutes and the long is 35:53, so no long carries it
+    # (owner, Dec 11 01:54: the video is never trimmed or split to fit a platform).
+    assert 'instagram' not in status.expected_for('long', '20:00', 18), 'the Kahf long does not carry Instagram'
+    assert 'instagram' not in status.expected_for('long', '20:00', 56), 'no long carries Instagram'
+    assert 'instagram' not in status.expected_for('long', '20:00', None), 'an unknown chapter carries no Instagram'
 
 
 def t_a_supplied_background_must_fit_the_inset():
