@@ -1194,8 +1194,16 @@ def t_build_lead_rule():
     walk calls.
     """
     import queue as q, prep
-    assert q.lead_days(20) == 2, 'a 30-minute surah must need two days of lead'
-    assert q.lead_days(57) == 1, 'a 13-minute surah must need one day'
+    # lead_days is the rule, and the rule is what is under test: drive it with a known length
+    # instead of this machine's timings, which a clone without the media does not have.
+    _real_est = q.est_long_seconds
+    try:
+        q.est_long_seconds = lambda n: 1822.0
+        assert q.lead_days(20) == 2, 'a 30-minute surah must need two days of lead'
+        q.est_long_seconds = lambda n: 800.0
+        assert q.lead_days(57) == 1, 'a 13-minute surah must need one day'
+    finally:
+        q.est_long_seconds = _real_est
     est20 = q.est_long_seconds(20)
     # The estimate reads this machine's own duration data, so a clone without the media cannot
     # check the drift. That is a skip to say out loud at the end, not a failure of the rule.
