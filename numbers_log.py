@@ -1,5 +1,8 @@
 """One row per read, per video, per platform, timestamped.
 
+Named numbers_log, not numbers: a module called numbers.py shadows the standard library one that
+numpy and the frame tests import, and on Dec 10 that broke five checks the moment it landed.
+
 Main, Dec 10: "start storing a numbers history. One row per read, per video, per platform,
 timestamped." The digest could quote a number only while somebody remembered the last one, so
 "views moved" was a memory, not a comparison, and a value that failed to load had to be described
@@ -10,13 +13,13 @@ Two rules the file keeps:
     digest can then say "not checked" from the record instead of from somebody's honesty.
   * Nothing is ever rewritten. Every read appends, so a trend is the file's own order.
 
-  python3 numbers.py add --platform youtube --video iL51XzOEgdM --slot 22:00 \
+  python3 numbers_log.py add --platform youtube --video iL51XzOEgdM --slot 22:00 \
                          --title 'سورة الواقعة 18-23' --views 0 --comments 0
-  python3 numbers.py add --platform youtube --scope channel --views-7d 17500 --watch-hours 92.5 \
+  python3 numbers_log.py add --platform youtube --scope channel --views-7d 17500 --watch-hours 92.5 \
                          --subscribers 106 --subscribers-gained 90 --unread '48h views'
-  python3 numbers.py add --platform instagram --video DgyAKRyhRTO --likes 59 --unread comments
-  python3 numbers.py list [--platform youtube] [--video ID] [--days 2]
-  python3 numbers.py trend --platform youtube --video iL51XzOEgdM
+  python3 numbers_log.py add --platform instagram --video DgyAKRyhRTO --likes 59 --unread comments
+  python3 numbers_log.py list [--platform youtube] [--video ID] [--days 2]
+  python3 numbers_log.py trend --platform youtube --video iL51XzOEgdM
 """
 import datetime, json, os, sys
 

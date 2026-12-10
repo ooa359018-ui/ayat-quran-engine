@@ -1239,7 +1239,7 @@ def t_numbers_history_keeps_what_was_read():
     that failed to load had to be explained in prose. The record has to hold the timestamp, the
     platform and the video, and it has to be able to say "not read" instead of 0.
     """
-    import numbers as N
+    import numbers_log as N
     import tempfile, subprocess
     d = tempfile.mkdtemp()
     old = N.LOG
@@ -1258,7 +1258,7 @@ def t_numbers_history_keeps_what_was_read():
         assert N.add({'platform': 'youtube', 'video': 'abc'}) == 2
         assert N.add({'platform': 'nowhere', 'video': 'abc', 'views': '1'}) == 2
         # the flag spelling must reach the field: --views-7d used to be stored nowhere
-        r = subprocess.run([sys.executable, 'numbers.py', 'add', '--platform', 'youtube',
+        r = subprocess.run([sys.executable, 'numbers_log.py', 'add', '--platform', 'youtube',
                             '--scope', 'channel', '--views-7d', '17500'], capture_output=True,
                            text=True, env=dict(os.environ, AYAT_NUMBERS_LOG=N.LOG))
         assert r.returncode == 0, r.stderr[-200:]
