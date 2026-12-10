@@ -259,9 +259,9 @@ The profile page also shows a "Finish your profile" checklist (Add bio, Create t
 profiles) and "0 followers" above the feed even when posts exist. Reading only that block makes the
 account look empty; scroll past it, or read the `/post/` links, before judging the grid.
 
-Do not retry a video post on Threads. Main's standing rule is one bounded attempt per slot, judged
-by the profile grid, and it stands. A text post carrying the caption plus the YouTube link is the
-route that works; it changes what Threads receives, so it needs the owner's yes first.
+Do not attempt a video post on Threads at all. Main's decision (Dec 10 05:12): Threads gets the
+caption plus the YouTube link as a text post, every slot including both Al-Kahf parts, one attempt
+per slot, judged by the profile grid. That replaces the earlier video route.
 
 ## Pinterest: both configs failed on Dec 10 (Dec 10 01:10)
 
