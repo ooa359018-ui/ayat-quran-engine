@@ -60,7 +60,10 @@ def aired(n, a0, a1):
         except ValueError:
             continue
         title = r.get('title') or ''
-        if _norm(name) not in _norm(title):
+        # A bounded match, not a substring: the rotation includes single-letter names (ق, ص) and
+        # "ص" sits inside "القصص", so a plain `in` marked Qaf and Sad as aired off other surahs'
+        # titles. The name has to stand as its own word, the way a title writes "سورة <name>".
+        if not re.search(r'(?<!\S)' + re.escape(_norm(name)) + r'(?!\S)', _norm(title)):
             continue
         for m in re.finditer(r'(\d+)\s*[-–]\s*(\d+)', title):
             lo, hi = int(m.group(1)), int(m.group(2))
