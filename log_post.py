@@ -12,7 +12,15 @@
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
 #   python3 log_post.py claim --url URL --claimant NAME --content 'Al-Waqi'ah' [--matched Copyright] [--range '0:00-0:45']
 #   python3 log_post.py claim --url URL --claim none            # the check ran and found no claim
+#   python3 log_post.py skip --slot 20:00 --reason 'long dark by Main's decision' [--day 2026-12-10]
+#       a slot deliberately not filled is written down with its reason, so the board and the digest
+#       can tell a decision from a failure instead of trusting somebody's memory.
 #   python3 log_post.py verify [--day 2026-12-05 | --days 3]   # re-check recent URLs are live
+#
+# Every row carries the day it aired and the ayah range it carried. Both used to be missing, and
+# day_ranges.py read them to enforce the owner's no-repeat rule - a rule whose evidence nothing
+# wrote (audit, Dec 10). The range comes from --surah/--a0/--a1 when given, else from the build.json
+# beside the file, else from the title; `range_source` on the row says which.
 #
 # A copyright claim is a fact on the post, not a line in a report (Main, Dec 8). Every YouTube
 # upload carries one from the Aaqib collection, it is what decides whether the channel can ever
@@ -22,11 +30,144 @@
 # posts.jsonl lives next to this script and is committed, so the record survives the sandbox.
 # `check` matches on the file path when one is given, otherwise on the title, because the same
 # surah and ayah range is what a duplicate post actually looks like.
-import json, os, subprocess, sys, datetime
+import json, os, re, subprocess, sys, datetime, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, 'posts.jsonl')
 PLATFORMS = ('youtube', 'tiktok', 'x', 'threads', 'pinterest', 'instagram', 'facebook')
+
+
+_NAME_CACHE = {}
+
+
+def _names():
+    """surah number -> name for all 114, from the local text.
+
+    The rotation file only lists the chapters this engine plans to air, so Al-Kahf, Al-Fajr,
+    Al-Jathiya and Al-Isra were unknown to a name lookup built from it and every title naming one
+    of them came back with no range at all.
+    """
+    if _NAME_CACHE:
+        return _NAME_CACHE
+    out = {}
+    base = os.environ.get('AYAT_DIR', '/downloads/ayat')
+    for n in range(1, 115):
+        try:
+            j = json.load(open(os.path.join(base, 'text', '%03d.json' % n), encoding='utf-8'))
+            nm = (j.get('data') or {}).get('name') or ''
+        except (OSError, ValueError):
+            nm = ''
+        nm = re.sub(r'^\s*سوره\s*', '', _norm(nm))
+        if nm:
+            out[n] = nm
+    try:
+        q = json.load(open(os.path.join(HERE, 'surah_queue.json'), encoding='utf-8'))
+        for e in q.get('rotation', []):
+            out.setdefault(int(e['n']), _norm(e['name']))
+    except (OSError, ValueError, KeyError, TypeError):
+        pass
+    _NAME_CACHE.update(out)
+    return _NAME_CACHE
+
+
+# Titles are written with and without harakat, and the same chapter appears in both forms in the
+# log (aired.py found that the hard way on Dec 10). Fold what only changes how a word is written.
+_TASHKEEL = dict.fromkeys(
+    list(range(0x064B, 0x0653)) + [0x0653, 0x0654, 0x0655, 0x0640, 0x0670]
+    + list(range(0x06D6, 0x06EE)) + list(range(0x0610, 0x061B)))
+_ALEF = {0x0622: 0x0627, 0x0623: 0x0627, 0x0625: 0x0627, 0x0671: 0x0627,
+         0x0649: 0x064A, 0x0629: 0x0647}
+
+
+def _norm(text):
+    if not text:
+        return ''
+    t = unicodedata.normalize('NFKC', str(text))
+    t = t.translate(_TASHKEEL).translate(_ALEF)
+    return re.sub(r'\s+', ' ', t).strip()
+
+
+def _ayah_count(n):
+    """How many ayahs a chapter has, from the text this engine already downloaded."""
+    p = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'text',
+                     '%03d_text.json' % int(n))
+    try:
+        return len(json.load(open(p, encoding='utf-8')))
+    except (OSError, ValueError, TypeError):
+        return None
+
+
+def parse_range(title):
+    """(surah, a0, a1) from a title such as 'سورة الواقعة 18-23' or 'سورة الملك 67:17-19'.
+
+    A title that names only the chapter gives (surah, None, None); one that says 'كاملة' gives the
+    whole chapter's range from the local text. Anything else gives (None, None, None): a range that
+    cannot be read is left empty rather than guessed, because this feeds the no-repeat rule and a
+    guessed range would either block a good build or let a repeat through.
+    """
+    nt = _norm(title)
+    if not nt:
+        return (None, None, None)
+    tail = re.sub(r'^\s*سوره\s+', '', nt)
+    # An explicit 'chapter:first-last' anywhere in the title settles it, whether or not the title
+    # bothers to say 'سورة'.
+    mn = re.search(r'(\d{1,3})\s*:\s*(\d{1,3})\s*[-–]\s*(\d{1,3})', tail)
+    if mn:
+        n, a0, a1 = int(mn.group(1)), int(mn.group(2)), int(mn.group(3))
+        if 1 <= n <= 114 and a0 >= 1 and a1 >= a0:
+            return (n, a0, a1)
+    surah, rest = None, tail
+    for n, name in _names().items():
+        if not name:
+            continue
+        m = re.match(re.escape(name) + r'(?![\u0621-\u064A])', tail)
+        if m:
+            surah, rest = n, tail[m.end():]
+            break
+    if surah is None:
+        return (None, None, None)
+    first = re.split(r'[|｜,،]', rest)[0]
+    if 'كامل' in first:
+        c = _ayah_count(surah)
+        return (surah, 1, c) if c else (surah, None, None)
+    mr = re.search(r'(\d{1,3})\s*[-–]\s*(\d{1,3})', first)
+    if not mr:
+        return (surah, None, None)
+    a0, a1 = int(mr.group(1)), int(mr.group(2))
+    if a0 < 1 or a1 < a0:
+        return (surah, None, None)
+    return (surah, a0, a1)
+
+
+def _range_fields(rec, args):
+    """Put surah/a0/a1 and where they came from on the row. Never guesses a missing range."""
+    got, src = None, None
+    if args.get('surah'):
+        try:
+            s, a0, a1 = int(args['surah']), int(args.get('a0') or 0), int(args.get('a1') or 0)
+        except (TypeError, ValueError):
+            s = a0 = a1 = 0
+        if s and a0 and a1:
+            got, src = (s, a0, a1), 'args'
+    if not got and rec.get('file'):
+        # build.json beside the file is the range the build was really made from, not the range
+        # somebody meant to build.
+        b = os.path.join(os.path.dirname(rec['file']), 'build.json')
+        try:
+            j = json.load(open(b, encoding='utf-8'))
+            if j.get('surah') and j.get('a0') and j.get('a1'):
+                got, src = (int(j['surah']), int(j['a0']), int(j['a1'])), 'build.json'
+        except (OSError, ValueError, TypeError, KeyError):
+            pass
+    if not got:
+        got, src = parse_range(rec.get('title')), 'title'
+    if not got or got[0] is None:
+        return rec
+    rec['surah'] = got[0]
+    rec['range_source'] = src
+    if got[1] is not None:
+        rec['a0'], rec['a1'] = got[1], got[2]
+    return rec
 
 
 def rows():
@@ -145,6 +286,9 @@ def claim(args):
 
 def add(args):
     rec = {'at': _at(args.get('at'))}
+    # The day it aired belongs on the row: day_ranges.py compares a new build against what aired
+    # that day, and it read a field nothing wrote until this line existed.
+    rec['day'] = args.get('day') or rec['at'][:10]
     url = args.get('url')
     if url and any(r.get('url') == url for r in rows()):
         print('already logged:', url)
@@ -152,6 +296,7 @@ def add(args):
     for k in ('platform', 'url', 'file', 'title', 'kind', 'note'):
         if k in args and args[k]:
             rec[k] = args[k]
+    _range_fields(rec, args)
     # Keep the caption with the post. A live link proves the post exists, not that it still says
     # what it should: on Dec 5 TikTok saved the hashtag line and dropped the title, and nothing in
     # the log could tell. `verify` now re-checks the stored caption against the live post.
@@ -227,6 +372,32 @@ def pause(args):
     return 0
 
 
+def skip(args):
+    """Record a slot that was deliberately not filled, with the reason.
+
+    Main, Dec 10: a skipped slot left no row at all, so the board could not tell a decision from a
+    failure and the digest had to be trusted instead of read. The reason and the slot are required:
+    a silent skip is the thing this exists to stop.
+    """
+    rec = {'at': _at(args.get('at')), 'status': 'skip',
+           'platform': args.get('platform') or 'all'}
+    rec['day'] = args.get('day') or rec['at'][:10]
+    for k in ('slot', 'kind', 'reason', 'title'):
+        if args.get(k):
+            rec[k] = args[k]
+    if not rec.get('slot'):
+        print('refusing to record a skip with no slot: say which slot did not go out')
+        return 2
+    if not rec.get('reason'):
+        print('refusing to record a skip with no reason: a silent skip reads as a failure')
+        return 2
+    _range_fields(rec, args)
+    with open(LOG, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -242,6 +413,8 @@ def main(argv):
         return add(args)
     if cmd == 'pause':
         return pause(args)
+    if cmd == 'skip':
+        return skip(args)
     if cmd == 'claim':
         return claim(args)
     if cmd == 'list':
@@ -252,11 +425,16 @@ def main(argv):
         for r in sel:
             if r.get('status') == 'claim':
                 continue
+            if r.get('status') == 'skip':
+                print('%s  %-10s SKIP  %-6s %s' % (r['at'][:16], r.get('platform', '?'),
+                                                   r.get('slot', ''), r.get('reason', '')))
+                continue
             c = cm.get(r.get('url')) or {}
             mark = 'CLAIM ' if c.get('claimed') else ('clear ' if c else '      ')
             print('%s  %-10s %s%s  %s' % (r['at'][:16], r.get('platform', '?'), mark,
                                           r.get('title', '')[:44], r.get('url', '')))
-        print('%d post(s)' % len([r for r in sel if r.get('status') != 'claim']))
+        print('%d post(s)' % len([r for r in sel
+                                  if r.get('status') not in ('claim', 'skip')]))
         return 0
     if cmd == 'verify':
         import verify_post

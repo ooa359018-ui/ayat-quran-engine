@@ -184,8 +184,27 @@ def _same_range(f):
     return (was.get('surah'), was.get('a0'), was.get('a1')) == (S, A0, A1)
 
 
+def _still_readable(f):
+    """Judge the finished file again instead of trusting its name.
+
+    The readability gate runs on the render path only, so a file cut from footage that no longer
+    passes - a clip denied after the render, a base that was replaced - was handed out as READY.
+    """
+    try:
+        R.gate(f, samples=12)
+        return True
+    except RuntimeError as exc:
+        print('already-rendered file failed the readability gate (%s) - rendering again' % exc,
+              flush=True)
+        try:
+            os.remove(f)
+        except OSError:
+            pass
+        return False
+
+
 if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _same_range(out)
-        and abs(R.duration(out) - T) <= 0.5 and _right_shape(out)):
+        and abs(R.duration(out) - T) <= 0.5 and _right_shape(out) and _still_readable(out)):
     print('already rendered: %s (%.1f s) - set AYAT_FORCE=1 to rebuild' % (out, R.duration(out)),
           flush=True)
 else:
@@ -231,7 +250,10 @@ print(R.summary(out, T, ids, 30))
 # day, so a day whose shorts come from different chapters read as "missing" on every slot but one.
 plan_dir = f'{D}/plan'
 os.makedirs(plan_dir, exist_ok=True)
-plan_path = f'{plan_dir}/{time.strftime("%Y-%m-%d")}.json'
+# The day the video is FOR, not the day it was built: a Friday short built on Thursday night was
+# filed under Thursday's plan, so Thursday's plan pointed at Friday's ranges and Thursday's own
+# history was overwritten (audit, Dec 10).
+plan_path = f'{plan_dir}/{DAY}.json'
 try:
     plan = json.load(open(plan_path, encoding='utf-8'))
 except (OSError, ValueError):

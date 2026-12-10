@@ -11,13 +11,31 @@ sys.path.insert(0, HERE)
 FAIL = []
 
 
+class Skip(Exception):
+    """A check that cannot run on this machine, said out loud instead of passing quietly."""
+
+
+SKIPS = []
+
+
 def check(name, fn):
     try:
         fn()
         print('ok   ' + name)
+    except Skip as exc:
+        SKIPS.append((name, str(exc)))
+        print('skip %s: %s' % (name, exc))
     except AssertionError as e:
         FAIL.append(name)
         print('FAIL %s: %s' % (name, e))
+    except SystemExit as e:
+        # A SystemExit escaping a check used to end the whole run: on Dec 10 the day-range refusal
+        # killed every check after it, and the suite still looked like it had simply finished.
+        FAIL.append(name)
+        print('FAIL %s: exited the suite: %s' % (name, e))
+    except Exception as e:
+        FAIL.append(name)
+        print('FAIL %s: %s: %s' % (name, type(e).__name__, e))
 
 
 def geom(env_aspect):
@@ -183,8 +201,16 @@ def t_no_ayah_airs_twice_in_a_day():
     json.dump({'surah': 56, 'a0': 1, 'a1': 5, 'tag': 's1'},
               open(os.path.join(folder, 's1', 'build.json'), 'w'))
     json.dump({'s1': folder}, open(os.path.join(d, 'plan', '2026-12-08.json'), 'w'))
-    was = DR.D
-    DR.D = d
+    # Its own log too. The suite used to read the real posts.jsonl from here, so a range that really
+    # aired on that day turned "the same slot may be rebuilt" into a failure, and the SystemExit
+    # that followed stopped every check after this one (audit, Dec 10).
+    log = os.path.join(d, 'posts.jsonl')
+    with open(log, 'w', encoding='utf-8') as fh:
+        fh.write(json.dumps({'at': '2026-12-08T09:00:00+02:00', 'day': '2026-12-08',
+                             'platform': 'youtube', 'title': 'سورة الواقعة 6-11',
+                             'surah': 56, 'a0': 6, 'a1': 11}) + '\n')
+    was, was_log = DR.D, DR.LOG
+    DR.D, DR.LOG = d, log
     try:
         # an overlapping range is refused
         try:
@@ -197,8 +223,16 @@ def t_no_ayah_airs_twice_in_a_day():
         assert DR.check_free(56, 1, 5, '2026-12-08', tag='s1')
         # a chapter the day has not used is free
         assert DR.check_free(57, 1, 29, '2026-12-08', tag='long')
+        # a range that only the log knows about is refused too: the day's plan is not the only
+        # evidence of what aired, and the rows now carry their own range.
+        try:
+            DR.check_free(56, 9, 12, '2026-12-08', tag='s3')
+        except SystemExit as exc:
+            assert 'no ayah airs twice' in str(exc), str(exc)
+        else:
+            raise AssertionError('a range recorded only in the log was allowed through')
     finally:
-        DR.D = was
+        DR.D, DR.LOG = was, was_log
 
 
 def t_queue_follows_the_board():
@@ -1620,7 +1654,10 @@ def t_thumbnail_from_a_still_and_mime():
     import json, subprocess, tempfile
     src = '/downloads/ayat/surah18/kahf_full_25.mp4'
     if not os.path.exists(src):
-        return
+        raise Skip('no %s on this machine, so the still path is not exercised here' % src)
+    font = os.path.join(os.environ.get('AYAT_DIR', '/downloads/ayat'), 'AmiriQuran.ttf')
+    if not os.path.exists(font):
+        raise Skip('no %s, so thumb.py cannot draw a title here' % font)
     still = os.path.join(tempfile.mkdtemp(), 'still.png')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-ss', '300', '-i', src, '-frames:v', '1',
                     '-vf', 'scale=1280:720', still], check=True)
@@ -2092,17 +2129,29 @@ def t_a_by_sa_chapter_is_refused():
     """
     import aaqib_audio
     assert aaqib_audio.PUBLISHABLE == ('CC0-1.0',), aaqib_audio.PUBLISHABLE
-    m = aaqib_audio.load() or {}
-    bysa = [k for k, v in m.items() if v.get('licence') == 'CC-BY-SA-4.0']
-    cc0 = [k for k, v in m.items() if v.get('licence') == 'CC0-1.0']
-    assert bysa, 'no CC BY-SA chapter in the manifest, so this test proves nothing'
-    aaqib_audio.refuse_unless_publishable(cc0[0])
+    # The manifest is a local download, so a clean clone has none and this check used to fail with
+    # "proves nothing". The guard is what is under test, not this machine's manifest: stand one up
+    # in code and drive the same code path.
+    was = aaqib_audio.load
+    aaqib_audio.load = lambda: {'001': {'licence': 'CC0-1.0'},
+                               '002': {'licence': 'CC-BY-SA-4.0'},
+                               '003': {}}
     try:
-        aaqib_audio.refuse_unless_publishable(bysa[0])
-    except SystemExit as exc:
-        assert 'ShareAlike' in str(exc) and 'Credit is not a licence' in str(exc), str(exc)
-    else:
-        raise AssertionError('a CC BY-SA chapter was allowed to build')
+        aaqib_audio.refuse_unless_publishable(1)
+        try:
+            aaqib_audio.refuse_unless_publishable(2)
+        except SystemExit as exc:
+            assert 'ShareAlike' in str(exc) and 'Credit is not a licence' in str(exc), str(exc)
+        else:
+            raise AssertionError('a CC BY-SA chapter was allowed to build')
+        try:
+            aaqib_audio.refuse_unless_publishable(3)
+        except SystemExit as exc:
+            assert 'no publishable licence' in str(exc), str(exc)
+        else:
+            raise AssertionError('a chapter with no licence record was allowed to build')
+    finally:
+        aaqib_audio.load = was
 
 
 def t_cut_plan_never_exceeds_the_cap():
@@ -2834,5 +2883,8 @@ if len(sys.argv) > 1:
 
 for name, fn in REGISTERED:
     check(name, fn)
+if SKIPS:
+    print('%d check(s) skipped, and a skip is not a pass: %s'
+          % (len(SKIPS), ', '.join(n for n, _ in SKIPS)))
 print('%d check(s) failed' % len(FAIL) if FAIL else 'all checks passed')
 sys.exit(1 if FAIL else 0)

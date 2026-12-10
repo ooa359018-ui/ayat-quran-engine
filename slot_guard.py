@@ -13,14 +13,23 @@ import json, os
 
 
 def other_day(folder, tag, day, out_name=None):
-    """The day that owns this folder's finished video, or None when it is free to use."""
+    """The day that owns this folder's finished video, or None when it is free to use.
+
+    Unknown fails closed: a folder holding a video whose build.json is missing or says no day is
+    not evidence that the video is ours to overwrite, and that was the hole the guard left open
+    (audit, Dec 10). AYAT_OVERWRITE=1 is still the way to say the overwrite is deliberate.
+    """
     out_name = out_name or ('short_%s.mp4' % tag)
+    if not os.path.exists(os.path.join(folder, out_name)):
+        return None
     try:
         was = json.load(open(os.path.join(folder, 'build.json'), encoding='utf-8'))
     except (OSError, ValueError):
-        return None
+        return 'unknown (no build.json)'
     owner = was.get('day')
-    if owner and owner != day and os.path.exists(os.path.join(folder, out_name)):
+    if not owner:
+        return 'unknown (build.json has no day)'
+    if owner != day:
         return owner
     return None
 
@@ -29,6 +38,13 @@ def refuse(folder, tag, day, out_name=None):
     """Stop the build when it would overwrite another day's video."""
     owner = other_day(folder, tag, day, out_name)
     if owner and os.environ.get('AYAT_OVERWRITE') != '1':
+        if owner.startswith('unknown'):
+            raise SystemExit(
+                'refused: %s already holds a video and its build.json does not say which day it '
+                'was built for (%s). An unknown owner is not a free folder - the overwrite would '
+                'destroy a file another day may still need. Name the day in build.json, or set '
+                'AYAT_OVERWRITE=1 if the overwrite is deliberate.'
+                % (os.path.join(folder, out_name or ('short_%s.mp4' % tag)), owner))
         raise SystemExit(
             'refused: %s already holds a video built for %s and this build is for %s. The folder '
             'is keyed by surah and slot, so writing here would destroy a file another day still '

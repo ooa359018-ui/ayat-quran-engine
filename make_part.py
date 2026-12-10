@@ -3,7 +3,7 @@
 # Default encode is the quality one (crf 20, 24 fps, 160k stereo) because YouTube takes any size
 # through the chunked in-page upload. --small keeps the old ~190 kbps mono encode for a target
 # that really has a size cap.
-import os, sys, json, subprocess
+import datetime, os, sys, json, subprocess
 argv = [a for a in sys.argv[1:] if not a.startswith('--')]
 SMALL = '--small' in sys.argv
 # The basmala is cut by aaqib_prepare and belongs to a chapter build; a part on the everyayah path
@@ -53,6 +53,23 @@ else:
 T = json.load(open(f'{P}/tl.json'))['total']
 sys.path.insert(0, HERE)
 from backgrounds import make_background
+# Which day this build is FOR. A part used to record nothing at all - no day, no build.json, no
+# plan entry - so the day guard could not see a long the way it sees a short, and a part built for
+# Friday looked like it had never been built anywhere (audit, Dec 10).
+DAY = os.environ.get('AYAT_DAY') or datetime.date.today().isoformat()
+import slot_guard
+slot_guard.refuse(P, TAG, DAY, out_name='small.mp4')
+json.dump({'surah': S, 'a0': A0, 'a1': A1, 'tag': TAG, 'day': DAY},
+          open(f'{P}/build.json', 'w'), ensure_ascii=False)
+_plan_dir = f'{D}/plan'
+os.makedirs(_plan_dir, exist_ok=True)
+_plan_path = f'{_plan_dir}/{DAY}.json'
+try:
+    _plan = json.load(open(_plan_path, encoding='utf-8'))
+except (OSError, ValueError):
+    _plan = {}
+_plan[TAG] = M
+json.dump(_plan, open(_plan_path, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
 # The owner's no-repeat rule, checked in code before a frame is rendered (Dec 8): no ayah airs
 # twice in a day, and a complete chapter is where a repeat would be most obvious. Rebuilding this
 # same slot is not a clash, so its own tag is skipped.
@@ -91,14 +108,41 @@ def _finished(path, want):
         return False
 
 
+def _base_ids():
+    try:
+        return json.load(open(f'{P}/base_ids.json', encoding='utf-8')).get('ids') or []
+    except (OSError, ValueError):
+        return []
+
+
 if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _finished(out, T)):
-    ids0 = []
-    if os.path.exists(f'{P}/base_ids.json'):
-        ids0 = json.load(open(f'{P}/base_ids.json'))['ids']
-    print('already rendered: %s (%.1f s of %.1f s) - set AYAT_FORCE=1 to rebuild'
-          % (out, R.duration(out), T), flush=True)
-    print(R.summary(out, T, ids0, 24))
-    sys.exit(0)
+    ids0 = _base_ids()
+    # The shortcut used to be a name test. A clip can be denied after the master was rendered, and
+    # the frame gate sits below this exit, so the denial never reached a finished build; the
+    # readability gate was not re-run either. Both are re-judged here before "already rendered" is
+    # printed, and a master that fails one is rebuilt instead of handed out (audit, Dec 10).
+    _ok = True
+    if ids0 and not str(ids0[0]).startswith('drift:'):
+        try:
+            frame_gate(ids0, P)
+        except SystemExit:
+            _ok = False
+    if _ok:
+        try:
+            R.gate(out, samples=12)
+        except RuntimeError:
+            _ok = False
+    if _ok:
+        print('already rendered: %s (%.1f s of %.1f s) - set AYAT_FORCE=1 to rebuild'
+              % (out, R.duration(out), T), flush=True)
+        print(R.summary(out, T, ids0, 24))
+        sys.exit(0)
+    print('the finished master failed a gate - building it again', flush=True)
+    for _f in (out, f'{P}/base.mp4'):
+        try:
+            os.remove(_f)
+        except OSError:
+            pass
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
     print('background cached:', f'{P}/base.mp4', ids, flush=True)

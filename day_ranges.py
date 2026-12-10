@@ -16,6 +16,9 @@ import datetime, json, os
 
 D = os.environ.get('AYAT_DIR', '/downloads/ayat')
 HERE = os.path.dirname(os.path.abspath(__file__))
+# The log is a module attribute so a test can point it at its own file: the suite read the real
+# posts.jsonl otherwise, and a row from a real day made "this slot may be rebuilt" fail.
+LOG = os.path.join(HERE, 'posts.jsonl')
 
 
 def _plan(day):
@@ -39,15 +42,32 @@ def ranges_for_day(day=None):
             j = json.load(open(b, encoding='utf-8'))
         except (OSError, ValueError):
             continue
+        # A slot folder is keyed by surah and tag, not by date, so it holds whatever was built
+        # there most recently: on Dec 10 the plan for the day still pointed at surah56/s1..s3,
+        # which by then held Friday's ranges. A build.json that names a different day says nothing
+        # about this one. One with no day is kept - unknown is not the same as elsewhere.
+        owner = j.get('day')
+        if owner and day and owner != day:
+            continue
         out.append({'surah': j.get('surah'), 'a0': j.get('a0'), 'a1': j.get('a1'),
                     'tag': tag, 'source': b})
     # What actually published, in case a slot was built before the plan file was kept.
     try:
-        for line in open(os.path.join(HERE, 'posts.jsonl'), encoding='utf-8'):
+        for line in open(LOG, encoding='utf-8'):
             r = json.loads(line)
+            if r.get('status') in ('claim', 'paused', 'skip'):
+                # A skipped slot is a decision that something did NOT air. Counting it would block
+                # the very range the next build is allowed to use.
+                continue
             if r.get('day') != day:
                 continue
             if r.get('surah') and r.get('a0') and r.get('a1'):
+                # One video lands on several platforms, so the same range appears three or four
+                # times. It aired once; count it once.
+                key = (r['surah'], r['a0'], r['a1'])
+                if any((x['surah'], x['a0'], x['a1']) == key for x in out
+                       if x['source'] == 'posts.jsonl'):
+                    continue
                 out.append({'surah': r['surah'], 'a0': r['a0'], 'a1': r['a1'],
                             'tag': r.get('slot') or 'published', 'source': 'posts.jsonl'})
     except (OSError, ValueError):
