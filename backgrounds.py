@@ -291,6 +291,8 @@ MANUAL_DENY = {
     'pexels-28927581-scenic-kolsai-lake-in-kazakhstan-with-mountains',  # rejected on a contact sheet 2026-12-07
     'pexels-29064708-foggy-forest-path-with-dense-atmosphere',  # rejected on a contact sheet 2026-12-07
     'pexels-29419147-misty-morning-over-lush-green-valley',  # rejected on a contact sheet 2026-12-07
+    'mixkit-ice-5096',  # rejected on a contact sheet 2026-12-11
+    'mixkit-underwater-4406',  # rejected on a contact sheet 2026-12-11
 }
 
 
