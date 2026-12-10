@@ -82,7 +82,7 @@ def aired(n, a0, a1):
 
 REGRESSION = [  # (surah, first, last, must_find) - the pair that the guard missed on Dec 10
     (56, 1, 5, True),   # Q6svMGZnYXI (Dec 8, titled with harakat) and noCurU7zzIw (Dec 10)
-    (56, 6, 11, None),  # a range nobody has shipped: must stay clean
+    (56, 12, 17, None),  # a range nobody has shipped: must stay clean (was 6-11 until that range aired on Dec 10)
 ]
 
 
