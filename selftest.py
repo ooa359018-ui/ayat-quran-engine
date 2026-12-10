@@ -408,12 +408,16 @@ def t_queue_log():
 def t_log():
     import log_post
     for r in log_post.rows():
-        # A pause is a record, not a post: it carries its reason instead of a url.
-        if r.get('status') == 'paused':
-            assert r.get('reason'), 'pause with no reason: %r' % r
+        # A pause and a skip are records, not posts: they carry a reason instead of a url.
+        if r.get('status') in ('paused', 'skip'):
+            assert r.get('reason'), '%s with no reason: %r' % (r.get('status'), r)
         else:
             assert r.get('url'), 'post with no url: %r' % r
-        assert r.get('platform') in log_post.PLATFORMS, 'unknown platform: %r' % r
+        if r.get('status') == 'skip':
+            assert r.get('slot'), 'a skip with no slot says nothing about what did not go out: %r' % r
+            assert r.get('platform') in log_post.SKIP_PLATFORMS, 'unknown platform: %r' % r
+        else:
+            assert r.get('platform') in log_post.PLATFORMS, 'unknown platform: %r' % r
 
 
 def t_log_short_shape():
@@ -1158,6 +1162,13 @@ def t_loudness_log_skips_test_fixtures():
     old = check_video.LOUDNESS_LOG
     log = os.path.join(d, 'loudness_log.jsonl')
     check_video.LOUDNESS_LOG = log
+    # Where the repo sits decides this test: log_audio treats anything under the system temp dir as
+    # a fixture, and a clone checked out under /tmp made its own "real" path a fixture, so the row
+    # was never written and the read at the end raised. Point the module at a decoy temp dir.
+    old_gettmp = tempfile.gettempdir
+    decoy = os.path.join(d, 'systmp')
+    os.makedirs(decoy)
+    tempfile.gettempdir = lambda: decoy
     try:
         check_video.log_audio(os.path.join(tempfile.gettempdir(), 'tmpabc', 's1', 'short.mp4'),
                               12.0, {'lufs': -15.0, 'true_peak': -2.0})
@@ -1171,6 +1182,7 @@ def t_loudness_log_skips_test_fixtures():
         assert len(rows) == 1 and rows[0]['lufs'] == -15.2, 'a real measurement was not logged'
     finally:
         check_video.LOUDNESS_LOG = old
+        tempfile.gettempdir = old_gettmp
         shutil.rmtree(d, ignore_errors=True)
 
 
@@ -1185,7 +1197,11 @@ def t_build_lead_rule():
     assert q.lead_days(20) == 2, 'a 30-minute surah must need two days of lead'
     assert q.lead_days(57) == 1, 'a 13-minute surah must need one day'
     est20 = q.est_long_seconds(20)
-    assert est20 and abs(est20 - 1822.0) < 60, 'the timing estimate drifted from the real build'
+    # The estimate reads this machine's own duration data, so a clone without the media cannot
+    # check the drift. That is a skip to say out loud at the end, not a failure of the rule.
+    missing_estimate = est20 is None
+    if not missing_estimate:
+        assert abs(est20 - 1822.0) < 60, 'the timing estimate drifted from the real build'
     assert prep.lead_warning('2026-12-10') is None, 'a built long still warned'
     # The unbuilt day has to be invented rather than borrowed from the calendar: every real day
     # in the queue gets built, and then this test starts failing for the right reason at the wrong
@@ -1204,6 +1220,8 @@ def t_build_lead_rule():
         assert w and 'start it now' in w and 'lead' in w, 'no build-lead warning: %r' % (w,)
     finally:
         q.est_long_seconds, q.lead_days, prep.surah_dir = real_est, real_lead, real_dir
+    if missing_estimate:
+        raise Skip('no local timing data for Ta-Ha on this machine, so the estimate is not checked')
 
 
 def t_ship_long_fallback():

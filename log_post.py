@@ -35,6 +35,9 @@ import json, os, re, subprocess, sys, datetime, unicodedata
 HERE = os.path.dirname(os.path.abspath(__file__))
 LOG = os.path.join(HERE, 'posts.jsonl')
 PLATFORMS = ('youtube', 'tiktok', 'x', 'threads', 'pinterest', 'instagram', 'facebook')
+# A skipped slot can be skipped everywhere at once - the 20:00 long on Dec 10 went out on no
+# platform at all - so the skip record accepts 'all' where a post record does not.
+SKIP_PLATFORMS = PLATFORMS + ('all',)
 
 
 _NAME_CACHE = {}
@@ -390,6 +393,9 @@ def skip(args):
         return 2
     if not rec.get('reason'):
         print('refusing to record a skip with no reason: a silent skip reads as a failure')
+        return 2
+    if rec['platform'] not in SKIP_PLATFORMS:
+        print('unknown platform', rec['platform'], '- choose from', ', '.join(SKIP_PLATFORMS))
         return 2
     _range_fields(rec, args)
     with open(LOG, 'a', encoding='utf-8') as fh:
