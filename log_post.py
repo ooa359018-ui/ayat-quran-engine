@@ -412,6 +412,31 @@ def skip(args):
     return 0
 
 
+def remove(args):
+    """Record that a published post was taken down, with the reason and the URL.
+
+    Dec 11: the owner had the split Kahf 1-33 removed from every platform. Without a row the log
+    still read as four live posts, so the board and the digest would have gone on counting them.
+    The original rows stay - they are what actually happened - and this marker sits beside them.
+    """
+    rec = {'at': _at(args.get('at')), 'status': 'removed',
+           'platform': args.get('platform') or 'all', 'url': args.get('url')}
+    rec['day'] = args.get('day') or rec['at'][:10]
+    for k in ('reason', 'slot', 'kind', 'title'):
+        if args.get(k):
+            rec[k] = args[k]
+    if not rec.get('url'):
+        print('refusing to record a removal with no url: say which post came down')
+        return 2
+    if not rec.get('reason'):
+        print('refusing to record a removal with no reason: a silent removal reads as a lost post')
+        return 2
+    with open(LOG, 'a', encoding='utf-8') as fh:
+        fh.write(json.dumps(rec, ensure_ascii=False) + '\n')
+    print(json.dumps(rec, ensure_ascii=False))
+    return 0
+
+
 def main(argv):
     if len(argv) < 2:
         print(__doc__)
@@ -429,6 +454,8 @@ def main(argv):
         return pause(args)
     if cmd == 'skip':
         return skip(args)
+    if cmd == 'remove':
+        return remove(args)
     if cmd == 'claim':
         return claim(args)
     if cmd == 'list':

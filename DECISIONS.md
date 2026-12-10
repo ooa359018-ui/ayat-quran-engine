@@ -4,6 +4,21 @@ Choices the owner made, written down so they are not opened again. Newest first.
 who decided, when, and what it settles; a decision that only one person can make does not belong
 here as an inference.
 
+## 2026-12-11 Friday Al-Kahf — the whole chapter, three times, never in parts
+
+- **Decided:** the owner, Dec 11 01:18-01:19 (via Main).
+- **What it settles:** on Fridays Surat Al-Kahf airs complete at 10:00, 13:30 and 20:00, each airing
+  the full chapter from the same complete file (`/downloads/ayat/surah18/full/upload.mp4`).
+  Splitting the chapter into parts is forbidden from now on.
+- **What came down because of it:** the split part 1 (Kahf 1-33, published Dec 10 22:14-22:24) was
+  deleted from YouTube, X, Threads and Instagram at his instruction, and each deletion was checked
+  on the post itself rather than in code: the YouTube watch page no longer plays, X says the page
+  does not exist, the Threads URL falls back to the profile, Instagram says the page is not
+  available. `log_post.py remove` records each one in `posts.jsonl`.
+- **Not reopened:** whether the chapter is split, the airing times, or which file. If YouTube
+  refuses a repeat upload or warns about the same video, the engine reports exactly what the screen
+  said and stops; it does not trim, re-encode or retitle to get around it.
+
 ## 2026-12-11 20:00 long — Al-Kahf, the whole chapter, as it is
 
 - **Decided:** the owner, Dec 10 23:41 (via Main). Written down at his request: "سجّل القرار ده في
