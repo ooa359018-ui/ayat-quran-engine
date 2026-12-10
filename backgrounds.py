@@ -1218,6 +1218,19 @@ class Rule5Error(RuntimeError):
         self.check = check
 
 
+def judge_base(path, ids=None):
+    """Judge a background that is already on disk, by the rule its kind is judged by.
+
+    make_background judges what it cuts, and nothing judged a base that was already there: the
+    cached path re-rendered from it as long as it was newer than the audio. On Dec 10 a long
+    shipped over a base that loops. Pool footage must still never visibly repeat; a drift base
+    must still travel forward, and the loop guard cannot judge that footage at all.
+    """
+    if ids and str(ids[0]).startswith('drift:'):
+        return drifts_forward(path)
+    return never_repeats(path)
+
+
 def make_background(out, duration, video_name, n_clips=CLIPS_PER_VIDEO, grade=True, clips=None):
     """Cut a rule-5 background, moving on to other footage when one clip cannot carry it.
 

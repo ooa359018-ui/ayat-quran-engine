@@ -15,6 +15,18 @@ class Skip(Exception):
     """A check that cannot run on this machine, said out loud instead of passing quietly."""
 
 
+def need(path, why=None):
+    """Skip the check when this machine does not have the file it reads.
+
+    Half the suite reads real renders under /downloads, and a clone does not carry them. Those
+    checks used to fail on a fresh clone, which is how "green on my box" stayed a true sentence
+    while the suite was not green. A check that could not run says so now.
+    """
+    if not os.path.exists(path):
+        raise Skip('no %s on this machine' % (why or path))
+    return path
+
+
 SKIPS = []
 
 
@@ -1267,6 +1279,47 @@ def t_numbers_history_keeps_what_was_read():
         N.LOG = old
 
 
+def t_a_cached_base_is_judged():
+    """A background already on disk is judged before it is rendered from.
+
+    never_repeats and drifts_forward only ran inside make_background, so the second render from a
+    base nobody re-checked could ship a loop - the Dec 10 long went out over one, and a readability
+    gate cannot see a loop. judge_base is what both builders now call on the cached path.
+    """
+    import backgrounds as B
+    import tempfile, subprocess
+    d = tempfile.mkdtemp()
+    # a perfect loop: three seconds of testsrc, four times
+    seg = os.path.join(d, 'seg.mp4')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+                    'testsrc2=size=320x180:rate=25:duration=3', '-pix_fmt', 'yuv420p', seg],
+                   check=True)
+    loop = os.path.join(d, 'loop.mp4')
+    with open(os.path.join(d, 'list.txt'), 'w') as fh:
+        for _ in range(4):
+            fh.write("file '%s'\n" % seg)
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'concat', '-safe', '0',
+                    '-i', os.path.join(d, 'list.txt'), '-c', 'copy', loop], check=True)
+    bad = B.judge_base(loop, ['clip-a'])
+    assert not bad.get('ok'), 'a looping base was judged good: %r' % (bad,)
+    # continuous footage passes
+    good = os.path.join(d, 'good.mp4')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+                    'testsrc2=size=320x180:rate=25:duration=12', '-pix_fmt', 'yuv420p', good],
+                   check=True)
+    ok = B.judge_base(good, ['clip-b'])
+    assert ok.get('ok'), 'moving footage was judged a repeat: %r' % (ok,)
+    # a drift base is judged by travel, not by the loop guard
+    png = os.path.join(d, 'still.png')
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i',
+                    'testsrc2=size=1920x1080', '-vf', 'eq=brightness=0.45:saturation=0.2',
+                    '-frames:v', '1', png], check=True)
+    drift = os.path.join(d, 'drift.mp4')
+    B.make_drift_background(drift, 180.0, png, width=512, height=288, window=(960, 540))
+    v = B.judge_base(drift, ['drift:still.png'])
+    assert v.get('ok'), 'a proved drift base was refused on the cached path: %r' % (v,)
+
+
 def t_ship_long_fallback():
     """The long's fallback must step down, refuse at the floor, and certify before shipping.
 
@@ -1644,7 +1697,7 @@ def t_log_verify_durations():
     """
     import inspect, verify_post as V, log_post as L
     assert V.file_duration('/nonexistent/x.mp4') is None
-    d = V.file_duration('/downloads/ayat/surah36/full/upload.mp4')
+    d = V.file_duration(need('/downloads/ayat/surah36/full/upload.mp4'))
     assert d and abs(d - 798.0) < 2, 'ffprobe read %r for the Dec 6 long' % (d,)
     src = inspect.getsource(L)
     assert 'duration_problem' in src and 'file_duration' in src, \
@@ -1662,7 +1715,7 @@ def t_status_measures_the_file():
     import contextlib, io, json, tempfile, slot
     tmp = tempfile.mkdtemp()
     fake_log = os.path.join(tmp, 'slots.jsonl')
-    f = '/downloads/ayat/surah36/s2/short_s2.mp4'
+    f = need('/downloads/ayat/surah36/s2/short_s2.mp4')
     if not os.path.exists(f):
         return
     slot_name, kind, rel, prefix = slot.prep.SLOTS[1]
@@ -1688,7 +1741,7 @@ def t_long_needs_a_thumbnail():
     built, never uploaded, and Studio kept offering "Set a thumbnail" on a live video.
     """
     import shutil, tempfile, prep
-    src = '/downloads/ayat/surah36/full/upload.mp4'
+    src = need('/downloads/ayat/surah36/full/upload.mp4')
     if not os.path.exists(src):
         return
     tmp = tempfile.mkdtemp()
@@ -1698,7 +1751,7 @@ def t_long_needs_a_thumbnail():
     b, line = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', tmp,
                               os.path.join(tmp, 'captions'))
     assert any('thumbnail' in x for x in b), 'a long with no thumbnail passed: %r' % (b,)
-    shutil.copy('/downloads/ayat/surah36/thumb.jpg', os.path.join(tmp, 'thumb.jpg'))
+    shutil.copy(need('/downloads/ayat/surah36/thumb.jpg'), os.path.join(tmp, 'thumb.jpg'))
     b2, _ = prep.check_slot('12:00', 'long', 'full/upload.mp4', 'long', tmp,
                             os.path.join(tmp, 'captions'))
     assert not any('thumbnail' in x for x in b2), 'a 1280x720 thumbnail was refused: %r' % (b2,)
@@ -1753,7 +1806,7 @@ def t_thumbnail_legibility():
     dark = os.path.join(tmp, 'dark.jpg')
     Image.new('RGB', (1280, 720), (12, 12, 14)).save(dark, quality=90)
     assert thumbgate.problem(dark) is None, thumbgate.problem(dark)
-    src = '/downloads/ayat/surah36/full/upload.mp4'
+    src = need('/downloads/ayat/surah36/full/upload.mp4')
     if os.path.exists(src):
         os.makedirs(os.path.join(tmp, 'full'), exist_ok=True)
         os.symlink(src, os.path.join(tmp, 'full', 'upload.mp4'))
@@ -2846,6 +2899,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
                  ('numbers history keeps what was read', t_numbers_history_keeps_what_was_read),
+                 ('a cached base is judged', t_a_cached_base_is_judged),
                  ('long slot fallback', t_ship_long_fallback),
                  ('guards are wired', t_guards_are_wired),
                  ('published duration', t_published_duration),

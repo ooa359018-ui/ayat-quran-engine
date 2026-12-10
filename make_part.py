@@ -143,9 +143,31 @@ if (os.path.exists(out) and not os.environ.get('AYAT_FORCE') and _finished(out, 
             os.remove(_f)
         except OSError:
             pass
+_base_ok = False
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
-    print('background cached:', f'{P}/base.mp4', ids, flush=True)
+    # A cached base is judged before it is rendered from, not trusted because it is newer than the
+    # audio. never_repeats and drifts_forward only ran inside backgrounds.make_background, so the
+    # second render from a base nobody re-checked could ship a loop - that is how the Dec 10 long
+    # went out, and a readability gate cannot see a 60-second loop.
+    import backgrounds as _bgj
+    try:
+        verdict = _bgj.judge_base(f'{P}/base.mp4', ids)
+    except Exception as exc:
+        verdict = {'ok': False, 'why': 'the judge could not read the base: %s' % exc}
+    if verdict.get('ok'):
+        _base_ok = True
+        print('background cached and judged:', f'{P}/base.mp4', ids, flush=True)
+    else:
+        print('cached background failed its own rule (%s) - cutting a fresh one'
+              % verdict.get('why'), flush=True)
+        for _f in (f'{P}/base.mp4', f'{P}/base_ids.json'):
+            try:
+                os.remove(_f)
+            except OSError:
+                pass
+if _base_ok:
+    pass
 elif os.environ.get('AYAT_BG_FILE'):
     # A background built elsewhere and handed in: the still-drift used when nothing in the pool is
     # long enough to carry a whole long at a believable speed. It is not a pool pick, so there is no

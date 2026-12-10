@@ -154,7 +154,18 @@ def _fresh_background():
 
 if _base_ready():
     ids = json.load(open(f'{P}/base_ids.json'))['ids']
-    print('background cached:', f'{P}/base.mp4', ids)
+    # Same rule as the long: a cached base is judged, not trusted. never_repeats only ran when the
+    # background was cut, so a base that loops could render again and again.
+    try:
+        _v = BG.judge_base(f'{P}/base.mp4', ids)
+    except Exception as exc:
+        _v = {'ok': False, 'why': 'the judge could not read the base: %s' % exc}
+    if _v.get('ok'):
+        print('background cached and judged:', f'{P}/base.mp4', ids)
+    else:
+        print('cached background failed its own rule (%s) - cutting a fresh one'
+              % _v.get('why'), flush=True)
+        ids = _fresh_background()
 else:
     ids = _fresh_background()
 out = f'{P}/short_{TAG}.mp4'
