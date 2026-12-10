@@ -437,6 +437,9 @@ def pool_line():
     return line, warn
 
 
+CC0_CHAPTERS = 92          # the CC0 Aaqib set the channel may air; see AUDIO_RIGHTS.md
+
+
 def rotation_line(day):
     """How far ahead the surah rotation still has something to plan.
 
@@ -461,6 +464,17 @@ def rotation_line(day):
                 ['the surah rotation has nothing left: add surahs to surah_queue.json'])
     line = 'rotation  planned through %s (%d day(s) from %s)' % (
         last.isoformat(), (last - d0).days + 1, day)
+    # The count, not just the runway (auditor, Dec 11): the rotation held 29 chapters against the
+    # 92 CC0 chapters the channel may air (AUDIO_RIGHTS.md), and a bare "planned through" date
+    # hid that. Say how many are queued against the universe so a short queue is visible while
+    # there is still a month of runway.
+    try:
+        spent = {u.get('n') for u in d.get('used', [])}
+        queued = len([e for e in d.get('rotation', [])
+                      if e.get('n') not in spent and e.get('n') != 18])
+        line += ' - %d of %d CC0 chapters queued' % (queued, CC0_CHAPTERS)
+    except Exception:
+        pass
     warn = []
     if (last - d0).days < 5:
         warn.append('the surah rotation runs out after %s: add surahs to surah_queue.json'
