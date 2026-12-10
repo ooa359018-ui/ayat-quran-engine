@@ -28,7 +28,10 @@ def _plan(day):
 
 def ranges_for_day(day=None):
     """Every ayah range already spoken for that day: [{'surah','a0','a1','tag','source'}]."""
-    day = day or datetime.date.today().isoformat()
+    # A build made today for tomorrow's slot has to be judged against tomorrow's plan, not
+    # tonight's. Without this, the Friday long could not be rendered on Thursday at all: the
+    # guard read Thursday's shorts and refused. AYAT_DAY names the day the video will air.
+    day = day or os.environ.get('AYAT_DAY') or datetime.date.today().isoformat()
     out = []
     for tag, folder in _plan(day).items():
         b = os.path.join(folder, tag, 'build.json')
@@ -72,6 +75,6 @@ def check_free(surah, a0, a1, day=None, tag=None):
         raise SystemExit(
             'refused: %s %d-%d shares ayahs with what is already on %s: %s. The owner\'s rule is '
             'that no ayah airs twice in a day - build a different range or a different chapter.'
-            % (surah, a0, a1, day or datetime.date.today().isoformat(),
+            % (surah, a0, a1, day or os.environ.get('AYAT_DAY') or datetime.date.today().isoformat(),
                ', '.join('%s %d-%d (%s)' % (h['surah'], h['a0'], h['a1'], h['tag']) for h in hits)))
     return True
