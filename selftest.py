@@ -1232,6 +1232,41 @@ def t_build_lead_rule():
         raise Skip('no local timing data for Ta-Ha on this machine, so the estimate is not checked')
 
 
+def t_numbers_history_keeps_what_was_read():
+    """One row per read, and a number nobody read is never written as zero.
+
+    Main, Dec 10: the digest quoted numbers from memory, so "views moved" was a claim and a value
+    that failed to load had to be explained in prose. The record has to hold the timestamp, the
+    platform and the video, and it has to be able to say "not read" instead of 0.
+    """
+    import numbers as N
+    import tempfile, subprocess
+    d = tempfile.mkdtemp()
+    old = N.LOG
+    N.LOG = os.path.join(d, 'numbers_log.jsonl')
+    try:
+        assert N.add({'platform': 'youtube', 'video': 'abc', 'views': '1,234',
+                      'at': '2026-12-10T10:00:00+02:00'}) == 0
+        assert N.add({'platform': 'youtube', 'video': 'abc', 'views': '1.5K',
+                      'unread': 'likes', 'at': '2026-12-10T12:00:00+02:00'}) == 0
+        rs = N.rows()
+        assert len(rs) == 2, rs
+        assert rs[0]['views'] == 1234, 'a comma-separated count is not stored as a number'
+        assert rs[1]['views'] == 1500, 'a K suffix is not read'
+        assert 'likes' not in rs[1] and rs[1]['unread'] == ['likes'], rs[1]
+        # an empty row says nothing about what was or was not read
+        assert N.add({'platform': 'youtube', 'video': 'abc'}) == 2
+        assert N.add({'platform': 'nowhere', 'video': 'abc', 'views': '1'}) == 2
+        # the flag spelling must reach the field: --views-7d used to be stored nowhere
+        r = subprocess.run([sys.executable, 'numbers.py', 'add', '--platform', 'youtube',
+                            '--scope', 'channel', '--views-7d', '17500'], capture_output=True,
+                           text=True, env=dict(os.environ, AYAT_NUMBERS_LOG=N.LOG))
+        assert r.returncode == 0, r.stderr[-200:]
+        assert N.rows()[-1].get('views_7d') == 17500, N.rows()[-1]
+    finally:
+        N.LOG = old
+
+
 def t_ship_long_fallback():
     """The long's fallback must step down, refuse at the floor, and certify before shipping.
 
@@ -2810,6 +2845,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('short duration gate', t_short_duration_gate),
                  ('pack bitrate rule', t_pack_bitrate_rule),
                  ('build lead rule', t_build_lead_rule),
+                 ('numbers history keeps what was read', t_numbers_history_keeps_what_was_read),
                  ('long slot fallback', t_ship_long_fallback),
                  ('guards are wired', t_guards_are_wired),
                  ('published duration', t_published_duration),
