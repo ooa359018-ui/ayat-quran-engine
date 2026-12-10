@@ -43,12 +43,12 @@ def _norm(text):
     return re.sub(r'\s+', ' ', t).strip()
 
 
-def aired(n, a0, a1):
+def aired(n, a0, a1, path=None):
     name = _names().get(int(n))
     if not name:
         raise SystemExit('surah %s is not in surah_queue.json, so its name is unknown' % n)
     hits = []
-    path = os.path.join(HERE, 'posts.jsonl')
+    path = path or os.path.join(HERE, 'posts.jsonl')
     if not os.path.exists(path):
         return hits
     for line in open(path, encoding='utf-8'):
@@ -82,14 +82,30 @@ def aired(n, a0, a1):
 
 REGRESSION = [  # (surah, first, last, must_find) - the pair that the guard missed on Dec 10
     (56, 1, 5, True),   # Q6svMGZnYXI (Dec 8, titled with harakat) and noCurU7zzIw (Dec 10)
-    (56, 12, 17, None),  # a range nobody has shipped: must stay clean (was 6-11 until that range aired on Dec 10)
+    (56, 12, 17, None),  # a range this log has never shipped: must stay clean
+]
+
+# The selftest reads a log it writes itself. Pointing it at the real posts.jsonl made the "clean"
+# case rot: 6-11 went out on Dec 10, then 12-17 at 16:00, and each time the check that proves the
+# guard is not blind turned into a failure that said nothing about the guard.
+SELFTEST_LOG = [
+    {'at': '2026-12-08T09:00:00+02:00', 'platform': 'youtube',
+     'title': 'سورة الوَاقِعَةِ 1-5', 'url': 'https://example.invalid/a'},
+    {'at': '2026-12-10T12:00:00+02:00', 'platform': 'youtube',
+     'title': 'سورة الواقعة 6-11 | تلاوة خاشعة', 'url': 'https://example.invalid/b'},
 ]
 
 
 def selftest():
+    import tempfile
     bad = 0
+    d = tempfile.mkdtemp()
+    path = os.path.join(d, 'posts.jsonl')
+    with open(path, 'w', encoding='utf-8') as fh:
+        for row in SELFTEST_LOG:
+            fh.write(json.dumps(row, ensure_ascii=False) + '\n')
     for n, a0, a1, must in REGRESSION:
-        hits = aired(n, a0, a1)
+        hits = aired(n, a0, a1, path=path)
         found = bool(hits)
         if must is None:
             ok = not found

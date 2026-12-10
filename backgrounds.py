@@ -747,9 +747,14 @@ def reserve(video_name, n, need_s=None, want_s=None):
         if c in poisoned:
             continue
         try:
-            if fingerprint(c) in pub['fingerprints']:
-                poisoned.append(c)
+            fp = fingerprint(c)
         except OSError:
+            # An unreadable pool file is not proof that the footage shipped. Pool membership is
+            # checked above, so a clip that is listed but unreadable is the gate's problem; this
+            # branch used to poison it, and on Dec 10 that dropped every surviving clip of a
+            # reservation (the selftest caught it) instead of keeping the rest of the set.
+            continue
+        if fp in pub['fingerprints']:
             poisoned.append(c)
     # The palette tripwire too. A replacement picked in a hurry tripped it (34% of a frame red),
     # and because the reservation was sticky the build looped between picking it and refusing it.
