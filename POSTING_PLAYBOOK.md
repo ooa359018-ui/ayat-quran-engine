@@ -279,3 +279,18 @@ authenticates. Push with:
       git push git@github.com:ooa359018-ui/ayat-quran-engine.git HEAD:main
 
 The remote itself is managed by setup and cannot be changed from the shell.
+
+## Duplicate checks: a reused slot folder (Dec 10 08:01)
+
+`log_post.py check --file` matched on the path alone, and slot folders are rebuilt in place: on
+Dec 10 `/downloads/ayat/surah56/s2/short_s2.mp4` held الواقعة 6-11, while the Dec 8 row for the same
+path held 57-62. The check therefore called a brand-new file "already posted" and would have held
+the noon slot for nothing. Pass the title with the path — both now have to match:
+
+    python3 log_post.py check --platform youtube --file <path> --title "$(cat <title file>)"
+
+`aired.py` is the guard for ayah ranges and it folds Arabic harakat before comparing, because a
+Dec 8 title written "الوَاقِعَةِ 1-5" slipped past the plain substring test and Al-Waqi'ah 1-5 went
+out twice (Q6svMGZnYXI, then noCurU7zzIw). It also matches the surah name as a whole word: the
+rotation has single-letter names (ق، ص) and "ص" sits inside "القصص". `python3 aired.py --selftest`
+runs the regression pair and must exit 0.

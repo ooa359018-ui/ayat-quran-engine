@@ -6,7 +6,9 @@
 #                           [--caption-file /tmp/cap.txt | --caption 'TEXT'] \
 #                           [--at 09:36 | --at 2026-12-05T09:36:00+02:00]   # when it actually went out
 #   python3 log_post.py list [--day 2026-12-05] [--platform youtube]
-#   python3 log_post.py check --platform youtube --file PATH      # exit 1 if that file already went out there
+#   python3 log_post.py check --platform youtube --file PATH [--title TITLE]
+#       exit 1 if that file already went out there. Pass --title too whenever the slot folder has
+#       been rebuilt: the path is reused across days, the title is not.
 #   python3 log_post.py check --platform tiktok --title 'سورة الرحمن 55:1-4'
 #   python3 log_post.py claim --url URL --claimant NAME --content 'Al-Waqi'ah' [--matched Copyright] [--range '0:00-0:45']
 #   python3 log_post.py claim --url URL --claim none            # the check ran and found no claim
@@ -309,12 +311,19 @@ def main(argv):
     if cmd == 'check':
         plat = args.get('platform')
         hit = []
+        # A slot folder is reused: /downloads/ayat/surah56/s2/short_s2.mp4 held Al-Waqi'ah 57-62
+        # when it went out on Dec 8 and holds 6-11 today, so a path alone says "already posted"
+        # about a file that has never been anywhere. When a title comes with the path, both have
+        # to match; the path alone still counts, with a note, for the case where it is all we have.
         for r in rows():
             if plat and r.get('platform') != plat:
                 continue
-            if args.get('file') and r.get('file') == args['file']:
-                hit.append(r)
-            elif args.get('title') and r.get('title') == args['title']:
+            fm = bool(args.get('file')) and r.get('file') == args['file']
+            tm = bool(args.get('title')) and r.get('title') == args['title']
+            if args.get('title'):
+                if fm and tm:
+                    hit.append(r)
+            elif fm or tm:
                 hit.append(r)
         for r in hit:
             print('ALREADY POSTED %s -> %s' % (r['at'][:16], r['url']))
