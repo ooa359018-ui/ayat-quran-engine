@@ -154,7 +154,7 @@ def t_a_supplied_background_must_fit_the_inset():
     inset): the alphamerge filter refused every frame, and the build only said so after prep and
     the background were paid for. shape() is what the build now checks before the copy.
     """
-    import tempfile, subprocess, geom
+    import tempfile, subprocess, geom, backgrounds as B
     d = tempfile.mkdtemp()
     p = os.path.join(d, 'bg.mp4')
     subprocess.run(['ffmpeg', '-y', '-v', 'error', '-f', 'lavfi', '-i',
