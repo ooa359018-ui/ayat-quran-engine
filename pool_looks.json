@@ -15,6 +15,14 @@
   "size": 60239852,
   "warm": 0.09923735119047619
  },
+ "pexels-11565218-video": {
+  "at": "2026-12-10T19:07",
+  "bright": 0.0,
+  "glare": 0.0,
+  "mtime": 1796747175,
+  "size": 24542396,
+  "warm": 0.0
+ },
  "pexels-11631252-above-clouds-cloud-cloud-formation-clouds": {
   "at": "2026-12-09T20:09",
   "bright": 0.006597222222222222,
@@ -54,6 +62,38 @@
   "mtime": 1796825216,
   "size": 132776887,
   "warm": 0.029454022988505746
+ },
+ "pexels-30744363-steaming-sulfur-vent-in-volcanic-landscape": {
+  "at": "2026-12-10T18:52",
+  "bright": 0.1041015625,
+  "glare": 2.170138888888889e-05,
+  "mtime": 1796825222,
+  "size": 37611113,
+  "warm": 0.00013020833333333333
+ },
+ "pexels-33301289-stunning-aerial-view-of-rocky-seaside-coastline": {
+  "at": "2026-12-10T18:59",
+  "bright": 0.026649305555555555,
+  "glare": 0.0007595486111111111,
+  "mtime": 1796825231,
+  "size": 161011468,
+  "warm": 0.02536892361111111
+ },
+ "pexels-34635906-aerial-view-of-snowcapped-mountain-peaks": {
+  "at": "2026-12-10T18:55",
+  "bright": 0.05779079861111111,
+  "glare": 0.00021701388888888888,
+  "mtime": 1796825228,
+  "size": 24941535,
+  "warm": 0.0
+ },
+ "pexels-34912710-aerial-view-of-arizona-s-rocky-desert-landscape": {
+  "at": "2026-12-10T19:03",
+  "bright": 0.12578125,
+  "glare": 0.0,
+  "mtime": 1796825235,
+  "size": 150568066,
+  "warm": 0.12037760416666667
  },
  "pexels-40526616-scenic-coastal-view-of-irish-meadows-and-sea": {
   "at": "2026-12-09T19:39",
