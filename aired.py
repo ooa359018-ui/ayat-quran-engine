@@ -63,13 +63,20 @@ def aired(n, a0, a1):
         # A bounded match, not a substring: the rotation includes single-letter names (ق, ص) and
         # "ص" sits inside "القصص", so a plain `in` marked Qaf and Sad as aired off other surahs'
         # titles. The name has to stand as its own word, the way a title writes "سورة <name>".
-        if not re.search(r'(?<!\S)' + re.escape(_norm(name)) + r'(?!\S)', _norm(title)):
+        nt = _norm(title)
+        m = re.search(r'(?<!\S)' + re.escape(_norm(name)) + r'(?!\S)', nt)
+        if not m:
             continue
-        for m in re.finditer(r'(\d+)\s*[-–]\s*(\d+)', title):
-            lo, hi = int(m.group(1)), int(m.group(2))
-            if lo <= int(a1) and int(a0) <= hi:
-                hits.append((r.get('at', '')[:10], r.get('platform', ''), title[:60], r.get('url', '')))
-                break
+        # The range that belongs to this surah: the first number pair after the name, before the
+        # next separator. Reading the first pair in the whole title made any other number pair -
+        # a part number, a duration written with a dash - look like ayahs.
+        tail = re.split(r'[|｜,،]', nt[m.end():m.end() + 60])[0]
+        mr = re.search(r'(?:\d{1,3}\s*:\s*)?(\d{1,3})\s*[-–]\s*(\d{1,3})', tail)
+        if not mr:
+            continue
+        lo, hi = int(mr.group(1)), int(mr.group(2))
+        if lo <= int(a1) and int(a0) <= hi:
+            hits.append((r.get('at', '')[:10], r.get('platform', ''), title[:60], r.get('url', '')))
     return hits
 
 
