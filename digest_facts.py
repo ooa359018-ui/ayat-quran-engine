@@ -19,6 +19,7 @@ import json, os, re, subprocess, sys, datetime
 HERE = os.path.dirname(os.path.abspath(__file__))
 POSTS = os.path.join(HERE, 'posts.jsonl')
 LOUD = os.path.join(HERE, 'loudness_log.jsonl')
+REPLIES = os.path.join(HERE, 'replies.jsonl')
 LAND = ' (landscape)'
 
 
@@ -155,6 +156,32 @@ def since(stamp, hours):
     return t >= datetime.datetime.now().astimezone() - datetime.timedelta(hours=hours)
 
 
+def print_replies(hours):
+    """What was actually answered, from replies.jsonl and nothing else.
+
+    Auditor, Dec 11: the digest reported comment replies while nothing on disk recorded one, so the
+    claim could only be taken on trust. A reply is claimed here only when log_reply.py wrote it
+    down; with no row the line says so, which is also the honest answer for a quiet hour.
+    """
+    now = datetime.datetime.now().astimezone()
+    since = now - datetime.timedelta(hours=hours)
+    got = []
+    for r in rows(REPLIES):
+        try:
+            at = datetime.datetime.fromisoformat(r.get('at') or '')
+        except ValueError:
+            continue
+        if at >= since:
+            got.append(r)
+    if not got:
+        print('REPLIES 0 logged in the last %d h - no reply may be claimed' % hours)
+        return
+    print('REPLIES %d logged in the last %d h' % (len(got), hours))
+    for r in got:
+        print('  %s  %-9s %-18s %s' % (r.get('at', '')[11:16], r.get('platform', '?'),
+                                       (r.get('to') or '-')[:18], (r.get('reply') or '')[:70]))
+
+
 def main(argv):
     day, hours = None, 24.0
     i = 1
@@ -218,6 +245,7 @@ def main(argv):
             print('  %-9s %6.1f s  %6.1f LUFS  peak %5.1f  %s' %
                   (orientation(r), m.get('dur') or 0, m.get('lufs') or 0, m.get('true_peak') or 0,
                    os.path.basename(f)))
+    print_replies(hours)
     print_code(hours)
     d = day or datetime.date.today().isoformat()
     print('SLOTS %s' % d)

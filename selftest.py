@@ -172,6 +172,47 @@ def t_a_rangeless_post_blocks_its_chapter():
         DR.D, DR.LOG = was, was_log
 
 
+def t_a_reply_is_claimed_only_from_the_log():
+    """A comment reply counts only when log_reply.py wrote it down.
+
+    Auditor, Dec 11: the digest said replies were made and nothing on disk recorded one. The log is
+    now the only source for that line, and the tool refuses the two things the owner ruled out - a
+    reply that carries a link, and an empty one.
+    """
+    import subprocess, os
+    HERE = os.path.dirname(os.path.abspath(__file__))
+    log = os.path.join(HERE, 'replies.jsonl')
+    keep = open(log, encoding='utf-8').read() if os.path.exists(log) else None
+
+    def run(*a):
+        return subprocess.run([sys.executable, os.path.join(HERE, 'log_reply.py')] + list(a),
+                              capture_output=True, text=True, cwd=HERE)
+
+    try:
+        bad = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'c',
+                  '--reply', 'شوف اللينك https://example.com')
+        assert bad.returncode == 2 and 'link' in (bad.stdout or ''), bad.stdout
+        empty = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'c',
+                    '--reply', '')
+        assert empty.returncode == 2, empty.stdout
+        good = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'ما شاء الله',
+                   '--reply', 'بارك الله فيك', '--at', '2026-12-10T05:00:00+02:00')
+        assert good.returncode == 0, good.stdout
+        out = subprocess.run([sys.executable, os.path.join(HERE, 'digest_facts.py'), '--hours', '24'],
+                             capture_output=True, text=True, cwd=HERE)
+        assert 'REPLIES 1 logged' in (out.stdout or ''), (out.stdout or '')[-400:]
+        # an hour with nothing logged claims nothing
+        empty_out = subprocess.run([sys.executable, os.path.join(HERE, 'digest_facts.py'),
+                                    '--hours', '1'], capture_output=True, text=True, cwd=HERE)
+        assert 'REPLIES 0 logged' in (empty_out.stdout or ''), (empty_out.stdout or '')[-400:]
+    finally:
+        if keep is None:
+            if os.path.exists(log):
+                os.remove(log)
+        else:
+            open(log, 'w', encoding='utf-8').write(keep)
+
+
 def t_a_threads_text_post_is_not_a_short():
     """A Threads post with no video is a text post, and the log called those 'short'.
 
@@ -3077,6 +3118,7 @@ REGISTERED = (('geom vertical+landscape', t_geom), ('word size per canvas', t_fo
                  ('a background never repeats', t_background_never_repeats),
                  ('a rangeless post blocks its whole chapter',
                   t_a_rangeless_post_blocks_its_chapter),
+                 ('a reply is claimed only from the log', t_a_reply_is_claimed_only_from_the_log),
                  ('a threads text post is not a short', t_a_threads_text_post_is_not_a_short),
                  ('instagram is expected only where it is routed',
                   t_instagram_is_expected_where_it_is_routed),
