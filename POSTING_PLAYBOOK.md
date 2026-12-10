@@ -187,6 +187,10 @@ below failed once because we trusted our own return value.
   still answers "Files must be 1KB or more" because its change handler ran on an empty file list
   before the bytes were set. Re-dispatch `input` and `change` on the live input; the composer then
   advances to Crop. That is the fix, not a workaround: the app must be the one that consumes it.
+- **Instagram has a 20-minute ceiling (measured Dec 11 01:53).** The 35:53 Al-Kahf long was refused
+  with "File couldn't be uploaded - Videos must be 20 minutes or less. .mp4 is too long." The file
+  is fine and YouTube took it; Instagram will not. Do not trim, compress or split the video to fit:
+  that changes what the owner asked to publish. Skip Instagram for any long over 20 minutes and say so.
 - **Pinterest**: the builder mounts only when reached by client-side navigation (profile, "Create a
   Pin or a board", Pin). Then `find "File Upload"` and upload with the same rules.
 - **Facebook (Business Suite)**: the composer mounts when entered through the page's content manager
