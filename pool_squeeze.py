@@ -90,6 +90,19 @@ def main():
             os.remove(tmp)
             continue
         new_mb = os.path.getsize(tmp) / 1e6
+        if new_mb >= mb:
+            # A clip that is already efficiently encoded comes out BIGGER at CRF 20
+            # (seen 2026-12-11: 51.3 -> 75.9 MB). Record it so it is never retried,
+            # and keep the original bytes.
+            os.remove(tmp)
+            with open(LOG, 'a', encoding='utf-8') as fh:
+                fh.write(json.dumps({'slug': slug, 'before_mb': round(mb, 1),
+                                     'after_mb': round(new_mb, 1),
+                                     'skipped': 'would grow',
+                                     'at': time.strftime('%Y-%m-%dT%H:%M:%S%z')},
+                                    ensure_ascii=False) + '\n')
+            print('  SKIPPED %-52s %7.1f -> %5.1f MB (would grow)' % (slug[:52], mb, new_mb))
+            continue
         os.replace(tmp, p)
         with open(LOG, 'a', encoding='utf-8') as fh:
             fh.write(json.dumps({'slug': slug, 'before_mb': round(mb, 1),
