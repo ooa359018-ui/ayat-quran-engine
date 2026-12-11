@@ -305,7 +305,10 @@ Instagram posted normally at 01:15 Dec 11 and then the create screen stopped mou
 hours later, so this is a change on Instagram's side, not a broken setting here.
 
 - Open instagram.com, click the sidebar `New post`. If no `input[type=file]` that accepts video exists
-  within ten seconds, stop. Do not spend the slot, do not try a second time, record it and report once.
+  within ten seconds, stop, record it and report once.
+- Retry policy (Main, Dec 11 05:39): one attempt at the 12:00 slot and one at the 16:00 slot on Dec 11,
+  then nothing until the next day. If any attempt mounts the create screen, Instagram is back to normal
+  and the retry policy ends there. Every other slot skips Instagram for the rest of Dec 11.
 - config-c is the only config signed in to @ayattilawa: config-b shows the logged-out landing page
   (checked Dec 11 05:39) and config-h is not signed in either. There is no second signed-in route to
   fall back on, and signing in is not something this engine does on its own.
