@@ -252,6 +252,36 @@ else:
             if attempt >= tries:
                 raise
             ids = _fresh_background()
+# X's one-step attach has a hard 25 MB ceiling (Main, Dec 9 22:44) and a file over it has to take
+# the in-page route, which fails. CRF 22 alone does not bound the file: a detailed background came
+# out at 17.2 Mbps on Dec 11 (82.9 MB for 38 s) while a smooth one at the same CRF was 1.9 Mbps. So
+# the size is checked here and a file over the ceiling is re-encoded to fit, at the same duration,
+# resolution, fps and audio layout. Nothing about the picture's content changes - only the bitrate
+# the encoder spends on it, which X re-compresses anyway.
+X_ATTACH_CEILING = 24_500_000
+
+
+def _fit_attach_ceiling(out, T):
+    size = os.path.getsize(out)
+    if size <= X_ATTACH_CEILING:
+        return size
+    target_bps = int((X_ATTACH_CEILING - 300_000) * 8 / max(T, 1))
+    tmp = out + '.cap.mp4'
+    subprocess.run(['ffmpeg', '-v', 'error', '-y', '-i', out, '-c:v', 'libx264', '-preset',
+                    'veryfast', '-b:v', str(target_bps), '-maxrate', str(target_bps),
+                    '-bufsize', '8M', '-c:a', 'aac', '-b:a', '128k', '-ar', '44100', '-ac', '2',
+                    '-movflags', '+faststart', tmp], check=True)
+    if abs(R.duration(tmp) - T) > 0.5:
+        os.remove(tmp)
+        raise RuntimeError('the size-capped copy does not match the render duration')
+    os.replace(tmp, out)
+    print('capped for X: %.1f MB -> %.1f MB at %d kbps' % (size / 1e6,
+                                                           os.path.getsize(out) / 1e6,
+                                                           target_bps // 1000), flush=True)
+    return os.path.getsize(out)
+
+
+_fit_attach_ceiling(out, T)
 # Main, Dec 5: the 1080x1920 check is mandatory, not advisory. A 16:9 short never reaches the
 # Shorts feed, so this fails the build instead of leaving it to whoever uploads.
 subprocess.run([sys.executable, f'{HERE}/check_video.py', out, '--platform', 'youtube',
