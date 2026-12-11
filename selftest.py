@@ -195,8 +195,13 @@ def t_a_reply_is_claimed_only_from_the_log():
         empty = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'c',
                     '--reply', '')
         assert empty.returncode == 2, empty.stdout
+        # The timestamp must stay inside digest_facts.py's window, so it is derived from now rather
+        # than pinned: a pinned date silently fell out of the 24 h window on Dec 11 05:27 and turned
+        # this check red for a reason that had nothing to do with replies.
+        import datetime
+        _at = (datetime.datetime.now().astimezone() - datetime.timedelta(hours=2)).isoformat()
         good = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'ما شاء الله',
-                   '--reply', 'بارك الله فيك', '--at', '2026-12-10T05:00:00+02:00')
+                   '--reply', 'بارك الله فيك', '--at', _at)
         assert good.returncode == 0, good.stdout
         out = subprocess.run([sys.executable, os.path.join(HERE, 'digest_facts.py'), '--hours', '24'],
                              capture_output=True, text=True, cwd=HERE)
