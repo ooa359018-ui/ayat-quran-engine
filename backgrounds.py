@@ -921,7 +921,16 @@ CACHE = os.path.join(D, '.bgcache')
 # A background may not be stretched more than this (Main, Dec 9): the look he approved is natural
 # continuous footage, and a clip slowed 4x is slow motion, which nobody notices until a viewer sees
 # the trees moving wrong. Over this the slot is refused by name, never quietly stretched.
-MAX_SLOW = 1.5
+#
+# Raised to 1.8 on Dec 11 (Main, 02:14: a shorter clip may be stretched further IF the picture still
+# moves and never freezes - measure it, and go back to 1.5 if the slower drift reads as a still).
+# Measured before the change on two pool clips, slowed with the same filter this file uses and
+# sampled once a second: clouds 5.30 -> 3.99 mean grey levels of change per second, waves 6.89 ->
+# 6.17, and no one-second interval anywhere near zero in either. Movement holds; 2.25 measured the
+# same way also held. The limit is the LOOK, and the number that decided it is the runway below.
+# Effect on the stock: clips needed for a 54 s video drop from 36 s to 30 s of source, which takes
+# the qualifying pool from 122 clips (20.3 days at 6 a day) to 152 (25.3 days).
+MAX_SLOW = 1.8
 SLOW_LOG = os.path.join(D, 'slow_refusals.jsonl')
 DUR_CACHE = os.path.join(HERE, 'pool_durations.json')
 

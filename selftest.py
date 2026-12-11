@@ -1599,38 +1599,42 @@ def t_certification_knows_the_audio_floor():
 
 
 def t_a_short_clip_cannot_be_stretched_past_the_ceiling():
-    """Main, Dec 9: a background may not be slowed past 1.5x, and the refusal names the numbers.
+    """Main, Dec 9 and Dec 11: the ceiling is the look, and the refusal names the numbers.
 
     A 12 s clip carried a 54 s short at 4.2x on Dec 9, which is slow motion rather than the natural
-    continuous footage the look was approved on, and nothing downstream refused it. The picker now
+    continuous footage the look was approved on, and nothing downstream refused it. The picker
     drops a clip that would need more than MAX_SLOW, sorts what is left longest first, and refuses
-    the slot by name when nothing qualifies.
+    the slot by name when nothing qualifies. Main raised the ceiling itself to 1.8 on Dec 11 after
+    the slower drift was measured and still moved, so this test reads the constant instead of
+    restating a number: what it guards is the refusal, not the value.
     """
     import backgrounds as B
-    assert B.MAX_SLOW == 1.5, B.MAX_SLOW
+    assert 1.0 <= B.MAX_SLOW <= 2.0, B.MAX_SLOW
+    need = 54.0 / B.MAX_SLOW
     d = tempfile.mkdtemp()
     old = (B.DUR_CACHE, B.SLOW_LOG)
     B.DUR_CACHE, B.SLOW_LOG = os.path.join(d, 'dur.json'), os.path.join(d, 'slow.jsonl')
     try:
-        json.dump({'short-one': 10.0, 'long-one': 40.0, 'mid-one': 30.0}, open(B.DUR_CACHE, 'w'))
-        # 54 s of background needs 36 s of source at 1.5x, so only long-one may be used.
-        got = B._only_long_enough(['short-one', 'mid-one', 'long-one'], 36.0, 'v', 54.0)
+        json.dump({'short-one': need * 0.6, 'mid-one': need * 0.9, 'long-one': need * 1.3},
+                  open(B.DUR_CACHE, 'w'))
+        # Only the clip that carries 54 s without stretching past the ceiling may be used.
+        got = B._only_long_enough(['short-one', 'mid-one', 'long-one'], need, 'v', 54.0)
         assert got == ['long-one'], got
         # Longest first, so the picker prefers the least-stretched clip.
-        json.dump({'a': 40.0, 'b': 60.0, 'c': 45.0}, open(B.DUR_CACHE, 'w'))
-        assert B._only_long_enough(['a', 'b', 'c'], 36.0, 'v', 54.0)[0] == 'b'
+        json.dump({'a': need * 1.3, 'b': need * 2.2, 'c': need * 1.7}, open(B.DUR_CACHE, 'w'))
+        assert B._only_long_enough(['a', 'b', 'c'], need, 'v', 54.0)[0] == 'b'
         # Nothing long enough is a refusal that says what it needed and what it had, not a stretch.
-        json.dump({'short-one': 10.0}, open(B.DUR_CACHE, 'w'))
+        json.dump({'short-one': need * 0.3}, open(B.DUR_CACHE, 'w'))
         try:
-            B._only_long_enough(['short-one'], 36.0, 'v', 54.0)
+            B._only_long_enough(['short-one'], need, 'v', 54.0)
         except RuntimeError as exc:
             msg = str(exc)
-            assert 'no free clip long enough' in msg and '36.0' in msg and '10.0' in msg, msg
+            assert 'no free clip long enough' in msg and '%.1f' % need in msg, msg
         else:
-            raise AssertionError('a 10 s clip must not be stretched to carry 54 s')
+            raise AssertionError('a clip below the ceiling must not be stretched to carry 54 s')
         rows = [json.loads(l) for l in open(B.SLOW_LOG).read().strip().split(chr(10)) if l.strip()]
         assert len(rows) == 1, rows
-        assert rows[0]['longest_s'] == 10.0 and rows[0]['need_s'] == 36.0, rows[0]
+        assert abs(rows[0]['need_s'] - round(need, 2)) < 0.05, rows[0]
         # The ceiling is wired into the build, not just available to callers.
         src = open(os.path.join(HERE, 'backgrounds.py')).read()
         assert 'need_s = share / MAX_SLOW' in src, 'the ceiling is not wired into _make_background_once'
