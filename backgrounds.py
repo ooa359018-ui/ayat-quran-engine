@@ -294,6 +294,7 @@ MANUAL_DENY = {
     'mixkit-ice-5096',  # rejected on a contact sheet 2026-12-11
     'mixkit-underwater-4406',  # rejected on a contact sheet 2026-12-11
     'pexels-28570000-dynamic-ocean-waves-breaking-on-shore',  # rejected on a contact sheet 2026-12-11
+    'pexels-39442243-majestic-mountain-range-overlooking-serene-lake',  # rejected on a contact sheet 2026-12-11
 }
 
 
