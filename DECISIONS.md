@@ -1,5 +1,20 @@
 # Decisions
 
+## 2026-12-11 YouTube publishes move to config-c while config-h is signed out of Google
+
+- **Decided:** the owner, Dec 11 05:47 (via Main): "أيوه انشر من كونفيج سي. لو ظهر تحقق هوية أو أي شاشة
+  تأكيد، قف على طول وابعتلي صورة الشاشة، ومتحاولش تخلصها بنفسك."
+- **What it settles:** YouTube Studio on config-h lost its Google session (05:40: studio.youtube.com and
+  youtube.com both land on the account chooser with ooa359018@gmail.com shown as "Signed out"). Publishing
+  runs from config-c instead, which still holds the channel session (verified 05:42 on
+  /channel/UCDNQYPjg4ybHK4UMO9qMEww). This replaces the "YouTube publishes run on config-h" line for as long
+  as config-h stays signed out.
+- **Hard stop:** if an identity check, passkey prompt or any confirmation/verification screen appears, stop,
+  screenshot it and send it to Main. Do not try to complete it. This is the same rule as the "Verify it's
+  you" check at Visibility: never attempted.
+- **In the code/docs:** `POSTING_PLAYBOOK.md` carries the route and the hard stop; every slot wake (12:00,
+  16:00, 20:00, 22:00, 01:00, 05:00 and the 12:50 Kahf) names config-c and the hard stop in its prompt.
+
 Choices the owner made, written down so they are not opened again. Newest first. Every entry names
 who decided, when, and what it settles; a decision that only one person can make does not belong
 here as an inference.

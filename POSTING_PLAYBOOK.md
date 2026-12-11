@@ -316,3 +316,13 @@ hours later, so this is a change on Instagram's side, not a broken setting here.
   returns clicked, but no `[role=dialog]` appears and the page has no file input at all;
   `/create/select/` serves an unrelated profile page; a second tab opens at `about:blank`. The feed
   itself reads normally, so it is not a blank-boot and not a block page.
+
+## YouTube publishes run on config-c while config-h is signed out of Google (Main, Dec 11 05:47)
+
+config-h lost its Google session: at 05:40 Dec 11 studio.youtube.com and youtube.com both landed on the
+account chooser with ooa359018@gmail.com shown as "Signed out", and the engine does not sign in to Google.
+config-c still holds the channel session (05:42: studio opened on /channel/UCDNQYPjg4ybHK4UMO9qMEww and
+the comments inbox read normally), so YouTube publishing and the comments pass run there.
+
+Hard stop: if an identity check, passkey prompt or any confirmation/verification screen appears, stop,
+take a screenshot, send it to Main, and do not try to complete it.
