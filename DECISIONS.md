@@ -1,5 +1,25 @@
 # Decisions
 
+## 2026-12-11 TikTok runs from config-c in every slot
+
+- **Decided:** the owner, Dec 11 12:33 (via Main): "تيك توك يستمر من كونفيج سي في كل السلوتات."
+- **Why it came up:** two TikTok posts from the Cairo network read 367 and 106 views after sitting at 0 from
+  the US network. TikTok only gets reach from an Egyptian IP, and config-c is the Egyptian route.
+- **What it settles:** every daily slot posts its short to TikTok from config-c, in addition to YouTube and X
+  (and Instagram where it is routed). No other config posts TikTok: config-h carries the fruit channel's
+  account and config-b's login is not Ayat's.
+- **Not reopened:** the three-day measurement run continues; it was about reach, not about whether to post.
+
+## 2026-12-11 The reciter stays Abdul Basit and claims are never disputed
+
+- **Decided:** the owner, Dec 11 12:33 (via Main): "الصوت يفضل عبد الباسط زي ما هو، ومفيش أي تغيير فيه ولا
+  اعتراض على المطالبات."
+- **What it settles:** the audio on every video is Abdul Basit Abdul Samad's recitation, unchanged, and the
+  YouTube Content ID claims that come with it (Injaz Teqani on behalf of Injaz Digital, audio) are recorded as
+  fact and left alone. No dispute, no swap to a different recitation, no re-upload to dodge a claim.
+- **Not reopened:** the reciter, the claims, or whether the claims affect reach (they do not; the claim page
+  says no impact and Shorts are explicitly unaffected).
+
 ## 2026-12-11 HOLD: the second and third Kahf uploads are stopped - one YouTube upload, the times become announcements
 
 - **Decided:** the owner, Dec 11 08:00 (via Main): "قف على رفعة الكهف التانية لحد ما أرد عليك." Reason: YouTube
