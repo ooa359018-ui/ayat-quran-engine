@@ -71,6 +71,14 @@
   "size": 86734650,
   "warm": 0.023279671717171716
  },
+ "pexels-28100361-big-bear-lake-flyover-winter-mountains-southern-california": {
+  "at": "2026-12-11T19:09",
+  "bright": 0.05367943548387097,
+  "glare": 0.0001960125448028674,
+  "mtime": 1797002888,
+  "size": 22896270,
+  "warm": 2.800179211469534e-05
+ },
  "pexels-30667556-aerial-view-of-snowy-frozen-river-landscape": {
   "at": "2026-12-09T21:33",
   "bright": 0.17370090996168583,
@@ -119,6 +127,14 @@
   "size": 150568066,
   "warm": 0.12037760416666667
  },
+ "pexels-3629264-river-flowing-from-the-basin-of-a-water-fall": {
+  "at": "2026-12-11T19:20",
+  "bright": 0.13155691964285715,
+  "glare": 0.0015656001984126985,
+  "mtime": 1796955027,
+  "size": 31382974,
+  "warm": 0.0025886656746031745
+ },
  "pexels-40526616-scenic-coastal-view-of-irish-meadows-and-sea": {
   "at": "2026-12-09T19:39",
   "bright": 0.07357913011695906,
@@ -135,6 +151,14 @@
   "size": 88110635,
   "warm": 0.007148692810457516
  },
+ "pexels-5580681-river-water-cascading-down-through-big-rocks": {
+  "at": "2026-12-11T18:55",
+  "bright": 0.03647762345679012,
+  "glare": 0.010754243827160493,
+  "mtime": 1797003398,
+  "size": 75921997,
+  "warm": 0.26548032407407407
+ },
  "pexels-5763036-video": {
   "at": "2026-12-09T19:16",
   "bright": 0.17170730744949494,
@@ -150,6 +174,22 @@
   "mtime": 1796747168,
   "size": 80271582,
   "warm": 0.13999155405405406
+ },
+ "pexels-6341894-video-of-a-lake-and-mountains": {
+  "at": "2026-12-11T19:19",
+  "bright": 0.41040826612903225,
+  "glare": 0.035772289426523295,
+  "mtime": 1796985842,
+  "size": 6633253,
+  "warm": 0.0
+ },
+ "pexels-8050132-slow-motion-of-waterfalls": {
+  "at": "2026-12-11T18:58",
+  "bright": 0.029444839015151516,
+  "glare": 0.004527698863636364,
+  "mtime": 1796955028,
+  "size": 94627204,
+  "warm": 0.1220999053030303
  },
  "pixabay-202811-918944364": {
   "at": "2026-12-10T19:26",
