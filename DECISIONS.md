@@ -1,5 +1,21 @@
 # Decisions
 
+## 2026-12-11 HOLD: the second and third Kahf uploads are stopped - one YouTube upload, the times become announcements
+
+- **Decided:** the owner, Dec 11 08:00 (via Main): "قف على رفعة الكهف التانية لحد ما أرد عليك." Reason: YouTube
+  treats re-uploading the same content as a reason to limit channel features, and it has a spam policy on
+  repetition. The first upload passed without a warning; that is not evidence the second and third will.
+- **What it settles:** Al-Kahf goes to YouTube once. The three airing times stop being three uploads and
+  become announcements of the same link on X, Threads and Community. The single upload is the 01:47 one:
+  https://youtu.be/XQBq88T7FjU (already on X at 01:47 and Threads at 01:50).
+- **Held:** the 12:50 airing (#2) and the 20:00 airing (#3) do not upload. Their wakes carry the announcement
+  text instead. Nothing is deleted and no published video is touched.
+- **Announcement text:** `/downloads/ayat/captions/2026-12-11_kahf_announce_x.txt`,
+  `_threads.txt`, `_community.txt`. The YouTube Community tab needs 500 subscribers; if it is not offered,
+  say so rather than hunting for it.
+- **Open:** Main asks the owner in the morning and answers before 13:30. Until that answer arrives, no Kahf
+  upload happens.
+
 ## 2026-12-11 YouTube publishes move to config-c while config-h is signed out of Google
 
 - **Decided:** the owner, Dec 11 05:47 (via Main): "أيوه انشر من كونفيج سي. لو ظهر تحقق هوية أو أي شاشة

@@ -326,3 +326,15 @@ the comments inbox read normally), so YouTube publishing and the comments pass r
 
 Hard stop: if an identity check, passkey prompt or any confirmation/verification screen appears, stop,
 take a screenshot, send it to Main, and do not try to complete it.
+
+## Kahf: one upload, three announcements (Main, Dec 11 08:00)
+
+Re-uploading the same file to YouTube is what YouTube names as a reason to limit channel features, and it
+has a spam policy on repetition. So Al-Kahf airs on YouTube once and the other airing times announce that
+link instead.
+
+- The single upload for Dec 11 is https://youtu.be/XQBq88T7FjU (01:47). Do not upload the file again today.
+- At 13:30 and 20:00 post the announcement text from `/downloads/ayat/captions/2026-12-11_kahf_announce_*.txt`
+  to X and Threads, and to the YouTube Community tab if the channel offers one (it needs 500 subscribers).
+- Log each announcement in posts.jsonl with kind `text` and the announcement's own URL.
+- Main answers the owner in the morning and replies before 13:30; until then nothing uploads.
