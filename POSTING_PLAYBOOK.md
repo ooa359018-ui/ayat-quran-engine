@@ -298,3 +298,18 @@ Dec 8 title written "الوَاقِعَةِ 1-5" slipped past the plain substrin
 out twice (Q6svMGZnYXI, then noCurU7zzIw). It also matches the surah name as a whole word: the
 rotation has single-letter names (ق، ص) and "ص" sits inside "القصص". `python3 aired.py --selftest`
 runs the regression pair and must exit 0.
+
+## Instagram: ten seconds to prove the create screen works (Main, Dec 11 05:38)
+
+Instagram posted normally at 01:15 Dec 11 and then the create screen stopped mounting on config-c four
+hours later, so this is a change on Instagram's side, not a broken setting here.
+
+- Open instagram.com, click the sidebar `New post`. If no `input[type=file]` that accepts video exists
+  within ten seconds, stop. Do not spend the slot, do not try a second time, record it and report once.
+- config-c is the only config signed in to @ayattilawa: config-b shows the logged-out landing page
+  (checked Dec 11 05:39) and config-h is not signed in either. There is no second signed-in route to
+  fall back on, and signing in is not something this engine does on its own.
+- What the failure looks like when it happens: the sidebar `New post` link is present and `click`
+  returns clicked, but no `[role=dialog]` appears and the page has no file input at all;
+  `/create/select/` serves an unrelated profile page; a second tab opens at `about:blank`. The feed
+  itself reads normally, so it is not a blank-boot and not a block page.
