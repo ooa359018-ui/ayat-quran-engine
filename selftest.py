@@ -173,49 +173,28 @@ def t_a_rangeless_post_blocks_its_chapter():
 
 
 def t_a_reply_is_claimed_only_from_the_log():
-    """A comment reply counts only when log_reply.py wrote it down.
+    """Use only an isolated reply log, even if the runner is interrupted."""
+    with tempfile.TemporaryDirectory(prefix='ayat-reply-test-') as work:
+        for name in ('log_reply.py', 'digest_facts.py'):
+            shutil.copyfile(os.path.join(HERE, name), os.path.join(work, name))
 
-    Auditor, Dec 11: the digest said replies were made and nothing on disk recorded one. The log is
-    now the only source for that line, and the tool refuses the two things the owner ruled out - a
-    reply that carries a link, and an empty one.
-    """
-    import subprocess, os
-    HERE = os.path.dirname(os.path.abspath(__file__))
-    log = os.path.join(HERE, 'replies.jsonl')
-    keep = open(log, encoding='utf-8').read() if os.path.exists(log) else None
+        def run(*a):
+            return subprocess.run([sys.executable, 'log_reply.py', '--platform', 'youtube',
+                                   '--url', 'https://example/1', '--comment', 'test', *a],
+                                  capture_output=True, text=True, cwd=work, timeout=10)
 
-    def run(*a):
-        return subprocess.run([sys.executable, os.path.join(HERE, 'log_reply.py')] + list(a),
-                              capture_output=True, text=True, cwd=HERE)
-
-    try:
-        bad = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'c',
-                  '--reply', 'شوف اللينك https://example.com')
+        bad = run('--reply', 'شوف اللينك https://example.com')
         assert bad.returncode == 2 and 'link' in (bad.stdout or ''), bad.stdout
-        empty = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'c',
-                    '--reply', '')
+        empty = run('--reply', '')
         assert empty.returncode == 2, empty.stdout
-        # The timestamp must stay inside digest_facts.py's window, so it is derived from now rather
-        # than pinned: a pinned date silently fell out of the 24 h window on Dec 11 05:27 and turned
-        # this check red for a reason that had nothing to do with replies.
-        import datetime
-        _at = (datetime.datetime.now().astimezone() - datetime.timedelta(hours=2)).isoformat()
-        good = run('--platform', 'youtube', '--url', 'https://example/1', '--comment', 'ما شاء الله',
-                   '--reply', 'بارك الله فيك', '--at', _at)
+        at = (datetime.datetime.now().astimezone() - datetime.timedelta(hours=2)).isoformat()
+        good = run('--reply', 'بارك الله فيك', '--at', at)
         assert good.returncode == 0, good.stdout
-        out = subprocess.run([sys.executable, os.path.join(HERE, 'digest_facts.py'), '--hours', '24'],
-                             capture_output=True, text=True, cwd=HERE)
-        assert 'REPLIES 1 logged' in (out.stdout or ''), (out.stdout or '')[-400:]
-        # an hour with nothing logged claims nothing
-        empty_out = subprocess.run([sys.executable, os.path.join(HERE, 'digest_facts.py'),
-                                    '--hours', '1'], capture_output=True, text=True, cwd=HERE)
-        assert 'REPLIES 0 logged' in (empty_out.stdout or ''), (empty_out.stdout or '')[-400:]
-    finally:
-        if keep is None:
-            if os.path.exists(log):
-                os.remove(log)
-        else:
-            open(log, 'w', encoding='utf-8').write(keep)
+        for hours, count in ((24, 1), (1, 0)):
+            out = subprocess.run([sys.executable, '-c',
+                                  f'import digest_facts; digest_facts.print_replies({hours})'],
+                                 capture_output=True, text=True, cwd=work, timeout=10, check=True)
+            assert f'REPLIES {count} logged' in out.stdout, out.stdout
 
 
 def t_a_threads_text_post_is_not_a_short():
