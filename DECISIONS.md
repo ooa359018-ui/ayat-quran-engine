@@ -96,6 +96,7 @@ here as an inference.
 
 ## 2026-12-12 16:20 - tonight's long swapped off Al-Isra
 Main (16:17): Al-Isra already aired as a full surah on Dec 9 (https://youtu.be/NULb5z3LCKI), so the 20:00 long cannot be Al-Isra again.
-Replacement: **Ta-Ha (surah 20) full**, /downloads/ayat/surah20/full/upload.mp4, 1761.8 s, 1280x720, never aired as a full surah. Plan for 2026-12-12 now points `long` at surah20 and the long captions were rebuilt for طه (`captions.py --write-day --day=2026-12-12 --name=طه --ayahs=1-135 --prefix=long`).
+SUPERSEDED at 16:20 by Main: the long stays **Al-Isra (surah 17)**. His rule: repeating a full surah across different days is the smaller harm than repeating the same ayahs inside one day, and today's shorts are all Ta-Ha. Plan restored to surah17, الإسراء long captions restored.
+(First attempt, withdrawn: Ta-Ha (surah 20) full, /downloads/ayat/surah20/full/upload.mp4, 1761.8 s, 1280x720, never aired as a full surah. Plan for 2026-12-12 now points `long` at surah20 and the long captions were rebuilt for طه (`captions.py --write-day --day=2026-12-12 --name=طه --ayahs=1-135 --prefix=long`).
 Caveat recorded for Main: today's three shorts are also from Ta-Ha, so the day carries Ta-Ha ayahs and a Ta-Ha full.
 Standing constraint found while looking: of the 92 CC0 chapters, the ones at or over 10 minutes that have NOT aired as a full surah are now only Al-Baqarah (145 min), Aal-Imran (92 min) and An-Nisa (92 min). Tomorrow's Al-Hadid (aired Dec 8) has no ready replacement; that decision is with Main.
