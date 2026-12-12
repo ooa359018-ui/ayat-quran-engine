@@ -43,5 +43,4 @@ chapters that are also in the daily rotation, so they are queued at the same low
 them if that is not what was meant.
 
 010 (Dec 7, from its verdict.md): the aligner records eight joins where the last word ends 410-1245 ms before the nearest pause opens, and one speech-dense gap, 90->91 at 5.37 s and 68% speech. None of the eight reaches the 1.5 s end bar and no start in it is more than 800 ms off an onset (its onset max is 797 ms), so the chapter adds no row here. The eight are recorded in its verdict, which is where the measurement lives.023 (Dec 8, from its verdict.md): ayah 31 is placed 442.69-443.55 s, overlapping ayah 30 (ends 442.93 s); six words in 0.86 s where the recogniser gives 2.74 s. The verdict names a targeted window redo over ayahs 29-33 with the same kernel as 011. Not run. Until it is, a short or long that includes 023 ayah 31 must not be built (its words would flash past).
-
-
+| 003 | 158, 159 | words compressed inside real speech (10.8 words/s, 5 words in 0.58 s) | open - requested from the aligner 2026-12-12 | Main 2026-12-12: no exception to the exclusion list and no gap in the recitation, so the chapter can only be built after a corrected alignment; request filed in Drive AyatAlign/003/redo_request.md |

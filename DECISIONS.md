@@ -100,3 +100,9 @@ SUPERSEDED at 16:20 by Main: the long stays **Al-Isra (surah 17)**. His rule: re
 (First attempt, withdrawn: Ta-Ha (surah 20) full, /downloads/ayat/surah20/full/upload.mp4, 1761.8 s, 1280x720, never aired as a full surah. Plan for 2026-12-12 now points `long` at surah20 and the long captions were rebuilt for طه (`captions.py --write-day --day=2026-12-12 --name=طه --ayahs=1-135 --prefix=long`).
 Caveat recorded for Main: today's three shorts are also from Ta-Ha, so the day carries Ta-Ha ayahs and a Ta-Ha full.
 Standing constraint found while looking: of the 92 CC0 chapters, the ones at or over 10 minutes that have NOT aired as a full surah are now only Al-Baqarah (145 min), Aal-Imran (92 min) and An-Nisa (92 min). Tomorrow's Al-Hadid (aired Dec 8) has no ready replacement; that decision is with Main.
+
+## 2026-12-12 16:24 - tomorrow's long, and Aal-Imran queued for a redo
+Main (16:22): no exception to the exclusion list and no gap in the recitation. So Aal-Imran cannot be built while 3:158 and 3:159 carry `every` rows.
+Tomorrow's long therefore goes to the OLDEST already-aired chapter over 10 minutes: **Ya-Sin (surah 36, 13.3 min)**, which aired 2026-12-02 and is the oldest qualifying one (Ar-Rahman, also Dec 2, is 9.5 min and under the bar). Plan 2026-12-13 now points long at surah36 and the long captions are the يس ones.
+Redo requested for chapter 003 in Drive `AyatAlign/003/redo_request.md` and recorded in REDO_QUEUE.md; when corrected timings land, 003 comes off the exclusion list and becomes buildable.
+Caption bug fixed in the same pass: the hook `تلاوة بصوت خالد` was in captions.py's rotation and would have put "بصوت خالد" on an Abdul Basit upload. Removed.
