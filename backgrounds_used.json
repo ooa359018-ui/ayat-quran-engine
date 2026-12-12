@@ -511,21 +511,6 @@
    "date": "2026-12-06"
   },
   {
-   "clip": "coverr-mountain-tops-734",
-   "video": "short-20-1-4",
-   "date": "2026-12-06"
-  },
-  {
-   "clip": "coverr-moss-and-grass-in-the-forest-1188",
-   "video": "short-20-1-4",
-   "date": "2026-12-06"
-  },
-  {
-   "clip": "coverr-waves-on-the-shore-807",
-   "video": "short-20-1-4",
-   "date": "2026-12-06"
-  },
-  {
    "clip": "coverr-sunrise-in-queenstown-new-zealand-9001",
    "video": "cut55-55-1-32",
    "date": "2026-12-06"
@@ -809,6 +794,11 @@
    "clip": "pexels-3629264-river-flowing-from-the-basin-of-a-water-fall",
    "video": "short-20-130-131",
    "date": "2026-12-11"
+  },
+  {
+   "clip": "pexels-28036564-green-foliage-being-hit-with-raindrops",
+   "video": "short-20-1-4",
+   "date": "2026-12-12"
   }
  ]
 }
