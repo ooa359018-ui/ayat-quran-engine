@@ -106,3 +106,6 @@ Main (16:22): no exception to the exclusion list and no gap in the recitation. S
 Tomorrow's long therefore goes to the OLDEST already-aired chapter over 10 minutes: **Ya-Sin (surah 36, 13.3 min)**, which aired 2026-12-02 and is the oldest qualifying one (Ar-Rahman, also Dec 2, is 9.5 min and under the bar). Plan 2026-12-13 now points long at surah36 and the long captions are the يس ones.
 Redo requested for chapter 003 in Drive `AyatAlign/003/redo_request.md` and recorded in REDO_QUEUE.md; when corrected timings land, 003 comes off the exclusion list and becomes buildable.
 Caption bug fixed in the same pass: the hook `تلاوة بصوت خالد` was in captions.py's rotation and would have put "بصوت خالد" on an Abdul Basit upload. Removed.
+
+## 2026-12-12 evening: long-video freshness
+A repeat of a published full chapter or exact asset is not a fallback. A long needs a chapter not previously published in full on this channel, a fresh render, an unused background, and the existing duration/quality gates. The earlier December 12–15 selections Al-Isra, Ya-Sin, Al-Hadid and Al-Hijr are withdrawn, as is the Al-Jathiyah proposal. Do not edit or delete those published videos. The Dec 12 20:00 replacement is the Ta-Ha 14–16 short; it must never air again at 22:00. Al-Furqan is a new build in progress, not a scheduled post.
